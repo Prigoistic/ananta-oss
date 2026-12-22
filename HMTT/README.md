@@ -121,10 +121,17 @@ print(f"Inappropriate Merges: {metrics.inappropriate_merges}")
 
 ### Stage 1: Partitioning
 
-The `TextPartitioner` segments input text into regions:
+The `TextPartitioner` segments input text into regions in one left-to-right scan. At each `$`,
+backtick run or backslash, the first construct that matches wins and the scan resumes right after
+it, so `` Cost `$5` and $x$ here `` yields the code `$5` and the math `x`:
 
-- **Math**: `$...$`, `$$...$$`, `\[...\]`, `\begin{equation}...\end{equation}`
-- **Code**: `` `...` ``, ` ```...``` `
+- **Math**: `$$...$$`, `\[...\]`, `\begin{equation}...\end{equation}` (and `align`, `gather`, ...),
+  and `$...$` under pandoc's rule: the opening `$` is not followed by whitespace, and the first
+  unescaped `$` after it is neither preceded by whitespace nor followed by a digit. `It costs $5
+  and $10` stays text.
+- **Code**: fenced blocks, whose language is the first word of the info string (` ```python `),
+  and inline code closed by a backtick run of the same length, as in CommonMark
+- **Escapes**: outside code, `\` escapes the next character, so `\$` is a literal dollar
 - **Delimiters**: the `$`, `$$`, fences and language tags themselves, kept as their own regions
 - **Natural Language**: Everything else, including whitespace-only gaps
 
@@ -142,10 +149,13 @@ Each region is tokenized according to its domain:
 - Preserves atomicity of commands and variables
 
 #### Code Tokenizer
+- The fence language picks the comment syntax: Python `#`; C-family (C, C++, C#, Java, JavaScript,
+  TypeScript, Go, Rust, ...) `//` and `/* */`; no comments for any other or missing language
+- Multi-character operators are one piece, longest match first: `**`, `//`, `:=`, `->`, `===`.
+  Python fences use Python's own operator set, so `a[::2]` keeps two `:` pieces
 - Identifiers: `factorial`, `my_var`
 - Keywords: `def`, `class`, `return`
 - Literals: `"hello"`, `123`
-- Operators: `+`, `==`, `->`
 - Whitespace runs, including indentation, are kept as pieces
 
 #### NL Tokenizer
@@ -231,6 +241,9 @@ pytest tests/test_hmtt.py -v
 - Code is tokenized by regex; there is no tree-sitter parser yet
 - Math is tokenized by a hand-written scanner; there is no LaTeX parser yet
 - Keyword detection uses Python's `keyword` module
+- The partitioner has no block level: inline `$...$` and inline code may cross a blank line or
+  run into a later fenced block, and LaTeX ``` ``quotes'' ``` are read as inline code
+- Comment syntax is known only for Python and C-family fences
 
 ## Citation
 

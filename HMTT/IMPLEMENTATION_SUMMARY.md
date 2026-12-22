@@ -53,7 +53,7 @@ HMTT/
 - ✅ Detects Math regions: `$...$`, `$$...$$`, `\[...\]`, `\begin{equation}`
 - ✅ Detects Code regions: `` `...` ``, ` ```...``` `
 - ✅ Everything else as Natural Language
-- ✅ Returns structured `Region` objects with type, text, start, end
+- ✅ Returns structured `Region` objects with type, text, start, end and fence language
 
 ### 2. **Math Tokenizer** (`math_tokenizer.py`)
 - ✅ Extracts LaTeX commands atomically (`\frac`, `\alpha`, `\sum`)
@@ -68,7 +68,7 @@ HMTT/
 - ✅ Keeps whitespace and indentation as pieces
 - ✅ Extracts identifiers, keywords, operators, literals
 - ✅ Handles strings with escape sequences
-- ✅ Multi-language support (Python, JavaScript, C/C++)
+- ✅ Fence language picks comment syntax and operators (Python; C-family; none for others)
 
 ### 4. **NL Tokenizer** (`nl_tokenizer.py`)
 - ✅ GPT-2 style regex patterns (leading space attached to the next word)

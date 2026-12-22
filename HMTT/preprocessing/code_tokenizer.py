@@ -1,142 +1,68 @@
 """
 Code Tokenizer for HMTT.
 
-Regex-based code tokenizer. Concatenating the pieces reproduces the input,
-including whitespace and indentation.
+Regex lexer. The fence's language tag selects the comment syntax and the multi-character
+operators; an unknown or missing tag gets no comments and the operators of every supported
+language. Concatenating the pieces reproduces the input, including whitespace and indentation.
 """
 
 import keyword
 import re
-from typing import List
+from typing import Dict, FrozenSet, List, Sequence
+
+_PYTHON_OPERATORS = frozenset(
+    {
+        "!=", "%=", "&=", "**", "**=", "*=", "+=", "-=", "->", "...", "//", "//=",
+        "/=", ":=", "<<", "<<=", "<=", "==", ">=", ">>", ">>=", "@=", "^=", "|=",
+    }
+)
+_C_FAMILY_OPERATORS = frozenset(
+    {
+        "!=", "!==", "%=", "&&", "&&=", "&=", "**", "**=", "*=", "++", "+=", "--", "-=",
+        "->", "...", "/=", "::", ":=", "<<", "<<=", "<=", "<=>", "==", "===", "=>", ">=",
+        ">>", ">>=", ">>>", ">>>=", "?.", "??", "??=", "^=", "|=", "||", "||=",
+    }
+)
+
+
+def _lexer(comments: Sequence[str], operators: FrozenSet[str]) -> re.Pattern:
+    rules = [
+        r"\s+",
+        *comments,
+        r'"(?:\\.|[^"\\])*(?:"|\\)?',
+        r"'(?:\\.|[^'\\])*(?:'|\\)?",
+        r"0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+\.?\d*(?:[eE][+-]?\d+)?",
+        r"[a-zA-Z_]\w*",
+        *(re.escape(op) for op in sorted(operators, key=lambda op: (-len(op), op))),
+        r".",
+    ]
+    return re.compile("|".join(f"(?:{rule})" for rule in rules), re.DOTALL)
+
+
+_PYTHON = _lexer([r"#[^\r\n]*"], _PYTHON_OPERATORS)
+_C_FAMILY = _lexer([r"//[^\r\n]*", r"/\*.*?(?:\*/|\Z)"], _C_FAMILY_OPERATORS)
+_UNKNOWN = _lexer([], _PYTHON_OPERATORS | _C_FAMILY_OPERATORS)
+_LEXERS: Dict[str, re.Pattern] = {
+    **dict.fromkeys(("python", "py", "python3", "py3"), _PYTHON),
+    **dict.fromkeys(
+        (
+            "c", "h", "cpp", "c++", "cc", "hpp", "cs", "csharp", "c#", "java", "kotlin", "kt",
+            "scala", "swift", "go", "golang", "rust", "rs", "javascript", "js", "jsx",
+            "typescript", "ts", "tsx", "dart",
+        ),
+        _C_FAMILY,
+    ),
+}
 
 
 class CodeTokenizer:
     """
-    Splits code into identifiers, keywords, operators, literals, comments,
-    punctuation and whitespace runs.
+    Splits code into whitespace runs, comments, string literals, numbers, identifiers,
+    operators (longest match first) and single characters.
     """
 
-    WHITESPACE_PATTERN = re.compile(r"\s+")
-
-    def tokenize(self, code_text: str) -> List[str]:
-        tokens = []
-        i = 0
-
-        while i < len(code_text):
-            if code_text[i].isspace():
-                space = self.WHITESPACE_PATTERN.match(code_text, i)
-                tokens.append(space.group(0))
-                i = space.end()
-                continue
-
-            # String literals (double quotes)
-            if code_text[i] == '"':
-                string_end = self._find_string_end(code_text, i, '"')
-                tokens.append(code_text[i:string_end])
-                i = string_end
-                continue
-
-            # String literals (single quotes)
-            if code_text[i] == "'":
-                string_end = self._find_string_end(code_text, i, "'")
-                tokens.append(code_text[i:string_end])
-                i = string_end
-                continue
-
-            # Comments (single line)
-            if code_text[i:i+2] in ['//', '#']:
-                comment_end = code_text.find('\n', i)
-                if comment_end == -1:
-                    comment_end = len(code_text)
-                tokens.append(code_text[i:comment_end])
-                i = comment_end
-                continue
-
-            # Comments (multi-line)
-            if code_text[i:i+2] == '/*':
-                comment_end = code_text.find('*/', i + 2)
-                if comment_end == -1:
-                    comment_end = len(code_text)
-                else:
-                    comment_end += 2
-                tokens.append(code_text[i:comment_end])
-                i = comment_end
-                continue
-
-            # Numbers (including hex, binary, floats)
-            if code_text[i].isdigit():
-                num_match = re.match(
-                    r'0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+\.?\d*(?:[eE][+-]?\d+)?',
-                    code_text[i:]
-                )
-                if num_match:
-                    tokens.append(num_match.group(0))
-                    i += num_match.end()
-                    continue
-
-            # Identifiers and keywords
-            if code_text[i].isalpha() or code_text[i] == '_':
-                ident_match = re.match(r'[a-zA-Z_]\w*', code_text[i:])
-                if ident_match:
-                    token = ident_match.group(0)
-                    tokens.append(token)
-                    i += ident_match.end()
-                    continue
-
-            # Multi-character operators
-            if i + 2 < len(code_text):
-                three_char = code_text[i:i+3]
-                if three_char in ['===', '!==', '>>>', '<<=', '>>=', '**=', '//=']:
-                    tokens.append(three_char)
-                    i += 3
-                    continue
-
-            if i + 1 < len(code_text):
-                two_char = code_text[i:i+2]
-                if two_char in ['==', '!=', '<=', '>=', '<<', '>>', '&&', '||',
-                               '++', '--', '+=', '-=', '*=', '/=', '%=', '&=',
-                               '|=', '^=', '->', '=>', '::']:
-                    tokens.append(two_char)
-                    i += 2
-                    continue
-
-            # Single character operators and punctuation
-            if code_text[i] in '+-*/%=<>!&|^~()[]{}.,;:?@#$`\\':
-                tokens.append(code_text[i])
-                i += 1
-                continue
-
-            # Any other character
-            tokens.append(code_text[i])
-            i += 1
-
-        return tokens
-
-    def _find_string_end(self, text: str, start: int, quote: str) -> int:
-        """
-        Find the end of a string literal, handling escape sequences.
-
-        Args:
-            text: Full text
-            start: Index of opening quote
-            quote: Quote character (' or ")
-
-        Returns:
-            Index after closing quote
-        """
-        i = start + 1
-
-        while i < len(text):
-            if text[i] == '\\' and i + 1 < len(text):
-                # Skip escaped character
-                i += 2
-            elif text[i] == quote:
-                return i + 1
-            else:
-                i += 1
-
-        # Unclosed string
-        return len(text)
+    def tokenize(self, code_text: str, language: str = "") -> List[str]:
+        return _LEXERS.get(language.lower(), _UNKNOWN).findall(code_text)
 
     def is_keyword(self, token: str) -> bool:
         return keyword.iskeyword(token)
