@@ -1,0 +1,223 @@
+"""Lean replay of RLS proof trees: Lean must agree with the Python kernel on every request."""
+
+import json
+import random
+import tempfile
+import unittest
+from fractions import Fraction
+from itertools import islice
+from pathlib import Path
+from unittest import mock
+
+from src.rls import VERSION, check_proof, check_request, lean, lemma_id
+from src.rls.lean import (
+    Block,
+    LeanUnavailable,
+    examples,
+    lake_path,
+    lean_block,
+    run_blocks,
+    tamper,
+)
+
+try:
+    lake_path()
+    LEAN = None
+except LeanUnavailable as exc:
+    LEAN = f"Lean replay skipped: {exc}"
+
+RANDOM_TREES = 250
+PILOT_WITNESSES = 250
+RANDOM_GRAMS = 40
+TAMPERED = 60
+FIXTURES = Path(__file__).parent / "fixtures" / "gram"
+
+
+def problem(variables, terms):
+    return {"kind": "forall_real_nonnegative", "variables": variables, "terms": terms}
+
+
+def request(goal, tree, lemmas=()):
+    return {"version": VERSION, "problem": goal,
+            "evidence": {"kind": "proof", "lemmas": list(lemmas), "tree": tree}}
+
+
+def sq(terms):
+    return {"rule": "sq", "factor": terms}
+
+
+AMGM = problem(["a", "b"], [[[2, 0], [1, 1]], [[1, 1], [-2, 1]], [[0, 2], [1, 1]]])
+AMGM_ID = lemma_id(AMGM)
+BUNDLE = [{"id": AMGM_ID, "statement": AMGM, "proof": sq([[[1, 0], [1, 1]], [[0, 1], [-1, 1]]])}]
+
+
+def random_requests(count, seed=2718):
+    """The ProofAlgebra generator from test_rls_proof; odd trees are wrapped in a cancel."""
+    rng = random.Random(seed)
+    names = ["x", "y", "z"]
+    monomials = [[i, j, k] for i in range(3) for j in range(3) for k in range(3)]
+
+    def factor():
+        return [[powers, [rng.randint(-3, 3) or 1, rng.randint(1, 3)]]
+                for powers in rng.sample(monomials, rng.randint(1, 3))]
+
+    def leaf():
+        kind = rng.choice(["sq", "const", "lemma"])
+        if kind == "sq":
+            return sq(factor())
+        if kind == "const":
+            return {"rule": "const", "value": [rng.randint(0, 5), rng.randint(1, 4)]}
+        return {"rule": "lemma", "id": AMGM_ID, "map": {"a": factor(), "b": factor()}}
+
+    def tree(depth):
+        kind = rng.choice(["leaf", "scale", "add", "mul"]) if depth else "leaf"
+        if kind == "leaf":
+            return leaf()
+        if kind == "scale":
+            return {"rule": "scale", "weight": [rng.randint(0, 5), rng.randint(1, 4)],
+                    "of": tree(depth - 1)}
+        if kind == "add":
+            return {"rule": "add", "of": [tree(depth - 1) for _ in range(rng.randint(2, 3))]}
+        return {"rule": "mul", "of": [leaf(), leaf()]}
+
+    def concluded(node):
+        mismatch = check_proof(problem(names, []), node, BUNDLE)
+        return [[powers, [-num, den]] for powers, (num, den) in mismatch.get("residual", [])]
+
+    requests = {}
+    for index in range(count):
+        node = tree(3)
+        terms = concluded(node)
+        if index % 2:
+            multiplier = {"rule": "add", "of": [
+                {"rule": "const", "value": [rng.randint(1, 5), rng.randint(1, 4)]},
+                sq(factor())]}
+            node = {"rule": "cancel", "multiplier": multiplier,
+                    "of": {"rule": "mul", "of": [multiplier, node]}, "quotient": terms}
+        requests[f"random_{index}"] = request(problem(names, terms), node, BUNDLE)
+    return requests
+
+
+def pilot_requests(count):
+    from experiments.sos_pilot.replay_rls import terms, witnesses
+    from experiments.sos_pilot.sos_probe import QUADRATIC, QUARTIC
+
+    everything = list(witnesses())
+    stride = max(1, len(everything) // count)
+    requests = {}
+    for index, (target, certificate) in enumerate(islice(everything[::stride], count)):
+        tree = {"rule": "add", "of": [sq(terms(QUADRATIC, row)) for row in certificate]}
+        requests[f"pilot_{index}"] = request(problem(["x", "y", "z"], terms(QUARTIC, target)),
+                                             tree)
+    return requests
+
+
+def gram_requests(count, seed=161):
+    """Rounded-SDP fixtures and random rank-deficient Q = Σ w uuᵀ over sparse bases."""
+    rng = random.Random(seed)
+    names = ["x", "y"]
+    requests = {path.stem: json.loads(path.read_text(encoding="utf-8"))
+                for path in sorted(FIXTURES.glob("*.json"))}
+    for index in range(count):
+        basis = rng.sample([(i, j) for i in range(4) for j in range(4)], rng.randint(1, 6))
+        rows = [[Fraction(rng.randint(-4, 4), rng.randint(1, 5)) for _ in basis]
+                for _ in range(rng.randint(1, len(basis)))]
+        weights = [Fraction(rng.randint(0, 6), rng.randint(1, 6)) for _ in rows]
+        matrix = [[sum((w * row[i] * row[j] for w, row in zip(weights, rows, strict=True)),
+                       Fraction(0)) for j in range(len(basis))] for i in range(len(basis))]
+        form = {}
+        for i, left in enumerate(basis):
+            for j, right in enumerate(basis):
+                power = (left[0] + right[0], left[1] + right[1])
+                form[power] = form.get(power, 0) + matrix[i][j]
+        requests[f"gram_{index}"] = {
+            "version": VERSION,
+            "problem": problem(names, [[list(p), [c.numerator, c.denominator]]
+                                       for p, c in sorted(form.items()) if c]),
+            "evidence": {"kind": "gram", "basis": [list(b) for b in basis],
+                         "matrix": [[[q.numerator, q.denominator] for q in row]
+                                    for row in matrix]}}
+    return requests
+
+
+def accepted_sets():
+    return {"examples": examples(), "random": random_requests(RANDOM_TREES),
+            "pilot": pilot_requests(PILOT_WITNESSES), "gram": gram_requests(RANDOM_GRAMS)}
+
+
+def tampered_requests(sets):
+    rng = random.Random(31415)
+    chosen = dict(sets["examples"])
+    for name in ("random", "pilot"):
+        labels = sorted(sets[name])
+        chosen.update((label, sets[name][label]) for label in rng.sample(labels, TAMPERED // 2))
+    chosen.update(sets["gram"])
+    return {f"{label}_tampered": tamper(item) for label, item in chosen.items()}
+
+
+@unittest.skipIf(LEAN, LEAN)
+class LeanAgreesWithPython(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.sets = accepted_sets()
+        cls.tampered = tampered_requests(cls.sets)
+        requests = {label: item for group in cls.sets.values() for label, item in group.items()}
+        requests.update(cls.tampered)
+        cls.python = {label: check_request(item)["verdict"] for label, item in requests.items()}
+        verdicts = run_blocks([lean_block(label, item) for label, item in requests.items()])
+        cls.lean = {verdict.label: verdict for verdict in verdicts}
+
+    def test_python_accepts_every_evidence_request(self):
+        for group in self.sets.values():
+            for label in group:
+                self.assertEqual(self.python[label], "PROVED", label)
+        self.assertGreaterEqual(len(self.sets["random"]), 200)
+        self.assertGreaterEqual(len(self.sets["pilot"]), 200)
+        self.assertGreaterEqual(len(self.sets["gram"]), RANDOM_GRAMS + 2)
+
+    def test_lean_accepts_what_python_accepts_with_standard_axioms(self):
+        for group in self.sets.values():
+            for label in group:
+                verdict = self.lean[label]
+                self.assertTrue(verdict.accepted, (label, verdict.errors[:1]))
+                self.assertLessEqual(verdict.axioms, {"propext", "Classical.choice", "Quot.sound"})
+
+    def test_tampered_statements_fail_in_both_checkers(self):
+        self.assertGreaterEqual(len(self.tampered), 50)
+        for label in self.tampered:
+            self.assertNotEqual(self.python[label], "PROVED", label)
+            self.assertFalse(self.lean[label].accepted, label)
+
+
+@unittest.skipIf(LEAN, LEAN)
+class AxiomAudit(unittest.TestCase):
+    def test_sorry_and_custom_axioms_are_rejected(self):
+        blocks = [
+            Block("sorry", "theorem cheat : (1 : ℝ) ≤ 0 := by sorry\n#print axioms cheat\n",
+                  ("cheat",)),
+            Block("axiom", "axiom bogus : (1 : ℝ) ≤ 0\ntheorem uses : (1 : ℝ) ≤ 0 := bogus\n"
+                  "#print axioms uses\n", ("uses",)),
+            Block("missing", "theorem quiet : (0 : ℝ) ≤ 1 := by norm_num\n", ("quiet",)),
+            Block("honest", "theorem fine : (0 : ℝ) ≤ 1 := by norm_num\n#print axioms fine\n",
+                  ("fine",)),
+        ]
+        accepted = {v.label: v.accepted for v in run_blocks(blocks)}
+        self.assertEqual(accepted, {"sorry": False, "axiom": False, "missing": False,
+                                    "honest": True})
+
+
+class Setup(unittest.TestCase):
+    def test_missing_mathlib_build_is_reported_not_built(self):
+        with tempfile.TemporaryDirectory() as root:
+            project, fake = Path(root) / "project", Path(root) / "lake"
+            project.mkdir()
+            (project / "lakefile.toml").write_text('name = "P"\n', encoding="utf-8")
+            fake.write_text("", encoding="utf-8")
+            with mock.patch.object(lean, "PROJECT", project), \
+                    mock.patch("shutil.which", return_value=str(fake)):
+                with self.assertRaisesRegex(LeanUnavailable, "lake exe cache get"):
+                    lake_path()
+
+
+if __name__ == "__main__":
+    unittest.main()

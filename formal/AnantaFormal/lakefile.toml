@@ -1,0 +1,6 @@
+name = "AnantaFormal"
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.38.0-rc2"
