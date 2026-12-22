@@ -4,8 +4,8 @@ Inference modules for HMTT.
 Handles encoding (text → token IDs) and decoding (token IDs → text).
 """
 
-from .encoder import HMTTEncoder
 from .decoder import HMTTDecoder
+from .encoder import HMTTEncoder
 
 __all__ = [
     "HMTTEncoder",

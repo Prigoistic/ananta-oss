@@ -9,9 +9,11 @@ HMTT is a **discrete tokenization system** that combines natural language, mathe
 - **Domain-Aware Partitioning**: Automatically segments text into Natural Language, Math (LaTeX), and Code regions
 - **Structure-Aware Tokenization**: 
   - Math: Preserves LaTeX commands, variables, and numbers atomically
-  - Code: AST-aware tokenization of identifiers, keywords, and operators
-  - NL: GPT-4 style regex-based tokenization
-- **BPE Vocabulary Training**: Unified vocabulary with atomicity constraints
+  - Code: regex tokenization of identifiers, keywords, operators, and whitespace/indentation
+  - NL: GPT-2 style regex pre-tokenization (leading space attached to the next word)
+- **Lossless**: pre-tokenization never deletes characters, and byte-level BPE with its
+  matching decoder gives `decode(encode(s)) == s` for every string (property-tested)
+- **BPE Vocabulary Training**: Unified byte-level vocabulary; merges never cross piece boundaries
 - **Tokenization Fidelity Score (TFS)**: Evaluation metric for tokenization quality
 
 ## Architecture
@@ -19,13 +21,14 @@ HMTT is a **discrete tokenization system** that combines natural language, mathe
 ```
 HMTT/
 ├── preprocessing/          # Text partitioning and domain tokenizers
-│   ├── partitioner.py      # NL/MATH/CODE segmentation
+│   ├── partitioner.py      # NL/MATH/CODE/DELIM segmentation
+│   ├── pipeline.py         # pretokenize(): the one pipeline for training and encoding
 │   ├── math_tokenizer.py   # LaTeX-aware math tokenizer
-│   ├── code_tokenizer.py   # AST-based code tokenizer
-│   └── nl_tokenizer.py     # GPT-4 style NL tokenizer
+│   ├── code_tokenizer.py   # Regex code tokenizer
+│   └── nl_tokenizer.py     # GPT-2 style NL tokenizer
 ├── training/               # Corpus building and vocabulary training
-│   ├── corpus_builder.py   # Pre-tokenization pipeline
-│   └── vocab_trainer.py    # BPE vocabulary trainer
+│   ├── corpus_builder.py   # Writes JSONL corpora of pieces
+│   └── vocab_trainer.py    # Byte-level BPE vocabulary trainer
 ├── inference/              # Encoding and decoding
 │   ├── encoder.py          # Text → Token IDs
 │   └── decoder.py          # Token IDs → Text
@@ -41,14 +44,10 @@ HMTT/
 ### Requirements
 
 ```bash
-# Core dependencies
-pip install tokenizers>=0.13.0
-
-# Optional dependencies
-pip install regex  # For unicode-aware NL tokenization
-pip install tree-sitter  # For AST-based code tokenization
-pip install pytest  # For running tests
+pip install -r HMTT/requirements.txt  # tokenizers>=0.22,<1.0, regex, pytest, hypothesis
 ```
+
+`tokenizers` 1.x is excluded: it has no `trainers` module.
 
 ### Install HMTT
 
@@ -74,11 +73,11 @@ documents = [
 
 # Build corpus
 builder = CorpusBuilder()
-builder.build_corpus(documents, "corpus.txt")
+builder.build_corpus(documents, "corpus.jsonl")
 
 # Train vocabulary
 trainer = VocabTrainer(vocab_size=50000)
-trainer.train(["corpus.txt"], "tokenizer.json", verbose=True)
+trainer.train(["corpus.jsonl"], "tokenizer.json", verbose=True)
 ```
 
 ### 2. Encoding Text
@@ -126,7 +125,10 @@ The `TextPartitioner` segments input text into regions:
 
 - **Math**: `$...$`, `$$...$$`, `\[...\]`, `\begin{equation}...\end{equation}`
 - **Code**: `` `...` ``, ` ```...``` `
-- **Natural Language**: Everything else
+- **Delimiters**: the `$`, `$$`, fences and language tags themselves, kept as their own regions
+- **Natural Language**: Everything else, including whitespace-only gaps
+
+Concatenating the regions reproduces the input exactly.
 
 ### Stage 2: Domain-Specific Tokenization
 
@@ -144,27 +146,25 @@ Each region is tokenized according to its domain:
 - Keywords: `def`, `class`, `return`
 - Literals: `"hello"`, `123`
 - Operators: `+`, `==`, `->`
-- Falls back to regex if tree-sitter unavailable
+- Whitespace runs, including indentation, are kept as pieces
 
 #### NL Tokenizer
-- GPT-4 style regex patterns
-- Handles contractions: `don't`, `won't`
-- Preserves numbers atomically
-- Splits punctuation appropriately
+- GPT-2 style regex: `'s|'t|...| ?\p{L}+| ?\p{N}+| ?[^\s\p{L}\p{N}]+|\s+(?!\S)|\s+`
+- A single leading space attaches to the following word, number, or punctuation run
+- Newlines and other whitespace runs are kept as pieces
 
 ### Stage 3: BPE Training
 
-The `VocabTrainer` enforces constraints:
-- LaTeX commands remain atomic
-- Variable patterns remain atomic
-- Code keywords remain atomic
-- Numbers remain atomic
-- No merging across domain boundaries
+The `VocabTrainer` trains byte-level BPE with each piece as one word, so merges never
+cross piece (or domain) boundaries. Pieces are not guaranteed to become single tokens:
+rare pieces are still split by BPE. Every byte is in the base alphabet, so there is no
+`<unk>`. Special tokens (`⟨pad⟩ ⟨s⟩ ⟨/s⟩ ⟨mask⟩`) use characters outside the byte-level
+alphabet, so no merged token can collide with them.
 
 ### Stage 4: Encoding/Decoding
 
-- **Encoder**: Applies pre-tokenization → BPE merges → token IDs
-- **Decoder**: Converts token IDs → text with formatting preservation
+- **Encoder**: `pretokenize()` → byte-level BPE per piece → token IDs (offsets index the input)
+- **Decoder**: byte-level decoding; the output equals the encoded input
 
 ## Evaluation: TFS Metric
 
@@ -175,9 +175,10 @@ TFS = 1 - (FragmentationLoss / MaxPossibleLoss)
 ```
 
 Where `FragmentationLoss` counts:
-1. Splitting atomic math tokens
+1. Atoms (LaTeX commands, numbers, sub/superscripted variables) with a token boundary inside them
 2. Merging unrelated NL units
-3. Mis-tokenizing code primitives
+
+Tokens must concatenate to the original text; `compute_tfs` raises `ValueError` otherwise.
 
 ### Example
 
@@ -187,7 +188,8 @@ from HMTT.evaluation.tfs_metric import TFSEvaluator
 evaluator = TFSEvaluator()
 
 text = r"The command \alpha appears in $x_i + \alpha$"
-tokens = ["The", "command", r"\alpha", "appears", "in", "x_i", "+", r"\alpha"]
+tokens = ["The", " command", " ", r"\alpha", " appears", " in", " $", "x_i", " ", "+", " ",
+          r"\alpha", "$"]
 
 metrics = evaluator.compute_tfs(text, tokens)
 print(metrics)
@@ -222,14 +224,13 @@ pytest tests/test_hmtt.py -v
 2. **Atomicity First**: Never split formal symbols (math commands, variables, numbers)
 3. **Domain Awareness**: Different tokenization strategies for NL, Math, and Code
 4. **BPE-Based**: Uses standard BPE with constraints for vocabulary learning
-5. **Lossless**: Decoding should perfectly reconstruct the original text
+5. **Lossless**: `decode(encode(s)) == s` for every string, enforced by a property test
 
 ## Limitations
 
-- Tree-sitter support is optional (falls back to regex for code)
-- Unicode support requires `regex` module (falls back to ASCII patterns)
-- LaTeX command list is extensible but not exhaustive
-- Code language support is primarily Python (extensible)
+- Code is tokenized by regex; there is no tree-sitter parser yet
+- Math is tokenized by a hand-written scanner; there is no LaTeX parser yet
+- Keyword detection uses Python's `keyword` module
 
 ## Citation
 

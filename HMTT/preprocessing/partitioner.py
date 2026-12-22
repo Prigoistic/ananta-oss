@@ -1,18 +1,20 @@
 """
 Text Partitioner for HMTT.
 
-Segments input text into natural language (NL), mathematical (MATH), and code (CODE) regions.
+Tiles input text into natural language (nl), math, code and delimiter (delim) regions.
+Concatenating the region texts always reproduces the input.
 """
 
 import re
-from typing import List, Dict, Literal
 from dataclasses import dataclass
+from typing import Dict, List, Literal
+
+RegionType = Literal["nl", "math", "code", "delim"]
 
 
-@dataclass
+@dataclass(frozen=True)
 class Region:
-    """Represents a segmented region of text."""
-    type: Literal["nl", "math", "code"]
+    type: RegionType
     text: str
     start: int
     end: int
@@ -20,156 +22,50 @@ class Region:
 
 class TextPartitioner:
     """
-    Partitions text into NL, MATH, and CODE regions.
-    
-    Math delimiters:
-    - Inline: $...$
-    - Display: $$...$$, \\[...\\], \\begin{equation}...\\end{equation}
-    
-    Code delimiters:
-    - Inline: `...`
-    - Block: ```...```
+    Partitions text into NL, MATH, CODE and DELIM regions.
+
+    Math delimiters: $...$, $$...$$, \\[...\\], \\begin{equation|align|...}...\\end{...}
+    Code delimiters: `...`, ```lang\\n...\\n```
     """
-    
-    # Math patterns
-    DISPLAY_MATH_PATTERNS = [
-        (r'\$\$(.+?)\$\$', 'display'),  # $$...$$
-        (r'\\\[(.+?)\\\]', 'display'),  # \[...\]
-        (r'\\begin\{equation\}(.+?)\\end\{equation\}', 'display'),
-        (r'\\begin\{align\}(.+?)\\end\{align\}', 'display'),
-        (r'\\begin\{eqnarray\}(.+?)\\end\{eqnarray\}', 'display'),
-        (r'\\begin\{gather\}(.+?)\\end\{gather\}', 'display'),
-        (r'\\begin\{multline\}(.+?)\\end\{multline\}', 'display'),
+
+    PATTERNS = [
+        (re.compile(r"\$\$(.+?)\$\$", re.DOTALL), "math"),
+        (re.compile(r"\\\[(.+?)\\\]", re.DOTALL), "math"),
+        *(
+            (re.compile(rf"\\begin\{{{env}\}}(.+?)\\end\{{{env}\}}", re.DOTALL), "math")
+            for env in ("equation", "align", "eqnarray", "gather", "multline")
+        ),
+        (re.compile(r"\$([^\$]+?)\$"), "math"),
+        (re.compile(r"```[\w]*\n(.+?)\n```", re.DOTALL), "code"),
+        (re.compile(r"`([^`]+?)`"), "code"),
     ]
-    
-    INLINE_MATH_PATTERN = r'\$([^\$]+?)\$'  # $...$
-    
-    # Code patterns
-    CODE_BLOCK_PATTERN = r'```[\w]*\n(.+?)\n```'  # ```...```
-    INLINE_CODE_PATTERN = r'`([^`]+?)`'  # `...`
-    
-    def __init__(self):
-        """Initialize the text partitioner."""
-        pass
-    
+
     def partition(self, text: str) -> List[Region]:
-        """
-        Partition text into regions.
-        
-        Args:
-            text: Input text to partition
-            
-        Returns:
-            List of Region objects ordered by appearance
-        """
-        regions = []
-        
-        # Find all math regions (display first, then inline)
-        for pattern, _ in self.DISPLAY_MATH_PATTERNS:
-            for match in re.finditer(pattern, text, re.DOTALL):
-                regions.append(Region(
-                    type="math",
-                    text=match.group(1),
-                    start=match.start(),
-                    end=match.end()
-                ))
-        
-        for match in re.finditer(self.INLINE_MATH_PATTERN, text):
-            regions.append(Region(
-                type="math",
-                text=match.group(1),
-                start=match.start(),
-                end=match.end()
-            ))
-        
-        # Find all code regions (block first, then inline)
-        for match in re.finditer(self.CODE_BLOCK_PATTERN, text, re.DOTALL):
-            regions.append(Region(
-                type="code",
-                text=match.group(1),
-                start=match.start(),
-                end=match.end()
-            ))
-        
-        for match in re.finditer(self.INLINE_CODE_PATTERN, text):
-            regions.append(Region(
-                type="code",
-                text=match.group(1),
-                start=match.start(),
-                end=match.end()
-            ))
-        
-        # Sort regions by start position
-        regions.sort(key=lambda r: r.start)
-        
-        # Fill in NL regions between math and code
-        filled_regions = []
-        last_end = 0
-        
-        for region in regions:
-            # Check for overlap (prefer longer/earlier regions)
-            if region.start < last_end:
+        matches = sorted(
+            ((match, kind) for pattern, kind in self.PATTERNS for match in pattern.finditer(text)),
+            key=lambda pair: pair[0].start(),
+        )
+        regions: List[Region] = []
+        pos = 0
+        for match, kind in matches:
+            if match.start() < pos:
                 continue
-                
-            # Add NL region before this one if there's a gap
-            if region.start > last_end:
-                nl_text = text[last_end:region.start]
-                if nl_text.strip():  # Only add non-empty NL regions
-                    filled_regions.append(Region(
-                        type="nl",
-                        text=nl_text,
-                        start=last_end,
-                        end=region.start
-                    ))
-            
-            filled_regions.append(region)
-            last_end = region.end
-        
-        # Add final NL region if text remains
-        if last_end < len(text):
-            nl_text = text[last_end:]
-            if nl_text.strip():
-                filled_regions.append(Region(
-                    type="nl",
-                    text=nl_text,
-                    start=last_end,
-                    end=len(text)
-                ))
-        
-        # If no regions found, treat entire text as NL
-        if not filled_regions:
-            filled_regions.append(Region(
-                type="nl",
-                text=text,
-                start=0,
-                end=len(text)
-            ))
-        
-        return filled_regions
-    
+            self._append(regions, "nl", text, pos, match.start())
+            self._append(regions, "delim", text, match.start(), match.start(1))
+            self._append(regions, kind, text, match.start(1), match.end(1))
+            self._append(regions, "delim", text, match.end(1), match.end())
+            pos = match.end()
+        self._append(regions, "nl", text, pos, len(text))
+        return regions
+
+    @staticmethod
+    def _append(regions: List[Region], kind: RegionType, text: str, start: int, end: int):
+        if start < end:
+            regions.append(Region(kind, text[start:end], start, end))
+
     def partition_to_dict(self, text: str) -> List[Dict[str, str]]:
-        """
-        Partition text and return as list of dictionaries.
-        
-        Args:
-            text: Input text to partition
-            
-        Returns:
-            List of dicts with 'type' and 'text' keys
-        """
-        regions = self.partition(text)
-        return [{"type": region.type, "text": region.text} for region in regions]
+        return [{"type": region.type, "text": region.text} for region in self.partition(text)]
 
 
 def partition_text(text: str) -> List[Dict[str, str]]:
-    """
-    Convenience function to partition text.
-    
-    Args:
-        text: Input text to partition
-        
-    Returns:
-        List of dicts with 'type' and 'text' keys
-    """
-    partitioner = TextPartitioner()
-    return partitioner.partition_to_dict(text)
+    return TextPartitioner().partition_to_dict(text)

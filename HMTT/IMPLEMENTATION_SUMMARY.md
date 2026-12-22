@@ -18,8 +18,8 @@ HMTT/
 │   ├── __init__.py
 │   ├── partitioner.py          ✅ NL/MATH/CODE segmentation
 │   ├── math_tokenizer.py       ✅ Structure-aware LaTeX tokenizer
-│   ├── code_tokenizer.py       ✅ AST-based code tokenizer (with regex fallback)
-│   └── nl_tokenizer.py         ✅ GPT-4 style regex tokenizer
+│   ├── code_tokenizer.py       ✅ Regex code tokenizer
+│   └── nl_tokenizer.py         ✅ GPT-2 style regex tokenizer
 │
 ├── training/                   ✅ Corpus building and vocabulary training
 │   ├── __init__.py
@@ -64,33 +64,29 @@ HMTT/
 - ✅ **NO rendering, NO encoding** - purely symbolic
 
 ### 3. **Code Tokenizer** (`code_tokenizer.py`)
-- ✅ AST-aware tokenization (with tree-sitter support)
-- ✅ Regex fallback if tree-sitter unavailable
+- ✅ Regex tokenization (no tree-sitter parser yet)
+- ✅ Keeps whitespace and indentation as pieces
 - ✅ Extracts identifiers, keywords, operators, literals
 - ✅ Handles strings with escape sequences
 - ✅ Multi-language support (Python, JavaScript, C/C++)
 
 ### 4. **NL Tokenizer** (`nl_tokenizer.py`)
-- ✅ GPT-4 style regex patterns
+- ✅ GPT-2 style regex patterns (leading space attached to the next word)
 - ✅ Handles contractions (`don't`, `won't`)
 - ✅ Numbers remain atomic
 - ✅ Punctuation split appropriately
-- ✅ Unicode support (with `regex` module)
+- ✅ Unicode support (`regex` is a required dependency)
 
 ### 5. **Corpus Builder** (`corpus_builder.py`)
 - ✅ Processes documents through partitioning
 - ✅ Applies domain-specific tokenizers
-- ✅ Outputs pre-token sequences for BPE training
-- ✅ Supports files, JSONL, streaming
-- ✅ Memory-efficient batch processing
+- ✅ Outputs a JSONL corpus (one JSON array of pieces per document)
+- ✅ Supports files, JSONL, and any iterable of documents (streamed)
 
 ### 6. **Vocabulary Trainer** (`vocab_trainer.py`)
 - ✅ Uses HuggingFace `tokenizers` library
-- ✅ BPE training with atomicity constraints
-- ✅ Reserved tokens for math commands
-- ✅ Reserved tokens for code keywords
-- ✅ Reserved tokens for variable patterns
-- ✅ No merging across formal symbols
+- ✅ Byte-level BPE with the matching ByteLevel decoder (no `<unk>`)
+- ✅ Each piece is one BPE word, so merges never cross piece boundaries
 - ✅ Vocabulary size: configurable (default 256k)
 
 ### 7. **Encoder** (`encoder.py`)
@@ -159,7 +155,7 @@ HMTT/
 ### ✅ Domain Awareness
 - Separate tokenization for NL, Math, Code
 - Unified vocabulary with constraints
-- Lossless reconstruction
+- Lossless reconstruction: `decode(encode(s)) == s`, property-tested
 
 ### ✅ Production Ready
 - Python 3.11+
