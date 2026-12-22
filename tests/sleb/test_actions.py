@@ -180,6 +180,13 @@ class Paths(unittest.TestCase):
         outcomes = replay(claim, [Divide(()), Divide(({},))], LIBRARY)
         self.assertEqual(outcomes, [Invalid("no_squares")])
 
+    def test_a_probe_value_past_the_arithmetic_limit_leaves_the_path_open(self):
+        factor = 1 + 2**254
+        divide = Divide(({(0,): Fraction(2**127)},))
+        close = Use(MOTZKIN_MULTIPLIED, ({}, {}, {(8,): Fraction(1, factor)}))
+        outcomes = replay(claim_of({(64,): Fraction(1)}, 1), [divide] * 8 + [close], LIBRARY)
+        self.assertEqual([diagnose(o).code for o in outcomes], ["residual"] * 8 + ["closed"])
+
     def test_a_path_closes_only_within_the_kernels_whole_proof_limits(self):
         one = Use(MOTZKIN_AFFINE, ({}, {}))
         for length, last in ((33, "closed"), (34, "limit")):

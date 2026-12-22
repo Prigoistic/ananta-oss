@@ -203,8 +203,17 @@ def _divide(goal, action, library):
 
 
 def _step(node, join, rest, arity, slots) -> Step:
-    dead = any(evaluate(rest, point) < 0 for point in probes(arity))
+    dead = any(_negative(rest, point) for point in probes(arity))
     return Step(node, join, rest, dead, frozenset(slots))
+
+
+def _negative(poly: Polynomial, point) -> bool:
+    """Whether `poly` is negative at `point`. A value past the kernel's arithmetic limits
+    decides nothing: the kernel never evaluates at probes, so no proof depends on it."""
+    try:
+        return evaluate(poly, point) < 0
+    except LimitExceeded:
+        return False
 
 
 def _proves(claim: Statement, steps: list[Step], library: Library) -> bool:
