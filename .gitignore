@@ -37,3 +37,6 @@ experiments/rls_hard/runs*/seed*/items_seed*.jsonl
 *~
 .DS_Store
 Thumbs.db
+
+# SLEB run outputs: checkpoints, progress logs and raw results
+experiments/sleb_v0/out/
