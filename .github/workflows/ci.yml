@@ -60,6 +60,5 @@ jobs:
           from HMTT.preprocessing.math_tokenizer import MathTokenizer
           from HMTT.preprocessing.code_tokenizer import CodeTokenizer
           from HMTT.preprocessing.nl_tokenizer import NLTokenizer
-          from HMTT.evaluation.tfs_metric import TFSEvaluator
           print('HMTT imports OK')
           "

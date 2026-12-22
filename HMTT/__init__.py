@@ -12,10 +12,8 @@ __author__ = "Ananta Team"
 
 from .inference.encoder import HMTTEncoder
 from .inference.decoder import HMTTDecoder
-from .evaluation.tfs_metric import compute_tfs
 
 __all__ = [
     "HMTTEncoder",
     "HMTTDecoder",
-    "compute_tfs",
 ]

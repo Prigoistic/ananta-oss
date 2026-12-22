@@ -14,7 +14,6 @@ HMTT is a **discrete tokenization system** that combines natural language, mathe
 - **Lossless**: pre-tokenization never deletes characters, and byte-level BPE with its
   matching decoder gives `decode(encode(s)) == s` for every string (property-tested)
 - **BPE Vocabulary Training**: Unified byte-level vocabulary; merges never cross piece boundaries
-- **Tokenization Fidelity Score (TFS)**: Evaluation metric for tokenization quality
 
 ## Architecture
 
@@ -32,8 +31,6 @@ HMTT/
 ├── inference/              # Encoding and decoding
 │   ├── encoder.py          # Text → Token IDs
 │   └── decoder.py          # Token IDs → Text
-├── evaluation/             # Quality metrics
-│   └── tfs_metric.py       # Tokenization Fidelity Score
 └── utils/                  # Utilities
     ├── io.py               # File I/O helpers
     └── logging.py          # Logging utilities
@@ -106,17 +103,6 @@ decoded_text = decoder.decode(token_ids)
 print(f"Decoded: {decoded_text}")
 ```
 
-### 4. Evaluating Quality
-
-```python
-from HMTT.evaluation.tfs_metric import compute_tfs
-
-metrics = compute_tfs(original_text, tokens)
-print(f"TFS Score: {metrics.tfs_score:.4f}")
-print(f"Atomic Splits: {metrics.atomic_splits}")
-print(f"Inappropriate Merges: {metrics.inappropriate_merges}")
-```
-
 ## Pipeline Details
 
 ### Stage 1: Partitioning
@@ -176,49 +162,13 @@ alphabet, so no merged token can collide with them.
 - **Encoder**: `pretokenize()` → byte-level BPE per piece → token IDs (offsets index the input)
 - **Decoder**: byte-level decoding; the output equals the encoded input
 
-## Evaluation: TFS Metric
+## Evaluation
 
-The **Tokenization Fidelity Score (TFS)** measures tokenization quality:
-
-```
-TFS = 1 - (FragmentationLoss / MaxPossibleLoss)
-```
-
-Where `FragmentationLoss` counts:
-1. Atoms (LaTeX commands, numbers, sub/superscripted variables) with a token boundary inside them
-2. Merging unrelated NL units
-
-Tokens must concatenate to the original text; `compute_tfs` raises `ValueError` otherwise.
-
-### Example
-
-```python
-from HMTT.evaluation.tfs_metric import TFSEvaluator
-
-evaluator = TFSEvaluator()
-
-text = r"The command \alpha appears in $x_i + \alpha$"
-tokens = ["The", " command", " ", r"\alpha", " appears", " in", " $", "x_i", " ", "+", " ",
-          r"\alpha", "$"]
-
-metrics = evaluator.compute_tfs(text, tokens)
-print(metrics)
-```
-
-## Examples
-
-See the `examples/` directory:
-- `train_tokenizer.py`: Full training pipeline
-- `use_tokenizer.py`: Encoding/decoding examples
-- `evaluate_tfs.py`: Quality evaluation
-
-Run examples:
-```bash
-cd HMTT/examples
-python train_tokenizer.py
-python use_tokenizer.py
-python evaluate_tfs.py
-```
+The Tokenization Fidelity Score (TFS) is retired: it scores one token for a whole formula as
+perfect, and its paper values were never computed (errata E-37, E-45). Its code is in
+`archive/hmtt-v1/`. The replacement metrics are exact round trip as a gate, per-domain bits
+per byte, atom split rate, over-merge rate, boundary F1 and digit alignment (design §8). They
+are not implemented yet.
 
 ## Testing
 

@@ -12,12 +12,11 @@ from pathlib import Path
 # Add parent to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from HMTT.evaluation.tfs_metric import TFSEvaluator
 from HMTT.inference.decoder import HMTTDecoder
 from HMTT.inference.encoder import HMTTEncoder
 from HMTT.training.corpus_builder import CorpusBuilder
 from HMTT.training.vocab_trainer import VocabTrainer
-from HMTT.utils.io import load_jsonl, read_text_file, write_text_file
+from HMTT.utils.io import read_text_file, write_text_file
 from HMTT.utils.logging import get_logger
 
 
@@ -129,49 +128,6 @@ def cmd_decode(args):
         return 1
 
 
-def cmd_evaluate(args):
-    """Evaluate tokenization quality."""
-    logger = get_logger("HMTT.CLI.Evaluate")
-
-    try:
-        encoder = HMTTEncoder(args.tokenizer)
-        evaluator = TFSEvaluator()
-
-        # Load test data
-        if args.jsonl:
-            data = load_jsonl(args.input)
-            texts = [item[args.text_field] for item in data]
-        else:
-            text = read_text_file(args.input)
-            texts = [text]
-
-        # Evaluate
-        all_metrics = []
-
-        for text in texts:
-            tokens = encoder.tokenize_text(text)
-            metrics = evaluator.compute_tfs(text, tokens)
-            all_metrics.append(metrics)
-
-        # Aggregate
-        avg_tfs = sum(m.tfs_score for m in all_metrics) / len(all_metrics)
-        total_splits = sum(m.atomic_splits for m in all_metrics)
-        total_merges = sum(m.inappropriate_merges for m in all_metrics)
-        total_tokens = sum(m.total_tokens for m in all_metrics)
-
-        logger.info(f"Evaluated {len(texts)} documents")
-        logger.info(f"Average TFS Score: {avg_tfs:.4f}")
-        logger.info(f"Total Atomic Splits: {total_splits}")
-        logger.info(f"Total Inappropriate Merges: {total_merges}")
-        logger.info(f"Total Tokens: {total_tokens}")
-
-        return 0
-
-    except Exception as e:
-        logger.error(f"Error: {e}")
-        return 1
-
-
 def main():
     """Main CLI entry point."""
     parser = argparse.ArgumentParser(
@@ -225,13 +181,6 @@ def main():
     )
     parser_decode.add_argument('--verbose', action='store_true', help='Verbose output')
 
-    # Evaluate
-    parser_eval = subparsers.add_parser('evaluate', help='Evaluate tokenization quality')
-    parser_eval.add_argument('tokenizer', help='Tokenizer file')
-    parser_eval.add_argument('input', help='Input file')
-    parser_eval.add_argument('--jsonl', action='store_true', help='Input is JSONL')
-    parser_eval.add_argument('--text-field', default='text', help='JSONL text field')
-
     args = parser.parse_args()
 
     if not args.command:
@@ -244,7 +193,6 @@ def main():
         'train-vocab': cmd_train_vocab,
         'encode': cmd_encode,
         'decode': cmd_decode,
-        'evaluate': cmd_evaluate,
     }
 
     return commands[args.command](args)
