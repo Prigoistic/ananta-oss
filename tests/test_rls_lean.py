@@ -7,6 +7,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack, contextmanager
 from fractions import Fraction
+from itertools import combinations
 from pathlib import Path
 from unittest import mock
 
@@ -22,8 +23,9 @@ from src.rls.lean import (
     run_requests,
     tamper,
 )
-from src.rls.lean_statement import Malformed
+from src.rls.lean_statement import RELATION, Malformed
 from src.rls.polynomial import encode, terms_of
+from src.rls.statement import statement
 
 try:
     lake_path()
@@ -275,6 +277,117 @@ class KernelEncodingBug(unittest.TestCase):
                     self.assertFalse(verdict.accepted, label)
                     self.assertRegex(verdict.errors[0], r"^(line \d+|statement): ", label)
                 self.assertTrue(outcome["readme"][1].errors[0].startswith("line "))
+
+
+def retargeted(request, terms):
+    return dict(request, problem=dict(request["problem"], terms=terms))
+
+
+def dropped(request):
+    return retargeted(request, request["problem"]["terms"][:-1])
+
+
+def added(request):
+    terms = request["problem"]["terms"]
+    top = 1 + max((powers[0] for powers, _ in terms), default=0)
+    fresh = [top, *[0] * (len(request["problem"]["variables"]) - 1)]
+    return retargeted(request, [*terms, [fresh, [1, 1]]])
+
+
+def raised(request):
+    terms = request["problem"]["terms"]
+    if not terms:
+        return request
+    index = max(range(len(terms)), key=lambda i: terms[i][0][0])
+    powers, coefficient = terms[index]
+    return retargeted(request, [*terms[:index], [[powers[0] + 1, *powers[1:]], coefficient],
+                                *terms[index + 1:]])
+
+
+def exchanged(powers, i, j):
+    powers = list(powers)
+    powers[i], powers[j] = powers[j], powers[i]
+    return powers
+
+
+def swapped(request):
+    """Exchange the first pair of variables whose exchange changes the target."""
+    problem = request["problem"]
+    for i, j in combinations(range(len(problem["variables"])), 2):
+        candidate = retargeted(request, [[exchanged(powers, i, j), coefficient]
+                                         for powers, coefficient in problem["terms"]])
+        if target(candidate) != target(request):
+            return candidate
+    return request
+
+
+def scaled(request):
+    return retargeted(request, [[powers, [-3 * numerator, 2 * denominator]]
+                                for powers, (numerator, denominator)
+                                in request["problem"]["terms"]])
+
+
+def target(request):
+    return statement(request["problem"]).target
+
+
+TAMPERS = {"drop a term": dropped, "add a term": added, "change an exponent": raised,
+           "swap two variables": swapped, "scale by -3/2": scaled}
+STRICT = "claim 0 < P"
+SAMPLED = 6
+
+
+def tamper_sample(sets):
+    """The examples, the Motzkin Gram fixture and a seeded sample of each generated set."""
+    rng = random.Random(1729)
+    sample = {**sets["examples"], "motzkin_s2": sets["gram"]["motzkin_s2"]}
+    for name in ("random", "pilot", "gram"):
+        labels = sorted(label for label in sets[name] if label.startswith(f"{name}_"))
+        sample.update((label, sets[name][label]) for label in rng.sample(labels, SAMPLED))
+    return sample
+
+
+@unittest.skipIf(LEAN, LEAN)
+class StatementTampers(unittest.TestCase):
+    """Every change to a statement, with its proof left as it was, is rejected by Lean."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sample = tamper_sample(accepted_sets())
+        cls.tampered = {(kind, label): tampered for kind, change in TAMPERS.items()
+                        for label, item in cls.sample.items()
+                        if target(tampered := change(item)) != target(item)}
+        blocks = [lean_block(label, item) for label, item in cls.sample.items()]
+        blocks += [lean_block(f"{kind} {label}", item)
+                   for (kind, label), item in cls.tampered.items()]
+        with mock.patch.dict(RELATION, {"forall_real_nonnegative": "<"}):
+            blocks += [lean_block(f"{STRICT} {label}", item)
+                       for label, item in cls.sample.items()]
+        cls.cases = [*cls.tampered, *((STRICT, label) for label in cls.sample)]
+        cls.lean = {verdict.label: verdict for verdict in run_blocks(blocks)}
+
+    def test_the_untampered_sample_is_accepted(self):
+        for label in self.sample:
+            self.assertTrue(self.lean[label].accepted, (label, self.lean[label].errors[:1]))
+
+    def test_every_tamper_is_rejected_inside_lean(self):
+        for kind, label in self.cases:
+            verdict = self.lean[f"{kind} {label}"]
+            self.assertFalse(verdict.accepted, (kind, label))
+            self.assertTrue(verdict.errors[0].startswith("line "), (kind, label, verdict.errors))
+
+    def test_python_rejects_every_tampered_request(self):
+        for (kind, label), item in self.tampered.items():
+            self.assertNotEqual(check_request(item)["verdict"], "PROVED", (kind, label))
+
+    def test_each_class_covers_the_examples_and_a_random_sample(self):
+        named = {*examples(), "motzkin_s2"}
+        univariate_or_symmetric = {"readme", "amgm_instance", "motzkin_cancel", "motzkin_gram"}
+        for kind in [*TAMPERS, STRICT]:
+            labels = {label for k, label in self.cases if k == kind}
+            swap = kind == "swap two variables"
+            self.assertLessEqual(named - univariate_or_symmetric if swap else named, labels, kind)
+            self.assertGreaterEqual(len(labels - named), 2 * SAMPLED, kind)
 
 
 class Setup(unittest.TestCase):
