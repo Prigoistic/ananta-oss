@@ -7,8 +7,8 @@ and code tokenization with BPE vocabulary learning.
 this is a purely symbolic tokenizer - NOT an encoder, VAE, or latent model.
 """
 
-from .inference.encoder import HMTTEncoder
 from .inference.decoder import HMTTDecoder
+from .inference.encoder import HMTTEncoder
 
 __all__ = [
     "HMTTEncoder",
