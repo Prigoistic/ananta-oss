@@ -71,7 +71,7 @@ A state is one open goal: a polynomial p over x0…x(n−1), together with the f
 
 - **Cost and diagnostics.** Each application costs one unit of checker budget. It returns a typed diagnostic:
   - `closed`;
-  - `residual`, with the exact residual and a probe flag when the residual is negative at a probe point, which makes the branch dead;
+  - `residual`, with the exact residual and a probe flag when the residual is negative at a probe point, which makes the branch dead. A probe value past the kernel's 2,048-bit arithmetic limit decides nothing;
   - `invalid`, with the rule and the reason.
 - **Step check.** The kernel's own parser and rules conclude each step's node on a fresh kernel budget. A node the kernel could not read or afford is `invalid` with code `limit`, before any search builds on it.
 - **Final check.** A step that closes the goal stands only when the kernel proves the whole assembled path, as in Phase 2's `attempt()`, and only that verdict counts. This check also enforces the limits no single step sees: one budget of term products, 2,048 nodes and depth 32 per proof. A path that breaks one ends in `limit`.
@@ -90,7 +90,7 @@ A parallel structured channel gives each token its type, term index and digit po
 - **Numbers** are written least significant digit first. A digit's place value is then its offset in its number, so the channel is known for generated tokens too.
 - **Lengths** [measured in S0, seeds 0–2 and 1000–1009, 104 items per family; [result](../../experiments/sleb_v0/README.md)]:
   - The six lemma statements take 25–80 tokens each, and the library takes 361.
-  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28 of the 64 tokens it may use. The decoder refuses a longer one.
+  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
   - A later state that also shows its residual under `[DIAG]` can hit the cap: 24 of B.sum's 130 later states were cut. That residual is already the goal, so S2 decides what `[DIAG]` shows.
 - **Layout.** `[LIB] lemmas [GOAL] p [DIAG] last diagnostic [ACT] action`, with a 2,048-token context.
 - **Long residuals.** A residual over 512 tokens is cut to its top-degree part, with a truncation marker.

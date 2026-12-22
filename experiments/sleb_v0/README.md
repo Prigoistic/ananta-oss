@@ -89,7 +89,28 @@ The review's scripts, rerun on the fix, show:
 - **Same results as before:** on the gate's 663 steps, old and new code give the same nodes and
   residuals.
 
-**Tests.** `python -m unittest discover -s tests/sleb -t .` runs 45 tests on the standard library
-alone, in the CI `kernel` job. Twelve planted bugs each make at least one test fail. Among them
+The same reviewer then checked the fixes and found two more defects, each reproduced:
+1. **Dead check.** The step code evaluates each residual at 8 probe points, which the kernel
+   never does, and it used the kernel's 2,048-bit arithmetic limit for that. A residual with nine
+   256-bit denominators passed that limit at a probe, so a nine-step path that the kernel proves
+   ended in `limit`. Now a probe value past the limit decides nothing, and the step stays open.
+2. **Spelling.** The decoder read many spellings of one action, such as `x0 x0` for `x0 ^ 2`. The
+   encoder's spelling could be longer than the input: one 49-token action came back as 70 tokens,
+   past the room. Now an action has one spelling, the one `encode_action` writes, and the decoder
+   refuses any other. The encoder in turn refuses an action that the decoder would not read back as
+   itself, such as one with a term of degree 65.
+
+Rerun on these fixes:
+- both dead-check paths close, and the kernel proves them;
+- the reviewer's decoder fuzz decoded 1,095 spellings in 60 s, and each one re-encodes to the same
+  tokens;
+- its `extend` fuzz closed 1,105 paths, and the kernel proved all of them;
+- the gate gives the same results apart from timings.
+
+One cost stays as measured: the dead check spends no budget, and on one 41,000-term residual it
+took about 0.65 of the time one budget takes.
+
+**Tests.** `python -m unittest discover -s tests/sleb -t .` runs 49 tests on the standard library
+alone, in the CI `kernel` job. Fifteen planted bugs each make at least one test fail. Among them
 are a missing whole-path check, a limit counted as proved, a kernel refusal reported as
-`not_strict`, and a decoder that reads past the action's room.
+`not_strict`, a decoder that reads past the action's room, and a decoder that reads any spelling.

@@ -467,4 +467,10 @@ The [plan](docs/design/2026-12-22-phase3-s0-plan.md) fixes seven choices the des
 | Cost, the same steps timed back to back | An open step costs 0.93× its old time; a closing step 3.9×, for the whole-path check |
 | Tests | 45; all 12 planted bugs caught |
 
-**Decision.** S0 stands under the stronger contract. S1 builds on `extend`.
+**Second review** [measured]. The same reviewer checked the fixes and found two more defects, each reproduced:
+- **Dead check.** The dead check at probe points used the kernel's 2,048-bit arithmetic limit, which no proof depends on, so a nine-step path that the kernel proves ended in `limit`. Now a probe value past the limit decides nothing.
+- **Spelling.** The decoder read several spellings of one action, and the encoder's spelling of a 49-token action took 70 tokens. Now each action has one spelling: the decoder refuses any other, and the encoder refuses any action the decoder would not read back as itself.
+
+After the fixes, both dead-check paths close and are proved. The reviewer's fuzzers decoded 1,095 spellings, each re-encoding to the same tokens, and closed 1,105 paths, all proved. The gate gives the same results apart from timings. Tests: 49; all 15 planted bugs caught.
+
+**Decision.** S0 stands under the stronger contract. S1 builds on `extend` and on one spelling per action.
