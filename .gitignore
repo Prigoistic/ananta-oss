@@ -56,6 +56,7 @@ data_processing.log
 # Monitoring
 wandb/
 runs/
+!experiments/rls_hard/runs/
 tensorboard/
 
 # OS
