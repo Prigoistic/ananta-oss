@@ -1,64 +1,68 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master, HMTT]
   pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  rls:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install the package without dependencies
-        run: python -m pip install -e .
-      - name: Check RLS with the Python standard library
-        run: python -m unittest discover -s tests/rls -t . -v
-      - name: Check RLS-Hard generators with the Python standard library
-        run: python -m unittest discover -s tests/domains -t . -v
-
-  baselines:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install the pinned numerical stack
-        run: python -m pip install -e ".[baselines]"
-      - name: Check the classical baselines and the benchmark report
-        run: python -m unittest tests.baselines.test_baselines tests.evaluation.test_sos_bench -v
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check --output-format github .
 
-  test:
+  kernel:
+    name: kernel (standard library only)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install the package, which has no dependencies
+        run: python -m pip install -e .
+      - name: RLS kernel
+        run: python -m unittest discover -s tests/rls -t . -v
+      - name: RLS-Hard generators
+        run: python -m unittest discover -s tests/domains -t . -v
 
-      - name: Install HMTT and test dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e ".[hmtt,dev]" flake8
+  baselines:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[baselines]"
+      - name: Classical baselines
+        run: python -m unittest discover -s tests/baselines -t . -v
+      - name: Benchmark harness
+        run: python -m unittest discover -s tests/evaluation -t . -v
 
-      - name: Lint (syntax errors and undefined names only)
-        run: |
-          flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
-
-      - name: Run HMTT unit tests
-        run: pytest tests/hmtt -v
-
-      - name: Import smoke test
-        run: |
-          python -c "
-          from ananta.hmtt.preprocessing.partitioner import TextPartitioner
-          from ananta.hmtt.preprocessing.math_tokenizer import MathTokenizer
-          from ananta.hmtt.preprocessing.code_tokenizer import CodeTokenizer
-          from ananta.hmtt.preprocessing.nl_tokenizer import NLTokenizer
-          print('HMTT imports OK')
-          "
+  hmtt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[hmtt,dev]"
+      - run: pytest tests/hmtt
