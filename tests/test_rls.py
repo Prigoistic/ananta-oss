@@ -6,7 +6,13 @@ import sys
 import unittest
 from pathlib import Path
 
-from src.rls import VERSION, check_candidate, check_counterexample, check_request, inspect_partial
+from ananta.rls import (
+    VERSION,
+    check_candidate,
+    check_counterexample,
+    check_request,
+    inspect_partial,
+)
 
 
 def problem(variables, terms):
@@ -114,7 +120,7 @@ class RLSChecks(unittest.TestCase):
 
 class RLSProtocol(unittest.TestCase):
     def run_cli(self, data):
-        proc = subprocess.run([sys.executable, "-B", "-m", "src.rls"],
+        proc = subprocess.run([sys.executable, "-B", "-m", "ananta.rls"],
                               input=data, capture_output=True,
                               cwd=Path(__file__).resolve().parents[1])
         self.assertEqual(proc.stderr, b"")

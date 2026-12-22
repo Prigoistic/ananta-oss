@@ -8,7 +8,7 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
-from src.rls import VERSION, check_proof, check_request, lemma_id
+from ananta.rls import VERSION, check_proof, check_request, lemma_id
 
 
 def problem(variables, terms):
@@ -267,7 +267,7 @@ class ProofProtocol(unittest.TestCase):
         request = {"version": VERSION, "problem": QUARTIC_AMGM,
                    "evidence": {"kind": "proof", "lemmas": bundle,
                                 "tree": lemma(AMGM_ID, TO_SQUARES)}}
-        proc = subprocess.run([sys.executable, "-B", "-m", "src.rls"],
+        proc = subprocess.run([sys.executable, "-B", "-m", "ananta.rls"],
                               input=json.dumps(request).encode(), capture_output=True,
                               cwd=Path(__file__).resolve().parents[1])
         self.assertEqual((proc.returncode, proc.stderr), (0, b""))

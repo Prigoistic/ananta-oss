@@ -4,8 +4,8 @@ Each attempt runs in a worker process that is killed at the cap, so a solver tha
 budget still cannot run over. A solve counts only when the kernel's verdict on the returned
 evidence matches the item's checked ground truth and arrives within the budget.
 
-    python -m src.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 --out DIR/seed0
-    python -m src.evaluation.sos_bench report --cap 20 --out DIR DIR/seed0 DIR/seed1 ...
+    python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 --out DIR/seed0
+    python -m ananta.evaluation.sos_bench report --cap 20 --out DIR DIR/seed0 DIR/seed1 ...
 """
 
 import argparse
@@ -17,9 +17,9 @@ import statistics
 import time
 from pathlib import Path
 
-from src.baselines import BASELINES, Budget, attempt
-from src.baselines.sdp import NOT_SOS_MARGIN
-from src.domains import sos
+from ananta.baselines import BASELINES, Budget, attempt
+from ananta.baselines.sdp import NOT_SOS_MARGIN
+from ananta.domains import sos
 
 BUDGETS = (0.1, 0.3, 1.0, 3.0, 10.0, 30.0, 60.0, 120.0)
 GRACE = 5.0

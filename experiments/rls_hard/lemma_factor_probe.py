@@ -3,7 +3,7 @@
 Tiers A-C state lemma applications: a base form composed with an affine or quadratic map.
 For each item, factor the target's top-degree homogeneous part over Q and test whether the
 map's top-degree parts, or for Robinson their sum and difference, are among the factors.
-Needs sympy in addition to src/baselines/requirements.txt.
+Needs the baselines extra: pip install -e '.[baselines]'.
 
     python -m experiments.rls_hard.lemma_factor_probe \\
         --out experiments/rls_hard/lemma_factor_probe.json
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import sympy as sp
 
-from src.domains import sos
+from ananta.domains import sos
 
 FAMILIES = ("A.proj", "A.affine", "B.sum", "B.product", "B.substitution", "C.robinson_proj",
             "C.robinson_affine", "D.near_boundary")

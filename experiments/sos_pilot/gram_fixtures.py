@@ -15,7 +15,7 @@ import cvxpy as cp
 import numpy as np
 from scipy.optimize import linprog
 
-from src.rls import VERSION, check_request
+from ananta.rls import VERSION, check_request
 
 FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "gram"
 

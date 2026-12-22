@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
 
-from src.rls import VERSION, check_request, lemma_id
+from ananta.rls import VERSION, check_request, lemma_id
 
 from .algebra import (
     Poly,
@@ -542,7 +542,7 @@ def split(items: list[Item]) -> dict[str, list[Item]]:
 
 def manifest(items: list[Item]) -> dict:
     """Split membership with a content hash per split; any edit to any item changes it."""
-    out = {"generator": "src.domains.sos", "held_out_families": list(HELD_OUT_FAMILIES),
+    out = {"generator": __name__, "held_out_families": list(HELD_OUT_FAMILIES),
            "knob_holdout": {"knob": KNOB_HOLDOUT[0], "at_least": KNOB_HOLDOUT[1]}, "splits": {}}
     for name, part in split(items).items():
         ids = sorted(i.id for i in part)

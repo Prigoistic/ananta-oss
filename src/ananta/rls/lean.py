@@ -29,7 +29,7 @@ from .polynomial import Budget, Polynomial, encode, terms_of
 from .proof import Add, Cancel, Const, GramForm, Lemma, Mul, Node, Scale, Sq, parse
 from .statement import Statement, statement
 
-PROJECT = Path(__file__).resolve().parents[2] / "formal" / "AnantaFormal"
+PROJECT = Path(__file__).resolve().parents[3] / "formal" / "AnantaFormal"
 MATHLIB_BUILD = Path(".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean")
 ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
 HEADER = ("import Mathlib\n\nset_option maxHeartbeats 4000000\nset_option maxRecDepth 16384\n"
@@ -386,7 +386,7 @@ def selfcheck(**options) -> list[str]:
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m src.rls.lean", description=__doc__)
+    parser = argparse.ArgumentParser(prog="python -m ananta.rls.lean", description=__doc__)
     parser.add_argument("request", nargs="?", type=Path, help="RLS v2 proof request (JSON)")
     parser.add_argument("--selfcheck", action="store_true")
     parser.add_argument("--timeout", type=float, default=1800)

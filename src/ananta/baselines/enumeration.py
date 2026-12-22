@@ -11,7 +11,7 @@ from itertools import combinations, product
 
 import numpy as np
 
-from src.domains.algebra import (
+from ananta.domains.algebra import (
     Poly,
     add,
     add_node,

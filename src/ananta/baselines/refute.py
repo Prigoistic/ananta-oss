@@ -6,7 +6,7 @@ from itertools import product
 import numpy as np
 import scipy.optimize
 
-from src.domains.algebra import encode, evaluate
+from ananta.domains.algebra import encode, evaluate
 
 from .core import Budget
 from .sdp import target

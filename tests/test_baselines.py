@@ -4,10 +4,10 @@ import time
 import unittest
 from fractions import Fraction
 
-from src.baselines import BASELINES, Budget, OutOfBudget, attempt
-from src.baselines.sdp import newton_basis
-from src.domains import sos
-from src.domains.algebra import add, compose, const, linear, mul, problem, scale, var
+from ananta.baselines import BASELINES, Budget, OutOfBudget, attempt
+from ananta.baselines.sdp import newton_basis
+from ananta.domains import sos
+from ananta.domains.algebra import add, compose, const, linear, mul, problem, scale, var
 
 
 def poly(*terms):

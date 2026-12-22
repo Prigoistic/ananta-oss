@@ -8,9 +8,9 @@ import unittest
 from itertools import product
 from pathlib import Path
 
-from src.rls import VERSION, check_request, lean_statement, lemma_id
-from src.rls.lean import examples
-from src.rls.lean_statement import Malformed, statements
+from ananta.rls import VERSION, check_request, lean_statement, lemma_id
+from ananta.rls.lean import examples
+from ananta.rls.lean_statement import Malformed, statements
 
 FIXTURES = Path(__file__).parent / "fixtures" / "gram"
 

@@ -13,7 +13,7 @@ import numpy as np
 import scipy.optimize
 import scipy.sparse
 
-from src.domains.algebra import (
+from ananta.domains.algebra import (
     Poly,
     add,
     add_node,

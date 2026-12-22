@@ -7,17 +7,13 @@ Provides commands for training, encoding, decoding, and evaluating HMTT tokenize
 
 import argparse
 import sys
-from pathlib import Path
 
-# Add parent to path
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from HMTT.inference.decoder import HMTTDecoder
-from HMTT.inference.encoder import HMTTEncoder
-from HMTT.training.corpus_builder import CorpusBuilder
-from HMTT.training.vocab_trainer import VocabTrainer
-from HMTT.utils.io import read_text_file, write_text_file
-from HMTT.utils.logging import get_logger
+from ananta.hmtt.inference.decoder import HMTTDecoder
+from ananta.hmtt.inference.encoder import HMTTEncoder
+from ananta.hmtt.training.corpus_builder import CorpusBuilder
+from ananta.hmtt.training.vocab_trainer import VocabTrainer
+from ananta.hmtt.utils.io import read_text_file, write_text_file
+from ananta.hmtt.utils.logging import get_logger
 
 
 def cmd_build_corpus(args):

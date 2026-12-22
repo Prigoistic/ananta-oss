@@ -1,27 +1,23 @@
 import io
 import json
-import sys
 import token
 import tokenize
 from itertools import pairwise
-from pathlib import Path
 
 import pytest
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from tokenizers.pre_tokenizers import ByteLevel
 
-sys.path.insert(0, str(Path(__file__).parent.parent))
-
-from HMTT.inference.decoder import HMTTDecoder
-from HMTT.inference.encoder import HMTTEncoder
-from HMTT.preprocessing.code_tokenizer import CodeTokenizer
-from HMTT.preprocessing.math_tokenizer import MathTokenizer
-from HMTT.preprocessing.nl_tokenizer import NLTokenizer
-from HMTT.preprocessing.partitioner import TextPartitioner
-from HMTT.preprocessing.pipeline import pretokenize
-from HMTT.training.corpus_builder import CorpusBuilder
-from HMTT.training.vocab_trainer import VocabTrainer
+from ananta.hmtt.inference.decoder import HMTTDecoder
+from ananta.hmtt.inference.encoder import HMTTEncoder
+from ananta.hmtt.preprocessing.code_tokenizer import CodeTokenizer
+from ananta.hmtt.preprocessing.math_tokenizer import MathTokenizer
+from ananta.hmtt.preprocessing.nl_tokenizer import NLTokenizer
+from ananta.hmtt.preprocessing.partitioner import TextPartitioner
+from ananta.hmtt.preprocessing.pipeline import pretokenize
+from ananta.hmtt.training.corpus_builder import CorpusBuilder
+from ananta.hmtt.training.vocab_trainer import VocabTrainer
 
 COLLISION_PAIRS = [
     ("$x$ costs", "x costs"),

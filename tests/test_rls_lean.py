@@ -11,8 +11,8 @@ from itertools import combinations
 from pathlib import Path
 from unittest import mock
 
-from src.rls import VERSION, check_proof, check_request, lean, lemma_id
-from src.rls.lean import (
+from ananta.rls import VERSION, check_proof, check_request, lean, lemma_id
+from ananta.rls.lean import (
     Block,
     LeanUnavailable,
     examples,
@@ -23,9 +23,9 @@ from src.rls.lean import (
     run_requests,
     tamper,
 )
-from src.rls.lean_statement import RELATION, Malformed
-from src.rls.polynomial import encode, terms_of
-from src.rls.statement import statement
+from ananta.rls.lean_statement import RELATION, Malformed
+from ananta.rls.polynomial import encode, terms_of
+from ananta.rls.statement import statement
 
 try:
     lake_path()
@@ -224,10 +224,11 @@ BUGS = {
 
 @contextmanager
 def kernel_bug(function, broken):
-    """Replace a kernel function in every src.rls module that bound it, as a bug in it would."""
+    """Replace a kernel function in every ananta.rls module that bound it, as a bug in it would."""
     with ExitStack() as stack:
         for name, module in list(sys.modules.items()):
-            if name.startswith("src.rls") and getattr(module, function.__name__, None) is function:
+            bound = getattr(module, function.__name__, None)
+            if name.startswith("ananta.rls") and bound is function:
                 stack.enter_context(mock.patch.object(module, function.__name__, broken))
         yield
 

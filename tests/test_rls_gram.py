@@ -8,9 +8,9 @@ import unittest
 from fractions import Fraction
 from pathlib import Path
 
-from src.rls import VERSION, check_candidate, check_gram, check_proof, check_request
-from src.rls.gram import Gram
-from src.rls.polynomial import Budget
+from ananta.rls import VERSION, check_candidate, check_gram, check_proof, check_request
+from ananta.rls.gram import Gram
+from ananta.rls.polynomial import Budget
 
 FIXTURES = Path(__file__).parent / "fixtures" / "gram"
 
@@ -226,7 +226,7 @@ class GramEvidence(unittest.TestCase):
 
     def test_cli_accepts_gram_requests(self):
         item = load("dense_n6")
-        proc = subprocess.run([sys.executable, "-B", "-m", "src.rls"], input=json.dumps(item),
+        proc = subprocess.run([sys.executable, "-B", "-m", "ananta.rls"], input=json.dumps(item),
                               capture_output=True, text=True, check=False)
         self.assertEqual(proc.returncode, 0, proc.stdout)
         self.assertEqual(json.loads(proc.stdout)["verdict"], "PROVED")

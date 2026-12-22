@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.evaluation import sos_bench
+from ananta.evaluation import sos_bench
 
 
 def row(run, baseline, item, verdict, seconds):

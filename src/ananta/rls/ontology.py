@@ -86,7 +86,7 @@ class Replay(Protocol):
 
 
 class LeanReplay:
-    """Replay a proof request in Lean 4 + Mathlib with the axiom audit of `src.rls.lean`."""
+    """Replay a proof request in Lean 4 + Mathlib with the axiom audit of `ananta.rls.lean`."""
 
     def __init__(self, timeout: float = 1800):
         self.timeout = timeout

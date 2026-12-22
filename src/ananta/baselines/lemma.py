@@ -20,8 +20,8 @@ from itertools import combinations, permutations
 
 import sympy as sp
 
-from src.domains import sos
-from src.domains.algebra import (
+from ananta.domains import sos
+from ananta.domains.algebra import (
     Poly,
     add,
     compose,

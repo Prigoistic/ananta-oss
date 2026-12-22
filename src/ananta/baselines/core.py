@@ -4,7 +4,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from src.rls import VERSION, check_request
+from ananta.rls import VERSION, check_request
 
 Evidence = dict
 Solve = Callable[[dict, "Budget"], Evidence | None]

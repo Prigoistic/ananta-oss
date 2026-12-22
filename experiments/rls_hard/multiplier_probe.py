@@ -21,10 +21,10 @@ import cvxpy as cp
 import numpy as np
 import scipy.optimize
 
-from src.baselines import sdp
-from src.baselines.refute import _numeric
-from src.domains import sos
-from src.domains.algebra import add, const, evaluate, from_terms, mul, nullspace, power, var
+from ananta.baselines import sdp
+from ananta.baselines.refute import _numeric
+from ananta.domains import sos
+from ananta.domains.algebra import add, const, evaluate, from_terms, mul, nullspace, power, var
 
 FAMILIES = ("A.proj", "A.affine", "C.robinson_proj", "C.robinson_affine")
 ZERO_DENOMINATORS = (1, 2, 3, 4, 5, 6, 8, 10, 12, 100)

@@ -9,9 +9,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from unittest import mock
 
-from src.rls import VERSION, check_proof, lemma_id
-from src.rls.lean import LeanUnavailable, lake_path
-from src.rls.ontology import (
+from ananta.rls import VERSION, check_proof, lemma_id
+from ananta.rls.lean import LeanUnavailable, lake_path
+from ananta.rls.ontology import (
     POLICY,
     Contradiction,
     Disagreement,
@@ -66,7 +66,7 @@ def credulous(request):
 
 
 def unsound():
-    return mock.patch("src.rls.ontology.check_request", credulous)
+    return mock.patch("ananta.rls.ontology.check_request", credulous)
 
 
 def decide(store, status, statement):

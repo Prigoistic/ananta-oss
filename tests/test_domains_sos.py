@@ -5,8 +5,8 @@ import json
 import unittest
 from fractions import Fraction
 
-from src.domains import sos
-from src.domains.algebra import evaluate, from_terms
+from ananta.domains import sos
+from ananta.domains.algebra import evaluate, from_terms
 
 
 def rules(node):

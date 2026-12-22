@@ -2,7 +2,7 @@
 
 from itertools import combinations_with_replacement
 
-from src.rls import check_candidate
+from ananta.rls import check_candidate
 
 from .sos_probe import QUADRATIC, QUARTIC, expand, factors, verify
 
