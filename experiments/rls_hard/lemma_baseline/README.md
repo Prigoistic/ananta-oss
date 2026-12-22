@@ -7,7 +7,7 @@ prediction is refuted if it fails on those families.
 
 ## Method
 
-`src/baselines/lemma.py` reads only the problem:
+`src/ananta/baselines/lemma.py` reads only the problem:
 
 1. Factor the target over Q with sympy. For each factor of degree 6 that occurs once, factor
    its top-degree form.
@@ -31,16 +31,16 @@ Two libraries:
 
 ## Reproduce
 
-Python 3.12 with `src/baselines/requirements.txt`, which now includes sympy:
+Python 3.12 with the pinned solver stack, which includes sympy: `pip install -e '.[baselines]'`.
 
 ```bash
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
     --repeat-timing 1 --baselines lemma lemma_all --out experiments/rls_hard/runs_lemma/seed0
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
     --baselines lemma lemma_all --out experiments/rls_hard/runs_lemma/seed1
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
     --baselines lemma lemma_all --out experiments/rls_hard/runs_lemma/seed2
-python -m src.evaluation.sos_bench report --cap 20 --out experiments/rls_hard/lemma_baseline \
+python -m ananta.evaluation.sos_bench report --cap 20 --out experiments/rls_hard/lemma_baseline \
     experiments/rls_hard/runs/seed0 experiments/rls_hard/runs/seed1 \
     experiments/rls_hard/runs/seed2 experiments/rls_hard/runs_lemma/seed0 \
     experiments/rls_hard/runs_lemma/seed1 experiments/rls_hard/runs_lemma/seed2

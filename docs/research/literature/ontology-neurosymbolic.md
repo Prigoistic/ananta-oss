@@ -288,7 +288,7 @@ A secondary, representation-level claim, falsified the same way: hidden states o
 
 ### 6.5 Recommended ontology schema
 
-Use a typed, content-addressed record store (JSON/dataclasses in `src/rls/ontology.py`), not OWL as the primary form. The checker is exact algebra, not description-logic subsumption, and the precedents that worked (ETP's implication graph, LeanGraph's typed edges) are typed graphs with external checkers. Export to RDF later if an external consumer needs it. [inferred]
+Use a typed, content-addressed record store (JSON/dataclasses in `src/ananta/rls/ontology.py`), not OWL as the primary form. The checker is exact algebra, not description-logic subsumption, and the precedents that worked (ETP's implication graph, LeanGraph's typed edges) are typed graphs with external checkers. Export to RDF later if an external consumer needs it. [inferred]
 
 ```text
 Statement   id = sha256(canonical form, assumptions, language version)

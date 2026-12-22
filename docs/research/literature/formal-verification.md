@@ -59,7 +59,7 @@ This is Ananta's closest neighbourhood. The common pattern is *untrusted propose
 - **comparator** ([leanprover/comparator](https://github.com/leanprover/comparator)): checks that a `Solution` proves *the same statement* as a trusted `Challenge` file, uses only `permitted_axioms`, and replays the environment into the kernel (optionally also nanoda). Builds run under `landrun` sandboxing. Definition holes "must always be checked with an additional (potentially human) verifier." The README says it has been merged into Lean core v4.35.0 as `lake comparator` / `lake check`. Stated trust assumptions: challenge file, its imports and lakefile are trusted; the solution was not precompiled; the kernel is correct; the user is unprivileged. [verified from README]
 - **`native_decide`** adds the compiler to the trusted base via the `Lean.ofReduceBool` axiom; Lean Zulip threads show proofs of `False` through compiler bugs. Harnesses should forbid it or pin it via `#print axioms`. [inferred: from search summaries of 2606.29493 and Zulip, not read in full]
 
-**Implication for Ananta.** RLS v2 already resembles the de Bruijn model: a proof tree is a complete object and the Python checker is small (`src/rls/proof.py` is ~250 lines plus `polynomial.py`/`statement.py`). Lean replay then adds a *second, independently implemented* checker. The independence is real only if (i) the Lean statement is produced by an encoder that does not share code with the Python statement parser, (ii) only kernel-checked terms are trusted (no `native_decide`, `sorryAx`, or extra axioms), and (iii) Mathlib and the toolchain are pinned. [inferred]
+**Implication for Ananta.** RLS v2 already resembles the de Bruijn model: a proof tree is a complete object and the Python checker is small (`src/ananta/rls/proof.py` is ~250 lines plus `polynomial.py`/`statement.py`). Lean replay then adds a *second, independently implemented* checker. The independence is real only if (i) the Lean statement is produced by an encoder that does not share code with the Python statement parser, (ii) only kernel-checked terms are trusted (no `native_decide`, `sorryAx`, or extra axioms), and (iii) Mathlib and the toolchain are pinned. [inferred]
 
 ## 4. Reward hacking and exploits in formal pipelines
 
@@ -94,7 +94,7 @@ Formal verification makes the *proof* trustworthy relative to a *statement* and 
 | Seed-Prover ([2507.23726](https://arxiv.org/abs/2507.23726)) | Lemma-centric proving that refines with "previously proved lemmas". | Strongest industrial evidence that a lemma pool helps, but no removal ablation in the abstract. | [verified]; effect size [inferred] |
 | 4B ExIt/GRPO study ([2612.08936](https://arxiv.org/abs/2612.08936)) | Single runs; cheap evaluation mis-ranks recipes; matched search-token budgets. | Evaluate lemma reuse at several budgets with several seeds. | [verified] |
 
-**RLS v2 comparison.** RLS lemmas are content-addressed (64-hex ids, `LEMMA_ID` in `src/rls/proof.py`) and replayed in the same request, and `Scope.used` records which were used. This already gives the two things the LEGO-Prover audit found missing: exact usage traces and a well-defined removal experiment (delete a lemma id, re-check). [verified by reading `src/rls/proof.py`; the removal experiment itself is inferred, not run]
+**RLS v2 comparison.** RLS lemmas are content-addressed (64-hex ids, `LEMMA_ID` in `src/ananta/rls/proof.py`) and replayed in the same request, and `Scope.used` records which were used. This already gives the two things the LEGO-Prover audit found missing: exact usage traces and a well-defined removal experiment (delete a lemma id, re-check). [verified by reading `src/ananta/rls/proof.py`; the removal experiment itself is inferred, not run]
 
 ## 6. Benchmarks
 
@@ -114,12 +114,12 @@ Formal verification makes the *proof* trustworthy relative to a *statement* and 
 
 ## 7. Implications for Ananta's checker + Lean design
 
-Everything in this section is [inferred]: it is a recommendation that combines the verified findings above with a reading of `src/rls/proof.py`.
+Everything in this section is [inferred]: it is a recommendation that combines the verified findings above with a reading of `src/ananta/rls/proof.py`.
 
 ### 7.1 What to copy
 
 1. **Untrusted oracle, checked certificate (Harrison REAL_SOS, NSPI, Zapf et al.).** Keep every search, SDP and learned component outside the trust boundary. Only an exact rational proof tree is trusted. RLS v2 already does this. Zapf et al. also release an independent verifier alongside the certificates, and Ananta should ship one with each published result.
-2. **Statement-equality gate (comparator).** The Lean side should check that the replayed theorem is *definitionally the frozen challenge statement*. Use `lake check`/`lake comparator` (Lean ≥ v4.35.0, per its README) with a challenge file produced by an encoder that shares no code with `src/rls/statement.py`. Allow only `propext`, `Classical.choice` and `Quot.sound`.
+2. **Statement-equality gate (comparator).** The Lean side should check that the replayed theorem is *definitionally the frozen challenge statement*. Use `lake check`/`lake comparator` (Lean ≥ v4.35.0, per its README) with a challenge file produced by an encoder that shares no code with `src/ananta/rls/statement.py`. Allow only `propext`, `Classical.choice` and `Quot.sound`.
 3. **Axiom-level auditing, not token scans (2608.28639).** Gate on `#print axioms` or comparator output for every accepted proof. Do not rely on grepping for `sorry`. Forbid `native_decide`, `implemented_by`, `extern` and new `axiom`s.
 4. **A second kernel (Lean4Lean, nanoda).** Run the exported Lean environment through nanoda or Lean4Lean in CI for published results. This makes three independent checkers: Python exact, Lean C++ kernel and an external kernel.
 5. **One Mathlib lemma per rule.** Map `sq` to `sq_nonneg`/`mul_self_nonneg`, `const` to `norm_num`, `scale`/`mul` to `mul_nonneg`/`mul_pos`, `add` to `add_nonneg`/`add_pos_of_pos_of_nonneg`, and `cancel` to `nonneg_of_mul_nonneg_right`-style lemmas with the strict multiplier. `lemma` becomes a named Lean theorem instantiated by substitution. Close the final identity with `linear_combination`/`ring`. This keeps Lean replay a structural translation rather than a fresh search, so a failed Lean replay points at a specific RLS node `path`.

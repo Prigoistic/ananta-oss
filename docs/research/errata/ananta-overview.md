@@ -377,7 +377,7 @@ Ensure:  Proved(certificate) | Refuted(counterexample) | Unknown(best partial)
 
 - **Location:** §4.1 last paragraph.
 - **Category:** EVID. **Severity:** Major.
-- **Verification:** `src/data/data_processor.py` lists `"extrapolate"` and `"interpolate"` — DeepMind's test splits — alongside the training directories it converts into one training file [verified: lines 50–56, this branch]; `evaluate_model.py` defaults to sampling from that same file [verified, digest §e]. Separately, the GPT-4 report says MATH and GSM8K training data were mixed into GPT-4's pretraining and recommends reading its GSM8K score "as something in-between true few-shot transfer and full benchmark-specific tuning" [verified: arXiv:2303.08774, Appendix E].
+- **Verification:** `archive/lora-pipeline/src/data/data_processor.py` lists `"extrapolate"` and `"interpolate"` — DeepMind's test splits — alongside the training directories it converts into one training file [verified: lines 50–56, this branch]; `evaluate_model.py` defaults to sampling from that same file [verified, digest §e]. Separately, the GPT-4 report says MATH and GSM8K training data were mixed into GPT-4's pretraining and recommends reading its GSM8K score "as something in-between true few-shot transfer and full benchmark-specific tuning" [verified: arXiv:2303.08774, Appendix E].
 - **Corrected text:** "Splits hold out whole generator families, parameter ranges and multiplier degrees; test-set hashes are recorded and checked disjoint from all training data; split construction groups equivalent and dual problems so that labels cannot leak through transitivity."
 
 ### 4.2 Baselines
@@ -515,7 +515,7 @@ Ensure:  Proved(certificate) | Refuted(counterexample) | Unknown(best partial)
 
 - **Location:** §7, last sentence.
 - **Category:** REPRO. **Severity:** Critical.
-- **Verification:** No URL is given; no model or result data exist; the repo contains SFT and evaluation scaffolding that does not run as described (stale paths in `src/run_pipeline.py`, unresolvable model ID, `overall_accuracy` always 0) [verified, digest §e; model ID re-checked here].
+- **Verification:** No URL is given; no model or result data exist; the repo contains SFT and evaluation scaffolding that does not run as described (stale paths in `archive/lora-pipeline/src/run_pipeline.py`, unresolvable model ID, `overall_accuracy` always 0) [verified, digest §e; model ID re-checked here].
 - **Corrected text:** "Code for the checker, Lean replay, generators and baselines is at [repository URL, commit hash]. Models and results will be released with the version that reports them."
 
 ### References
@@ -582,7 +582,7 @@ was a reasonable plan in June 2025; these are decisions made since, not errors i
 Repo defects from the 2025 pipeline that the corrected paper should not describe as working: model
 ID `deepseek-ai/deepseek-math-7b` returns 401 (re-checked); DeepMind test splits written into the
 training file (re-checked); evaluation regex collapses fractions and polynomials; `overall_accuracy`
-always 0; stale paths in `src/run_pipeline.py` [digest §e].
+always 0; stale paths in `archive/lora-pipeline/src/run_pipeline.py` [digest §e].
 
 ## Claims to withdraw or reframe
 
@@ -666,5 +666,5 @@ Entries with two codes are counted under the first.
 - arXiv abstract pages opened: 1904.01557, 2103.03874, 2110.14168, 1905.13319, 2501.12948 (v1 and current), 2303.08774, 2402.14903, 2106.09685, 2201.11903, 2203.02155, 2203.11171, 2402.03300, 2506.13131, 2305.20050, 2310.01798, 1904.03241, 2009.03393, 2410.05229, 2312.09241, 2012.03107, 2504.16074, 2312.06585, 2411.15124, 2203.14465, 1705.08439.
 - Full PDFs grepped: GPT-4 report (Table 2, Appendix E, §2 non-disclosure), PaLM 2 report (Table 7, §4.3), Hendrycks MATH (split sizes), Saxton et al. (venue, test sizes, no geometry), MathQA (37k), DeepSeekMath (88.2% / 51.7%), Singh & Strouse (models studied, scale effect).
 - Official pages: DeepMind AlphaEvolve blog; Nature News DOI 10.1038/d41586-025-01523-z (via search result metadata; nature.com redirects automated fetches); DeepSeek-R1 Nature DOI 10.1038/s41586-025-09422-z and title (via search result metadata); Hugging Face cards for DeepSeek-R1, MATH-500, hendrycks_math, gsm8k, math_qa; `google-deepmind/mathematics_dataset` README; Hugging Face API for `deepseek-ai/deepseek-math-7b{,-base,-rl}` (401/200/200).
-- Repo: `src/data/data_processor.py` lines 50–56; `configs/train_config.json`; `src/training/easy_train.py`; `src/evaluation/evaluate_model.py` model ID.
+- Repo: `archive/lora-pipeline/src/data/data_processor.py` lines 50–56; `archive/lora-pipeline/configs/train_config.json`; `archive/lora-pipeline/src/training/easy_train.py`; `archive/lora-pipeline/src/evaluation/evaluate_model.py` model ID.
 - Not re-opened here (taken from surveys marked primary-verified): arXiv 2612.08936, 2403.04642, 2504.03048, 2409.17391, 2405.17399, 2609.01386, AlphaProof (*Nature* 2025).

@@ -6,7 +6,7 @@ Updated 19 December 2026 • ananta-oss • base revision `1031759` • local re
 
 **Start with exact certificates for sparse polynomial inequalities. Keep the tiny three-square problem as a regression test.** A direct symbolic solver recovered all 7,756 held-out certificates. A small neural energy scorer trained from scratch helped a weak heuristic after hard-negative mining. The strongest tested symbolic heuristic beat it. Scaling a neural model on this instance family has little justification.
 
-**Implemented** — the [exact arithmetic RLS core](src/rls/checker.py) checks weighted rational sums of squares, rational counterexamples and append-only partial branches. Both arithmetic and interpolation checked all 7,756 pilot identities and rejected all 7,756 missing-square controls. [Interface and reproduction commands](README.md#recursive-logic-subsystem-rls).
+**Implemented** — the [exact arithmetic RLS core](src/ananta/rls/checker.py) checks weighted rational sums of squares, rational counterexamples and append-only partial branches. Both arithmetic and interpolation checked all 7,756 pilot identities and rejected all 7,756 missing-square controls. [Interface and reproduction commands](README.md#recursive-logic-subsystem-rls).
 
 **Next engineering work** — steps 2A and 2B, independent Lean replay and a harder search benchmark measured against classical solvers. The first research question is whether energy-guided edits can repair a failed certificate more efficiently than equally informed alternatives on unseen structures. The first scientific application proposed here is stability of nonlinear dynamical systems.
 
@@ -28,7 +28,7 @@ The original Ananta design joins mathematical representation (HMTT), a Recursive
 
 The local HMTT branch and live public master had identical tracked content at audit time. The working tree included a pre-existing untracked HMTT note. The directories `RSL/` and `EBSL-Engine/` were empty local placeholders. Git omits empty directories. The paper uses RLS, the user and existing folder use RSL. This journal uses **RLS** for the subsystem and proposes `src/rls/` and `src/sleb/` for importable implementations. Never create two independent verifier packages.
 
-The current [trainer](src/training/train_ananta.py) uses a pretrained causal model, its tokenizer and LoRA. It cannot test the proposed model. The HMTT suite previously ran with 23 passes and two failures. The keyword heuristic recognizes “hello” and the [fidelity metric](HMTT/evaluation/tfs_metric.py) gives a split number full credit. The [answer extractor](src/evaluation/evaluate_model.py) reduced both “The answer is 1/2” and “The answer is 1/3” to 1 in isolation. Use exact arithmetic for this work. No old training metrics support the pilot.
+The current [trainer](archive/lora-pipeline/src/training/train_ananta.py) uses a pretrained causal model, its tokenizer and LoRA. It cannot test the proposed model. The HMTT suite previously ran with 23 passes and two failures. The keyword heuristic recognizes “hello” and the [fidelity metric](archive/hmtt-v1/evaluation/tfs_metric.py) gives a split number full credit. The [answer extractor](archive/lora-pipeline/src/evaluation/evaluate_model.py) reduced both “The answer is 1/2” and “The answer is 1/3” to 1 in isolation. Use exact arithmetic for this work. No old training metrics support the pilot.
 
 ### 19 December 2026 · Domain choice and literature review
 
@@ -218,7 +218,7 @@ The [replay driver](experiments/sos_pilot/replay_rls.py) independently regenerat
 
 ### 19 December 2026 · Step 1 complete, arithmetic verdict only
 
-The public [Python API](src/rls/__init__.py) and [JSON command](src/rls/__main__.py) share protocol `ananta.rls.v1`. See the [executable examples and limits](README.md#recursive-logic-subsystem-rls). An extra field on the statement, even a plausible hypothesis, invalidates the request. A resource limit yields UNKNOWN. The serialized verdict is meaningful alongside its original input. A future library must bind that input and independently replay it before admission.
+The public [Python API](src/ananta/rls/__init__.py) and [JSON command](src/ananta/rls/__main__.py) share protocol `ananta.rls.v1`. See the [executable examples and limits](README.md#recursive-logic-subsystem-rls). An extra field on the statement, even a plausible hypothesis, invalidates the request. A resource limit yields UNKNOWN. The serialized verdict is meaningful alongside its original input. A future library must bind that input and independently replay it before admission.
 
 | Reproduction command from repository root | Local result |
 | --- | --- |
@@ -231,11 +231,11 @@ Both README examples ran locally. A separate local differential check with seed 
 
 | Local source snapshot | SHA-256 |
 | --- | --- |
-| [Package](src/rls/__init__.py) | `aa2ee40cbb4e646a5338eb8c185780c17656808148a41ee5312c644b449e318e` |
-| [CLI](src/rls/__main__.py) | `be0949c7583d7a3e37372458c40db4ff758510291a557dde7de049bb08ebbae2` |
-| [Checker](src/rls/checker.py) | `ef8b775d603fb8a2835b01bf371f424693e3ad49bc9278f7c93b438cc4936445` |
-| [Arithmetic](src/rls/polynomial.py) | `e27459ccb9449172a9ca0fe2cc4bdce403fdc99b1006e5c80da02e23928e7b08` |
-| [Tests](tests/test_rls.py) | `d85373ab7ea5ab61978e2c9f5114302dae7a2d62dd0ab2135791e9d2a41f3734` |
+| [Package](src/ananta/rls/__init__.py) | `aa2ee40cbb4e646a5338eb8c185780c17656808148a41ee5312c644b449e318e` |
+| [CLI](src/ananta/rls/__main__.py) | `be0949c7583d7a3e37372458c40db4ff758510291a557dde7de049bb08ebbae2` |
+| [Checker](src/ananta/rls/checker.py) | `ef8b775d603fb8a2835b01bf371f424693e3ad49bc9278f7c93b438cc4936445` |
+| [Arithmetic](src/ananta/rls/polynomial.py) | `e27459ccb9449172a9ca0fe2cc4bdce403fdc99b1006e5c80da02e23928e7b08` |
+| [Tests](tests/rls/test_checker.py) | `d85373ab7ea5ab61978e2c9f5114302dae7a2d62dd0ab2135791e9d2a41f3734` |
 | [Replay](experiments/sos_pilot/replay_rls.py) | `dc110b3c8722e3f14c91c089c2548498d6aa0982df3f4e126871c807da457c4c` |
 
 **Decision.** Use this checker for the supported fragment in the next search benchmark. Any false acceptance, exact-arithmetic disagreement, or proof replay against a different statement reopens step 1. Keep learned search, formal proof replay and derived-lemma admission independently measurable.

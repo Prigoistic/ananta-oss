@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | Paper | `<local papers>/hybrid_tokenizer.pdf`, 20 pp., dated July 16, 2025 |
-| Companion docs | Digest `docs/research/papers/hmtt.md` (its `HMTT/` file:line refs predate the lossless rewrite); survey `docs/research/literature/tokenization.md`; design doc `docs/design/2026-12-22-ananta-end-to-end-design.md` §8 |
-| Code state compared | `HMTT/` working tree on `codex/rls-exact-checker`, 2026-12-22 (lossless span pipeline + byte-level BPE; `tests/test_hmtt.py` 47 passed) |
+| Companion docs | Digest `docs/research/papers/hmtt.md` (its `src/ananta/hmtt/` file:line refs predate the lossless rewrite); survey `docs/research/literature/tokenization.md`; design doc `docs/design/2026-12-22-ananta-end-to-end-design.md` §8 |
+| Code state compared | `HMTT/` working tree on `codex/rls-exact-checker`, 2026-12-22 (lossless span pipeline + byte-level BPE; `tests/test_hmtt.py` 47 passed). The code has since moved to `src/ananta/hmtt/`, and the paths below follow it |
 | Review date | 2026-12-22 |
 | Purpose | Every error in paper order, with an independent check, the current literature, ready-to-paste corrected text and a severity. Written for the author as a revision checklist. |
 
@@ -196,7 +196,7 @@ Format per entry: **location** · quoted original · category · severity · ver
 
 #### E-20 · §3.1 · "This provides a more robust guarantee of structural preservation, moving beyond statistical likelihood to syntactic correctness."
 - **Category** `INCON` · **Severity** S2.
-- **Verification** Pre-tokens only *bound* BPE merges (merges never cross a pre-token boundary); whether a pre-token becomes one token is still decided by merge frequency (see E-29). The guarantee that holds is one-directional: **no token straddles a parser unit boundary**. That is a real, checkable property **[verified: current code trains BPE per piece, `HMTT/training/vocab_trainer.py`, so it holds by construction]**.
+- **Verification** Pre-tokens only *bound* BPE merges (merges never cross a pre-token boundary); whether a pre-token becomes one token is still decided by merge frequency (see E-29). The guarantee that holds is one-directional: **no token straddles a parser unit boundary**. That is a real, checkable property **[verified: current code trains BPE per piece, `src/ananta/hmtt/training/vocab_trainer.py`, so it holds by construction]**.
 - **Corrected text** "This guarantees that no token crosses a boundary between parser-defined units. Whether each unit becomes a single token still depends on BPE merge statistics."
 
 #### E-21 · §3.2 · "HMTT could significantly improve the sample efficiency and final performance of tool-augmented models" (and "[2, 23]" for ToRA's bypassing arithmetic)
@@ -218,7 +218,7 @@ Format per entry: **location** · quoted original · category · severity · ver
 
 #### E-24 · §4.2.2 · "The parser generates an Abstract Syntax Tree (AST) for the code block [27]"; "we utilize a modified subset of the pylatexenc library"
 - **Category** `CITE` (+ code mismatch, §4 of this document) · **Severity** S3.
-- **Verification** [27] is "Vulnerability Prediction From Source Code Using Machine Learning" (IEEE Access), which is not a source for tree-sitter **[verified: reference list]**. Neither `pylatexenc` nor tree-sitter is used by the code (`grep -r pylatexenc` and `tree_sitter` return nothing in `HMTT/`) **[verified: current tree]**.
+- **Verification** [27] is "Vulnerability Prediction From Source Code Using Machine Learning" (IEEE Access), which is not a source for tree-sitter **[verified: reference list]**. Neither `pylatexenc` nor tree-sitter is used by the code (`grep -r pylatexenc` and `tree_sitter` return nothing in `src/ananta/hmtt/`) **[verified: current tree]**.
 - **Corrected text** Cite tree-sitter directly (Brunsfeld et al., tree-sitter, GitHub, with version) and `pylatexenc` (Faist, with version) — and only if they are used; otherwise describe the implemented lexers (§4 of this document).
 
 #### E-25 · §4.2.4 · "These strings are separated by whitespace, creating a unified stream of pre-tokens ready for BPE vocabulary training."
@@ -485,23 +485,23 @@ Counts: 5 IDs resolve to unrelated papers ([4], [6], [18], [41], [42]); 4 entrie
 
 ## 4. Where the current code now differs from the paper
 
-State of `HMTT/` on 2026-12-22 (working tree, uncommitted rewrite; `git diff --stat HMTT/`: 25 files, +601 / −2,811). All **[verified]** by reading the files and running `scripts/pieces.py` and `tests/test_hmtt.py` (47 passed).
+State of `src/ananta/hmtt/` on 2026-12-22 (working tree, uncommitted rewrite; `git diff --stat src/ananta/hmtt/`: 25 files, +601 / −2,811). All **[verified]** by reading the files and running `scripts/pieces.py` and `tests/hmtt/test_hmtt.py` (47 passed).
 
 | Topic | Paper | Code now | Consequence for the paper |
 |---|---|---|---|
-| Losslessness | Implied; §4.2.4 whitespace-joins pre-tokens | **Lossless span pipeline**: `HMTT/preprocessing/pipeline.py` `pretokenize()` returns `Piece(kind, text, start)` that tile the input; delimiters (`$`, fences + language tag) are `delim` pieces; whitespace and indentation are kept. Property tests (`hypothesis`) assert `decode(encode(s)) == s` | Replace §4.2.4 (E-25); Eq. (1) critique now applies only to the old design |
-| BPE | HF BPE over whitespace-split pre-tokens, `GPT4_SPLIT_PATTERN` | **Byte-level BPE** (`ByteLevel(add_prefix_space=False, use_regex=False)` pre-tokenizer + `ByteLevel` decoder), each piece one BPE word, byte alphabet as `initial_alphabet` (`HMTT/training/vocab_trainer.py`). No `<unk>` possible | Describe as "byte-level BPE trained per piece; merges never cross piece boundaries" |
+| Losslessness | Implied; §4.2.4 whitespace-joins pre-tokens | **Lossless span pipeline**: `src/ananta/hmtt/preprocessing/pipeline.py` `pretokenize()` returns `Piece(kind, text, start)` that tile the input; delimiters (`$`, fences + language tag) are `delim` pieces; whitespace and indentation are kept. Property tests (`hypothesis`) assert `decode(encode(s)) == s` | Replace §4.2.4 (E-25); Eq. (1) critique now applies only to the old design |
+| BPE | HF BPE over whitespace-split pre-tokens, `GPT4_SPLIT_PATTERN` | **Byte-level BPE** (`ByteLevel(add_prefix_space=False, use_regex=False)` pre-tokenizer + `ByteLevel` decoder), each piece one BPE word, byte alphabet as `initial_alphabet` (`src/ananta/hmtt/training/vocab_trainer.py`). No `<unk>` possible | Describe as "byte-level BPE trained per piece; merges never cross piece boundaries" |
 | Special tokens | — | `⟨pad⟩ ⟨s⟩ ⟨/s⟩ ⟨mask⟩` (characters outside the byte alphabet, so literal text can't collide) | Mention in Appendix A |
-| Prose stream | `GPT4_SPLIT_PATTERN` (`\p{N}{1,3}`) | GPT-2-style regex with ` ?\p{N}+`: **whole digit runs** (`' 123456789'` is one piece) (`HMTT/preprocessing/nl_tokenizer.py:16`) | Neither matches the literature-backed digit policy (E-15); paper must state the actual regex |
-| LaTeX | `pylatexenc`-based parser, syntax tree | Hand-written scanner (`HMTT/preprocessing/math_tokenizer.py`); whole braced groups are one piece (`{x^2+1}`, `{\frac{a}{b}}`); `\mathbb{R}` → `\mathbb` + `{R}`; `e^{-x^2}` fused; numbers whole | §4.2.2 describes a component that does not exist |
-| Code | tree-sitter ASTs for 4 languages | Regex lexer (`HMTT/preprocessing/code_tokenizer.py`); no tree-sitter anywhere. Since PR #6 the fence language picks the lexer (Python `#` comments; C-family `//` and `/* */`; none for unknown languages) and operators match longest first, so `**` is one piece | §4.2.2 and App. A describe components that do not exist |
+| Prose stream | `GPT4_SPLIT_PATTERN` (`\p{N}{1,3}`) | GPT-2-style regex with ` ?\p{N}+`: **whole digit runs** (`' 123456789'` is one piece) (`src/ananta/hmtt/preprocessing/nl_tokenizer.py:16`) | Neither matches the literature-backed digit policy (E-15); paper must state the actual regex |
+| LaTeX | `pylatexenc`-based parser, syntax tree | Hand-written scanner (`src/ananta/hmtt/preprocessing/math_tokenizer.py`); whole braced groups are one piece (`{x^2+1}`, `{\frac{a}{b}}`); `\mathbb{R}` → `\mathbb` + `{R}`; `e^{-x^2}` fused; numbers whole | §4.2.2 describes a component that does not exist |
+| Code | tree-sitter ASTs for 4 languages | Regex lexer (`src/ananta/hmtt/preprocessing/code_tokenizer.py`); no tree-sitter anywhere. Since PR #6 the fence language picks the lexer (Python `#` comments; C-family `//` and `/* */`; none for unknown languages) and operators match longest first, so `**` is one piece | §4.2.2 and App. A describe components that do not exist |
 | Partitioner | `$…$`, `$$…$$`, `equation`; fences | Adds `\[…\]`, other environments, inline backticks; Since PR #6: one left-to-right scan with pandoc's dollar rule, backslash escapes and CommonMark code spans; `It costs $5 and $10 today.` is prose | Fixed in PR #6; a block-level pass is still open |
 | Vocabulary size | 256,144 | `VocabTrainer` default 256,000; CLI default 50,000; design doc plans 8k–32k, start 16k | Paper and code disagree; design doc supersedes both |
-| TFS | `1 − N_frag/N_atomic`, parser atoms | `1 − (atomic_splits + inappropriate_merges)/len(text)` (`HMTT/evaluation/tfs_metric.py`): atoms from regexes; split detection now uses real token boundaries and requires tokens to concatenate to the text; merges = punctuation/operator heuristics. One token for `\frac{1}{x^2+1}` scores **1.0**; per-character or Llama-3 tokens score 0.867 **[verified: `scripts/numbers.py`]** | Different formula, still has the degenerate optimum; **design doc §8 retires TFS** in favour of round-trip, per-domain BPB, split rate, over-merge rate, boundary F1, digit alignment |
+| TFS | `1 − N_frag/N_atomic`, parser atoms | `1 − (atomic_splits + inappropriate_merges)/len(text)` (`archive/hmtt-v1/evaluation/tfs_metric.py`): atoms from regexes; split detection now uses real token boundaries and requires tokens to concatenate to the text; merges = punctuation/operator heuristics. One token for `\frac{1}{x^2+1}` scores **1.0**; per-character or Llama-3 tokens score 0.867 **[verified: `scripts/numbers.py`]** | Different formula, still has the degenerate optimum; **design doc §8 retires TFS** in favour of round-trip, per-domain BPB, split rate, over-merge rate, boundary F1, digit alignment |
 | Dynamic keyword "learning" | — (code-only in v1) | Deleted (`dynamic_analyzer.py` removed) | — |
-| Model integration | Llama-3.1-8B-HMTT | None: no module outside `HMTT/` and `tests/` imports HMTT (`grep -rn HMTT src` empty) | All §5–6 model results lack an implementation |
+| Model integration | Llama-3.1-8B-HMTT | None: no module outside `src/ananta/hmtt/` and `tests/` imports HMTT (`grep -rn HMTT src` empty) | All §5–6 model results lack an implementation |
 | Benchmarks | MathCode-Syn, Symbolic-Reversal | Absent | E-53 |
-| Dependencies | — | `tokenizers>=0.22,<1.0`, `regex` required (`HMTT/requirements.txt`); `.venv` has 0.23.3 | Put versions in App. A |
+| Dependencies | — | `tokenizers>=0.22,<1.0`, `regex` required (the `hmtt` extra in `pyproject.toml`); `.venv` has 0.23.3 | Put versions in App. A |
 
 ---
 

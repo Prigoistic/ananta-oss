@@ -18,7 +18,7 @@ HMTT is a **discrete tokenization system** that combines natural language, mathe
 ## Architecture
 
 ```
-HMTT/
+src/ananta/hmtt/
 ├── preprocessing/          # Text partitioning and domain tokenizers
 │   ├── partitioner.py      # NL/MATH/CODE/DELIM segmentation
 │   ├── pipeline.py         # pretokenize(): the one pipeline for training and encoding
@@ -38,28 +38,25 @@ HMTT/
 
 ## Installation
 
-### Requirements
+From the repository root:
 
 ```bash
-pip install -r HMTT/requirements.txt  # tokenizers>=0.22,<1.0, regex, pytest, hypothesis
+pip install -e '.[hmtt]'        # tokenizers>=0.22,<1.0 and regex
+pip install -e '.[hmtt,dev]'    # plus pytest, hypothesis and ruff, to run the tests
 ```
 
 `tokenizers` 1.x is excluded: it has no `trainers` module.
 
-### Install HMTT
-
-```bash
-cd ananta/
-pip install -e .
-```
+The command-line interface has four commands: `build-corpus`, `train-vocab`, `encode` and
+`decode`. Run `python -m ananta.hmtt.cli --help` to list them.
 
 ## Quick Start
 
 ### 1. Training a Tokenizer
 
 ```python
-from HMTT.training.corpus_builder import CorpusBuilder
-from HMTT.training.vocab_trainer import VocabTrainer
+from ananta.hmtt.training.corpus_builder import CorpusBuilder
+from ananta.hmtt.training.vocab_trainer import VocabTrainer
 
 # Prepare documents
 documents = [
@@ -80,7 +77,7 @@ trainer.train(["corpus.jsonl"], "tokenizer.json", verbose=True)
 ### 2. Encoding Text
 
 ```python
-from HMTT.inference.encoder import HMTTEncoder
+from ananta.hmtt.inference.encoder import HMTTEncoder
 
 encoder = HMTTEncoder("tokenizer.json")
 
@@ -95,7 +92,7 @@ print(f"Tokens: {tokens}")
 ### 3. Decoding Tokens
 
 ```python
-from HMTT.inference.decoder import HMTTDecoder
+from ananta.hmtt.inference.decoder import HMTTDecoder
 
 decoder = HMTTDecoder("tokenizer.json")
 
@@ -172,10 +169,8 @@ are not implemented yet.
 
 ## Testing
 
-Run the test suite:
 ```bash
-cd ananta/
-pytest tests/test_hmtt.py -v
+pytest tests/hmtt
 ```
 
 ## Design Principles
@@ -199,11 +194,3 @@ pytest tests/test_hmtt.py -v
 
 This implementation is based on the research paper:
 "Bridging the Semantic Gap: A Hybrid Math-Text Tokenizer"
-
-## License
-
-Part of the Ananta project.
-
-## Contributing
-
-See `CONTRIBUTING.md` for guidelines.

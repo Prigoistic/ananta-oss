@@ -59,16 +59,16 @@ families in <0.1 s [measured, `compute-and-domains.md` §4].
 
 | Unit | Path | Owns | Status |
 |---|---|---|---|
-| RLS kernel | `src/rls/{polynomial,statement,proof,checker}.py` | Exact verdicts for one domain. Trusted. | v2 done: 28 tests, 7,756/7,756 pilot replay [measured] |
-| Lean replay | `src/rls/lean.py`, `formal/AnantaFormal` | Independent second check, axiom audit. | done: Lean accepted 503/503 kernel-proved requests and rejected 63/63 tampered statements [measured, one run] |
-| Ontology store | `src/rls/ontology.py` | Records, statuses, rules, provenance, use policy. | done: records, statuses, policy, admission through both checkers, freeze, invalidation, removal views; 22 tests [measured]. Rule/Obligation/Diagnostic/Relation records not yet built |
-| Domain environments | `src/domains/{sos,lyapunov}.py` | Generators, action sets, splits. | to build |
-| Baselines | `src/baselines/` | SDP + rounding, enumeration, symbolic filter. | prototypes in survey scratch [measured] |
-| HMTT v2 | `HMTT/` | Lossless text ↔ ids, structured channel. | P0 lossless done: 47 tests [measured] |
-| SLEB model | `src/sleb/` | Policy, energy, value and diagnostic heads. | to build |
-| Search | `src/sleb/search.py` | Energy-ordered search under a checker budget. | to build |
-| Learning loop | `src/sleb/loop.py` | Expert iteration, curriculum, library, sleep. | to build |
-| Evaluation | `src/evaluation/` | Benchmarks, budget curves, statistics. | to build |
+| RLS kernel | `src/ananta/rls/{polynomial,statement,proof,checker}.py` | Exact verdicts for one domain. Trusted. | v2 done: 28 tests, 7,756/7,756 pilot replay [measured] |
+| Lean replay | `src/ananta/rls/lean.py`, `formal/AnantaFormal` | Independent second check, axiom audit. | done: Lean accepted 503/503 kernel-proved requests and rejected 63/63 tampered statements [measured, one run] |
+| Ontology store | `src/ananta/rls/ontology.py` | Records, statuses, rules, provenance, use policy. | done: records, statuses, policy, admission through both checkers, freeze, invalidation, removal views; 22 tests [measured]. Rule/Obligation/Diagnostic/Relation records not yet built |
+| Domain environments | `src/ananta/domains/{sos,lyapunov}.py` | Generators, action sets, splits. | to build |
+| Baselines | `src/ananta/baselines/` | SDP + rounding, enumeration, symbolic filter. | prototypes in survey scratch [measured] |
+| HMTT v2 | `src/ananta/hmtt/` | Lossless text ↔ ids, structured channel. | P0 lossless done: 47 tests [measured] |
+| SLEB model | `src/ananta/sleb/` | Policy, energy, value and diagnostic heads. | to build |
+| Search | `src/ananta/sleb/search.py` | Energy-ordered search under a checker budget. | to build |
+| Learning loop | `src/ananta/sleb/loop.py` | Expert iteration, curriculum, library, sleep. | to build |
+| Evaluation | `src/ananta/evaluation/` | Benchmarks, budget curves, statistics. | to build |
 
 The kernel is the only trusted unit. Every other unit may be wrong without making Ananta unsound.
 
@@ -106,7 +106,7 @@ A typed, content-addressed record store, not OWL [inferred, `ontology-neurosymbo
 
 Records: `Statement`, `Rule` (executable precondition, generated obligations, scope, soundness
 reference), `Action`, `Obligation`, `Evidence`, `CheckerRun`, `Diagnostic`, `Record`, `Relation`.
-Ids are SHA-256 of canonical JSON, as `src/rls/statement.py` already does.
+Ids are SHA-256 of canonical JSON, as `src/ananta/rls/statement.py` already does.
 
 Statuses and what each may do:
 

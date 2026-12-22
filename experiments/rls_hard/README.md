@@ -1,28 +1,32 @@
 # RLS-Hard Phase 2: classical baselines
 
 Phase 2 asks where classical methods fail on RLS-Hard at M4 scale. Four baselines
-(`src/baselines`) ran on the 13 generator families in `src/domains/sos.py`, and the RLS kernel
+(`src/ananta/baselines`) ran on the 13 generator families in `src/ananta/domains/sos.py`, and the RLS kernel
 judged every answer.
 
 ## Reproduce
 
-Python 3.12 with `src/baselines/requirements.txt`. The runs name their four baselines, because
-`run` defaults to every registered baseline, which now includes B2's `lemma` and `lemma_all`.
+Python 3.12 with the pinned solver stack: `pip install -e '.[baselines]'`. The runs name their four
+baselines, because `run` defaults to every registered baseline, which now includes B2's `lemma`
+and `lemma_all`.
 
 ```bash
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
     --repeat-timing 1 --baselines sdp_full sdp_newton enumerate refute \
     --out experiments/rls_hard/runs/seed0
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
     --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed1
-OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
     --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed2
-python -m src.evaluation.sos_bench report --cap 20 --out experiments/rls_hard \
+python -m ananta.evaluation.sos_bench report --cap 20 --out experiments/rls_hard \
     experiments/rls_hard/runs/seed0 experiments/rls_hard/runs/seed1 experiments/rls_hard/runs/seed2
 ```
 
 `run` also writes `items_seed*.jsonl`. Those files are not committed: the generator rebuilds
 them byte for byte, and the item ids in `runs/seed*/splits_seed*.json` hash their content.
+The committed manifests name their generator `src.domains.sos`, its module path when they were
+written; runs made since the 22 December 2026 restructure write `ananta.domains.sos`. For seeds
+0–2 that name is the only difference, and the items are byte-identical.
 
 ## Results
 
