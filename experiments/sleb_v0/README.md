@@ -16,9 +16,10 @@ PYTHONPATH=src python experiments/sleb_v0/s0_roundtrip.py --out experiments/sleb
 ```
 
 The script reads each item's certificate as an action path. For every action on the path it
-encodes the state, encodes the action and decodes it back, then applies the action. At the end
-the kernel checks the assembled proof. It covers evaluation seeds 0–2 and training seeds
-1000–1009, with 8 items per family: 728 items.
+encodes the state, encodes the action and decodes it back, then extends the path by the action.
+The closing step stands only if the kernel proves the whole path, and the script then sends the
+assembled proof to the kernel once more on its own. It covers evaluation seeds 0–2 and training
+seeds 1000–1009, with 8 items per family: 728 items.
 
 **Result** [measured; [`s0_roundtrip.json`](s0_roundtrip.json)]: **728 of 728 round trips, 0
 failures. S0 passes.**
@@ -37,9 +38,14 @@ failures. S0 passes.**
   tokens, and every first state fits in the 1,984 tokens left after the action's room.
 - **Channel caps.** The largest term index was 169 and the largest digit place 4, under the caps
   of 255 and 31.
-- **Cost.** In the committed run, single-threaded at a load average near 8, `apply` took 0.75 ms
-  per action at the median (5.4 ms at most). The final kernel check took 1.5 ms (7.7 ms at most).
-  A first run of the same code under heavier load took 1.7 ms (21 ms) and 3.6 ms (29 ms).
+- **Cost.** The committed run was single-threaded at a load average near 21.
+  - An open step took 4.0 ms at the median (16 ms at most).
+  - A closing step took 7.9 ms (76 ms), because closing includes the kernel's check of the whole
+    path.
+  - The separate final check took 5.1 ms (69 ms). That same check took 1.5 ms at a load average
+    near 8, so load alone moves these numbers about threefold.
+  - Timed back to back on the same 663 steps, an open step costs 0.93 times what the step code
+    did before the review below, and a closing step 3.9 times. The difference is the check.
 
 **What S1 and S2 take from this.**
 
@@ -50,7 +56,40 @@ failures. S0 passes.**
   shows it under `[DIAG]` holds it twice. That filled the context and cut the diagnostic in 24 of
   B.sum's 130 later states and 5 of B.product's 104. S2 should show the residual once.
 
-**Tests.** `python -m unittest discover -s tests/sleb -t .` runs 38 tests on the standard library
-alone, in the CI `kernel` job. Seven of eight planted bugs fail them. The eighth makes a
-strictness check accept any constant, which cannot change behaviour, because `squares_node`
-writes only positive constants.
+**Review** [measured; scripts and logs kept outside the repository]. A reviewer that did not
+write this code fed it adversarial actions and found six defects, each with a reproducing
+script. The algebra held. Every defect was a limit the step code checked differently from the
+kernel:
+
+1. A step could close while its node broke the kernel's 256-bit input limit, for example a
+   `use_cancel` multiplier of 10⁷⁸ + 1.
+2. Each step had its own product budget, while the kernel has one per proof. Six valid steps
+   closed a path that the kernel then refused.
+3. `divide` cost the remainder's size per step: over 100 s on x0¹² in 8 variables.
+4. A path of 34 steps broke the kernel's depth limit of 32.
+5. Like terms could merge past 77 digits, though only in actions longer than the model's
+   64-token room.
+6. A state with no room left for a cut diagnostic overflowed without saying why.
+
+The fixes:
+- The kernel's own parser and rules now conclude each step's node.
+- A step that closes the goal stands only when the kernel proves the whole path.
+- `divide` keeps its remainder in a heap.
+- Actions are capped at 64 tokens.
+- Merged coefficients are checked.
+
+The review's scripts, rerun on the fix, show:
+- **Findings 1 to 4** now end in `limit`, except the 33-step path, which the kernel proves. The
+  divide on x0¹² is refused in 5.2 s.
+- **Large-number fuzz:** of 7,657 large-number steps that closed, the kernel proved all.
+- **Random closing paths:** of 3,667 that closed, the kernel proved all.
+- **Decoder fuzz:** 889,215 random token sequences decoded or were refused cleanly.
+- **Channel:** held on 9,386 random states.
+- **More seeds:** 2,688 further items from seeds 3–50 round-trip.
+- **Same results as before:** on the gate's 663 steps, old and new code give the same nodes and
+  residuals.
+
+**Tests.** `python -m unittest discover -s tests/sleb -t .` runs 45 tests on the standard library
+alone, in the CI `kernel` job. Twelve planted bugs each make at least one test fail. Among them
+are a missing whole-path check, a limit counted as proved, a kernel refusal reported as
+`not_strict`, and a decoder that reads past the action's room.

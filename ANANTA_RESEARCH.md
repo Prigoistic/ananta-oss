@@ -438,3 +438,33 @@ The [plan](docs/design/2026-12-22-phase3-s0-plan.md) fixes seven choices the des
 - Showing the residual under `[DIAG]` repeats the goal, and cut the diagnostic in 29 later states. S2 should show it once.
 
 **Decision.** S0 passes. S1 builds the model and round-0 imitation on these tokens.
+
+### 23 December 2026 · Phase 3 S0 review: the step code defers to the kernel at its limits
+
+**Question.** Does the S0 step code agree with the kernel on adversarial actions, and not only on generator certificates? A model's actions are untrusted, so a step called closed must be a proof the kernel accepts.
+
+**Method.** A reviewer that did not write the code attacked it with fuzzing and crafted actions. It reproduced each defect with a script.
+
+**Findings** [measured]. The algebra held: with the limit involved raised, the kernel proved every path it had refused. All six defects were limits that the step code checked differently from the kernel:
+1. A step could close while its node broke the 256-bit input limit.
+2. Each step had its own product budget, but the kernel has one per proof, so six valid steps closed a path the kernel refused.
+3. `divide` cost the remainder's size per step, over 100 s on x0¹² in 8 variables.
+4. A 34-step path broke the depth limit of 32.
+5. Like terms could merge past 77 digits, but only in actions longer than the 64-token room.
+6. One overflow at the edge of the context had no stated rule.
+
+**Change** (PR #12, three commits):
+- `extend(claim, steps, action, library)` replaces `apply`. The kernel's own parser and rules conclude each step's node. A closing step stands only when the kernel proves the whole path. The copy of the kernel's strictness rule is gone.
+- `divide` keeps its remainder in a heap, so a step costs what it charges to the budget.
+- Actions are capped at their 64-token room, and merged coefficients are checked.
+
+| Check | Result |
+| --- | --- |
+| The review's scripts, rerun on the fix | Findings 1–4 end in `limit`; the 33-step path proves. The kernel proved all 7,657 large-number steps that closed and all 3,667 random paths that closed |
+| Decoder fuzz | 889,215 random sequences, each decoded or refused cleanly |
+| S0 gate, then seeds 3–50 | 728 of 728; then 2,688 more items, 0 failures |
+| Same results | Old and new code give identical nodes and residuals on the gate's 663 steps |
+| Cost, the same steps timed back to back | An open step costs 0.93× its old time; a closing step 3.9×, for the whole-path check |
+| Tests | 45; all 12 planted bugs caught |
+
+**Decision.** S0 stands under the stronger contract. S1 builds on `extend`.
