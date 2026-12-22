@@ -15,6 +15,8 @@ jobs:
           python-version: "3.11"
       - name: Check RLS with the Python standard library
         run: python -m unittest discover -s tests -p 'test_rls*.py' -v
+      - name: Check RLS-Hard generators with the Python standard library
+        run: python -m unittest tests.test_domains_sos -v
 
   test:
     runs-on: ubuntu-latest
