@@ -5,7 +5,6 @@ import random
 import tempfile
 import unittest
 from fractions import Fraction
-from itertools import islice
 from pathlib import Path
 from unittest import mock
 
@@ -31,6 +30,7 @@ PILOT_WITNESSES = 250
 RANDOM_GRAMS = 40
 TAMPERED = 60
 FIXTURES = Path(__file__).parent / "fixtures" / "gram"
+PILOT = Path(__file__).parent / "fixtures" / "pilot" / "witnesses.json"
 
 
 def problem(variables, terms):
@@ -99,16 +99,19 @@ def random_requests(count, seed=2718):
 
 
 def pilot_requests(count):
-    from experiments.sos_pilot.replay_rls import terms, witnesses
-    from experiments.sos_pilot.sos_probe import QUADRATIC, QUARTIC
+    record = json.loads(PILOT.read_text(encoding="utf-8"))
+    if len(record["witnesses"]) != count:
+        raise AssertionError(f"{PILOT} holds {len(record['witnesses'])} witnesses, not {count}")
+    quadratic, quartic = record["quadratic_basis"], record["quartic_basis"]
 
-    everything = list(witnesses())
-    stride = max(1, len(everything) // count)
+    def terms(basis, coefficients):
+        return [[powers, [c, 1]] for powers, c in zip(basis, coefficients, strict=True) if c]
+
     requests = {}
-    for index, (target, certificate) in enumerate(islice(everything[::stride], count)):
-        tree = {"rule": "add", "of": [sq(terms(QUADRATIC, row)) for row in certificate]}
-        requests[f"pilot_{index}"] = request(problem(["x", "y", "z"], terms(QUARTIC, target)),
-                                             tree)
+    for index, item in enumerate(record["witnesses"]):
+        tree = {"rule": "add", "of": [sq(terms(quadratic, row)) for row in item["certificate"]]}
+        requests[f"pilot_{index}"] = request(
+            problem(["x", "y", "z"], terms(quartic, item["target"])), tree)
     return requests
 
 
