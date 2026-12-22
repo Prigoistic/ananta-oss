@@ -235,8 +235,9 @@ def _prove(claim: Statement, proof: Node, lemmas: dict[str, Statement], budget: 
     return scope.used
 
 
-def check(goal: Statement, lemma_records, tree_record) -> list[str]:
-    """Return the sorted lemma ids the goal transitively depends on, or raise."""
+def parse(goal: Statement, lemma_records,
+          tree_record) -> tuple[list[tuple[str, Statement, Node]], Node]:
+    """Parse the lemma bundle and the goal's tree without checking any reasoning."""
     if type(lemma_records) is not list:
         raise ValueError("lemmas must be a list")
     if len(lemma_records) > MAX_LEMMAS:
@@ -254,8 +255,12 @@ def check(goal: Statement, lemma_records, tree_record) -> list[str]:
             raise ValueError(f"{path}.id repeats an earlier lemma")
         parsed.append((identifier, claim, parser.node(record["proof"], len(claim.variables),
                                                       f"{path}.proof")))
-    tree = parser.node(tree_record, len(goal.variables), "tree")
+    return parsed, parser.node(tree_record, len(goal.variables), "tree")
 
+
+def check(goal: Statement, lemma_records, tree_record) -> list[str]:
+    """Return the sorted lemma ids the goal transitively depends on, or raise."""
+    parsed, tree = parse(goal, lemma_records, tree_record)
     budget = Budget()
     available: dict[str, Statement] = {}
     closure: dict[str, set[str]] = {}

@@ -1,11 +1,12 @@
 """Replay RLS v2 proof trees as structural Lean 4 + Mathlib proofs and audit their axioms.
 
-Each lemma becomes a theorem over ℝ quantified over its variables, and each proof node
-becomes one `have` whose term mirrors the rule: `sq_nonneg`, `mul_nonneg`, `add_nonneg`,
-lemma instantiation, and `nonneg_of_mul_nonneg_right` for cancel. A `gram` node, and a
-request with gram evidence, becomes the weighted squares of its exact LDLᵀ factorization,
-whose positive pivots carry the PSD argument. `ring` only closes the exact identities the
-Python kernel checks by expansion.
+Every theorem statement comes from `lean_statement`, which reads the raw request without
+kernel code; every proof is rendered from the kernel's parse of the evidence, so Lean checks
+the one against the other. Each proof node becomes one `have` whose term mirrors the rule:
+`sq_nonneg`, `mul_nonneg`, `add_nonneg`, lemma instantiation, and
+`nonneg_of_mul_nonneg_right` for cancel. A `gram` node, and a request with gram evidence,
+becomes the weighted squares of its exact LDLᵀ factorization, whose positive pivots carry the
+PSD argument. `ring` only closes exact identities the Python kernel checks by expansion.
 """
 
 import argparse
@@ -23,7 +24,10 @@ from pathlib import Path
 
 from . import gram
 from .checker import VERSION, check_request, lemma_id
-from .polynomial import Budget, encode, terms_of
+from .lean_statement import Malformed, statements
+from .polynomial import Budget, Polynomial, encode, terms_of
+from .proof import Add, Cancel, Const, GramForm, Lemma, Mul, Node, Scale, Sq, parse
+from .statement import Statement, statement
 
 PROJECT = Path(__file__).resolve().parents[2] / "formal" / "AnantaFormal"
 MATHLIB_BUILD = Path(".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean")
@@ -83,8 +87,8 @@ def _lemma_name(identifier: str) -> str:
 
 
 class _Tactics:
-    def __init__(self, names: list[str], lemmas: dict[str, dict]):
-        self.names, self.lemmas, self.lines = names, lemmas, []
+    def __init__(self, arity: int, lemmas: dict[str, Statement]):
+        self.names, self.lemmas, self.lines = _variables(arity), lemmas, []
 
     def _have(self, expr: str, strict: bool, proof: str) -> tuple[str, str, bool]:
         hypothesis = f"h{len(self.lines)}"
@@ -96,28 +100,29 @@ class _Tactics:
     def _le(hypothesis: str, strict: bool) -> str:
         return f"{hypothesis}.le" if strict else hypothesis
 
-    def node(self, record) -> tuple[str, str, bool]:
-        return getattr(self, "_" + record["rule"])(record)
+    def _poly(self, poly: Polynomial) -> str:
+        return _poly(terms_of(poly), self.names)
 
-    def _sq(self, record):
-        return self._have(f"{_poly(record['factor'], self.names)}^2", False, "sq_nonneg _")
+    def node(self, node: Node) -> tuple[str, str, bool]:
+        return self.RULES[type(node)](self, node)
 
-    def _const(self, record):
-        numerator, _ = record["value"]
-        return self._have(_real(record["value"]), numerator > 0, "by norm_num")
+    def _sq(self, node: Sq):
+        return self._have(f"{self._poly(node.factor)}^2", False, "sq_nonneg _")
 
-    def _scale(self, record):
-        hypothesis, expr, strict = self.node(record["of"])
-        weight = _real(record["weight"])
-        product = f"({weight} * {expr})"
-        if strict and record["weight"][0] > 0:
+    def _const(self, node: Const):
+        return self._have(_real(encode(node.value)), node.value > 0, "by norm_num")
+
+    def _scale(self, node: Scale):
+        hypothesis, expr, strict = self.node(node.of)
+        product = f"({_real(encode(node.weight))} * {expr})"
+        if strict and node.weight > 0:
             return self._have(product, True, f"mul_pos (by norm_num) {hypothesis}")
         return self._have(product, False,
                           f"mul_nonneg (by norm_num) {self._le(hypothesis, strict)}")
 
-    def _add(self, record):
-        hypothesis, expr, strict = self.node(record["of"][0])
-        for child in record["of"][1:]:
+    def _add(self, node: Add):
+        hypothesis, expr, strict = self.node(node.of[0])
+        for child in node.of[1:]:
             other, other_expr, other_strict = self.node(child)
             if strict and other_strict:
                 proof = f"add_pos {hypothesis} {other}"
@@ -131,9 +136,9 @@ class _Tactics:
                                                   strict or other_strict, proof)
         return hypothesis, expr, strict
 
-    def _mul(self, record):
-        hypothesis, expr, strict = self.node(record["of"][0])
-        for child in record["of"][1:]:
+    def _mul(self, node: Mul):
+        hypothesis, expr, strict = self.node(node.of[0])
+        for child in node.of[1:]:
             other, other_expr, other_strict = self.node(child)
             if strict and other_strict:
                 proof = f"mul_pos {hypothesis} {other}"
@@ -144,62 +149,61 @@ class _Tactics:
                                                   strict and other_strict, proof)
         return hypothesis, expr, strict
 
-    def _lemma(self, record):
-        statement = self.lemmas[record["id"]]
-        arguments = [_poly(record["map"][name], self.names) for name in statement["variables"]]
-        expr = _poly(statement["terms"], arguments)
-        return self._have(expr, False, " ".join([_lemma_name(record["id"]), *arguments]))
+    def _lemma(self, node: Lemma):
+        claim = self.lemmas[node.identifier]
+        arguments = [self._poly(node.mapping[name]) for name in claim.variables]
+        instance = " ".join([_lemma_name(node.identifier), *arguments])
+        return self._have(_poly(terms_of(claim.target), arguments), False,
+                          f"({instance}).trans_eq (by ring)")
 
-    def _gram(self, record):
-        factored = gram.parse(record["basis"], record["matrix"], len(self.names)).decompose(
-            Budget())
+    def _gram(self, node: GramForm):
+        factored = node.certificate.decompose(Budget())
         if isinstance(factored, gram.Indefinite):
             raise ValueError("an indefinite Gram matrix has no Lean replay")
         if not factored:
-            return self.node({"rule": "const", "value": [0, 1]})
-        return self.node({"rule": "add", "of": [
-            {"rule": "scale", "weight": encode(weight),
-             "of": {"rule": "sq", "factor": terms_of(factor)}}
-            for weight, factor in factored]})
+            return self.node(Const(Fraction(0)))
+        return self.node(Add(tuple(Scale(weight, Sq(factor)) for weight, factor in factored)))
 
-    def _cancel(self, record):
-        positive, multiplier, _ = self.node(record["multiplier"])
-        inner, inner_expr, inner_strict = self.node(record["of"])
-        quotient = _poly(record["quotient"], self.names)
+    def _cancel(self, node: Cancel):
+        positive, multiplier, _ = self.node(node.multiplier)
+        inner, _, inner_strict = self.node(node.of)
+        quotient = self._poly(node.quotient)
         product, _, _ = self._have(f"({multiplier} * {quotient})", inner_strict,
                                    f"{inner}.trans_eq (by ring)")
         if inner_strict:
             return self._have(quotient, True, f"pos_of_mul_pos_right {product} {positive}.le")
         return self._have(quotient, False, f"nonneg_of_mul_nonneg_right {product} {positive}")
 
+    RULES = {Sq: _sq, Const: _const, Scale: _scale, Add: _add, Mul: _mul, Lemma: _lemma,
+             Cancel: _cancel, GramForm: _gram}
 
-def _theorem(name: str, problem: dict, tree: dict, lemmas: dict[str, dict]) -> str:
-    names = _variables(len(problem["variables"]))
-    tactics = _Tactics(names, lemmas)
+
+def _theorem(header: str, tactics: _Tactics, tree: Node) -> str:
     hypothesis, _, strict = tactics.node(tree)
-    statement = _poly(problem["terms"], names)
-    return "\n".join([f"theorem {name} ({' '.join(names)} : ℝ) : 0 ≤ {statement} := by",
-                      *tactics.lines,
+    return "\n".join([f"{header} := by", *tactics.lines,
                       f"  exact {_Tactics._le(hypothesis, strict)}.trans_eq (by ring)", ""])
 
 
 def lean_block(label: str, request: dict) -> Block:
-    """Render a request as a namespaced Lean block without consulting the Python kernel."""
-    namespace = f"R{re.sub(r'[^0-9A-Za-z]', '_', label)}"
+    """A namespaced Lean block: `lean_statement`'s theorems, proved from the kernel's parse.
+
+    Raises `Malformed` when the request has no Lean statement.
+    """
+    theorems = statements(request)
+    goal = statement(request["problem"])
     evidence = request["evidence"]
     if evidence["kind"] == "gram":
-        evidence = {"lemmas": [], "tree": {"rule": "gram", "basis": evidence["basis"],
-                                           "matrix": evidence["matrix"]}}
-    lemmas: dict[str, dict] = {}
-    parts, theorems = [f"namespace {namespace}\n"], []
-    for lemma in evidence["lemmas"]:
-        name = _lemma_name(lemma["id"])
-        parts.append(_theorem(name, lemma["statement"], lemma["proof"], lemmas))
-        lemmas[lemma["id"]] = lemma["statement"]
-        theorems.append(name)
-    parts.append(_theorem("goal", request["problem"], evidence["tree"], lemmas))
-    theorems.append("goal")
-    qualified = tuple(f"{namespace}.{name}" for name in theorems)
+        arity = len(goal.variables)
+        lemmas, tree = [], GramForm(gram.parse(evidence["basis"], evidence["matrix"], arity))
+    else:
+        lemmas, tree = parse(goal, evidence["lemmas"], evidence["tree"])
+    claims = {identifier: claim for identifier, claim, _ in lemmas}
+    proofs = [*((claim, proof) for _, claim, proof in lemmas), (goal, tree)]
+    namespace = f"R{re.sub(r'[^0-9A-Za-z]', '_', label)}"
+    parts = [f"namespace {namespace}\n"]
+    for (_, header), (claim, proof) in zip(theorems, proofs, strict=True):
+        parts.append(_theorem(header, _Tactics(len(claim.variables), claims), proof))
+    qualified = tuple(f"{namespace}.{name}" for name, _ in theorems)
     parts.extend(f"#print axioms {name}" for name in qualified)
     parts.append(f"\nend {namespace}\n")
     return Block(label, "\n".join(parts), qualified)
@@ -273,14 +277,25 @@ def run_blocks(blocks: list[Block], *, batch: int = 50, jobs: int = 4,
         return [verdict for chunk in results for verdict in chunk]
 
 
+def run_requests(requests: dict[str, dict], **options) -> dict[str, Verdict]:
+    """Lean's verdict on each request; one with no Lean statement is rejected unrun."""
+    blocks, verdicts = [], {}
+    for label, request in requests.items():
+        try:
+            blocks.append(lean_block(label, request))
+        except Malformed as exc:
+            verdicts[label] = Verdict(label, False, (f"statement: {exc}",), frozenset())
+    verdicts.update((verdict.label, verdict) for verdict in run_blocks(blocks, **options))
+    return verdicts
+
+
 def replay(requests: dict[str, dict], **options) -> dict[str, tuple[dict, Verdict | None]]:
     """Check each request in Python, then replay the proved ones in Lean."""
     python = {label: check_request(request) for label, request in requests.items()}
-    proved = [label for label, result in python.items()
-              if result["verdict"] == "PROVED"
-              and requests[label]["evidence"]["kind"] in ("proof", "gram")]
-    verdicts = run_blocks([lean_block(label, requests[label]) for label in proved], **options)
-    lean = {verdict.label: verdict for verdict in verdicts}
+    lean = run_requests({label: requests[label] for label, result in python.items()
+                         if result["verdict"] == "PROVED"
+                         and requests[label]["evidence"]["kind"] in ("proof", "gram")},
+                        **options)
     return {label: (python[label], lean.get(label)) for label in requests}
 
 
@@ -358,13 +373,12 @@ def examples() -> dict[str, dict]:
 def selfcheck(**options) -> list[str]:
     """Return failures: each example must pass both checkers and fail Lean once tampered."""
     cases = examples()
-    blocks = [lean_block(label, request) for label, request in cases.items()]
-    blocks += [lean_block(f"{label}_tampered", tamper(request))
-               for label, request in cases.items()]
+    requests = {**cases, **{f"{label}_tampered": tamper(request)
+                            for label, request in cases.items()}}
     expected = {**dict.fromkeys(cases, True), **{f"{k}_tampered": False for k in cases}}
     failures = [f"python rejects {label}" for label, request in cases.items()
                 if check_request(request)["verdict"] != "PROVED"]
-    for verdict in run_blocks(blocks, **options):
+    for verdict in run_requests(requests, **options).values():
         if verdict.accepted != expected[verdict.label]:
             failures.append(f"lean {'accepts' if verdict.accepted else 'rejects'} "
                             f"{verdict.label}: {verdict.errors[:1]}")
