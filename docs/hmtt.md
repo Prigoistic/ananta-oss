@@ -47,9 +47,6 @@ pip install -e '.[hmtt,dev]'    # plus pytest, hypothesis and ruff, to run the t
 
 `tokenizers` 1.x is excluded: it has no `trainers` module.
 
-The command-line interface has four commands: `build-corpus`, `train-vocab`, `encode` and
-`decode`. Run `python -m ananta.hmtt.cli --help` to list them.
-
 ## Quick Start
 
 ### 1. Training a Tokenizer
@@ -99,6 +96,21 @@ decoder = HMTTDecoder("tokenizer.json")
 decoded_text = decoder.decode(token_ids)
 print(f"Decoded: {decoded_text}")
 ```
+
+## Command Line
+
+`python -m ananta.hmtt.cli` has four commands. `build-corpus` reads either `--jsonl` (one
+`{"text": ...}` object per line) or `--text-files` (comma-separated paths):
+
+```bash
+python -m ananta.hmtt.cli build-corpus docs.jsonl corpus.jsonl --jsonl
+python -m ananta.hmtt.cli train-vocab corpus.jsonl tokenizer.json --vocab-size 300 --min-frequency 1
+python -m ananta.hmtt.cli encode tokenizer.json input.txt > ids.txt
+python -m ananta.hmtt.cli decode tokenizer.json ids.txt
+```
+
+`VocabTrainer` defaults to 256,000 tokens and the CLI's `--vocab-size` to 50,000, so set the size
+explicitly; 300 suits a toy corpus like this one. `decode` prints the text followed by a newline.
 
 ## Pipeline Details
 

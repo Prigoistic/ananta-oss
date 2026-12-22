@@ -6,7 +6,7 @@ Updated 19 December 2026 • ananta-oss • base revision `1031759` • local re
 
 **Start with exact certificates for sparse polynomial inequalities. Keep the tiny three-square problem as a regression test.** A direct symbolic solver recovered all 7,756 held-out certificates. A small neural energy scorer trained from scratch helped a weak heuristic after hard-negative mining. The strongest tested symbolic heuristic beat it. Scaling a neural model on this instance family has little justification.
 
-**Implemented** — the [exact arithmetic RLS core](src/ananta/rls/checker.py) checks weighted rational sums of squares, rational counterexamples and append-only partial branches. Both arithmetic and interpolation checked all 7,756 pilot identities and rejected all 7,756 missing-square controls. [Interface and reproduction commands](README.md#recursive-logic-subsystem-rls).
+**Implemented** — the [exact arithmetic RLS core](src/ananta/rls/checker.py) checks weighted rational sums of squares, rational counterexamples and append-only partial branches. Both arithmetic and interpolation checked all 7,756 pilot identities and rejected all 7,756 missing-square controls. [Interface and reproduction commands](docs/rls.md).
 
 **Next engineering work** — steps 2A and 2B, independent Lean replay and a harder search benchmark measured against classical solvers. The first research question is whether energy-guided edits can repair a failed certificate more efficiently than equally informed alternatives on unseen structures. The first scientific application proposed here is stability of nonlinear dynamical systems.
 
@@ -218,7 +218,7 @@ The [replay driver](experiments/sos_pilot/replay_rls.py) independently regenerat
 
 ### 19 December 2026 · Step 1 complete, arithmetic verdict only
 
-The public [Python API](src/ananta/rls/__init__.py) and [JSON command](src/ananta/rls/__main__.py) share protocol `ananta.rls.v1`. See the [executable examples and limits](README.md#recursive-logic-subsystem-rls). An extra field on the statement, even a plausible hypothesis, invalidates the request. A resource limit yields UNKNOWN. The serialized verdict is meaningful alongside its original input. A future library must bind that input and independently replay it before admission.
+The public [Python API](src/ananta/rls/__init__.py) and [JSON command](src/ananta/rls/__main__.py) share protocol `ananta.rls.v1`. See the [executable examples and limits](docs/rls.md). An extra field on the statement, even a plausible hypothesis, invalidates the request. A resource limit yields UNKNOWN. The serialized verdict is meaningful alongside its original input. A future library must bind that input and independently replay it before admission.
 
 | Reproduction command from repository root | Local result |
 | --- | --- |
