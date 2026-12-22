@@ -275,3 +275,18 @@ Both README examples ran locally. A separate local differential check with seed 
 M4 throughput, measured under load from parallel Lean builds: about 19.9k tokens/s at 11M parameters and 1.7k at 114M in fp32 on MPS. Half precision is not faster per FLOP.
 
 **Decision.** Adopt the end-to-end design as the working plan, pending the lead's choices in its §14. Next: Lean replay agreement, Gram/PSD evidence in the kernel, the ontology store, and RLS-Hard with classical baselines. No learning experiment starts before Phase 2 identifies tiers where the classical baselines fail.
+
+### 22 December 2026 · Gram evidence and the kernel branch
+
+**Change.** The kernel accepts Gram evidence: a monomial basis z and a rational matrix Q. It checks zᵀQz equals the target exactly, then decides PSD by fraction-free symmetric elimination. A failure returns `gram.not_psd` with a rational witness v and vᵀQv < 0, which callers can re-check. A `gram` node also works inside proof trees, including under `cancel`. The protocol version stays `ananta.rls.v2`, because every earlier request is judged exactly as before.
+
+| Check | Result |
+| --- | --- |
+| 21×21 Gram matrix from Clarabel with Peyrl–Parrilo rounding at 2⁻¹⁰ | Flat `sos` evidence: UNKNOWN, since the LDLᵀ squares need 287-bit coefficients. As `gram`: PROVED in about 12 ms (median of 7, 5–47 ms under load). Lean replay about 64 s |
+| Random matrices | 300 PSD (over 100 singular) accepted; 300 indefinite rejected, each witness re-checked independently |
+| Kernel suite on Python 3.11, standard library only, no Lean | 43 tests pass at the kernel commit; 70 pass with 5 Lean tests skipped at the branch tip; every commit passes on its own |
+| Lean selfcheck after removing the lake template library | PASSED in 20 to 47 s over three runs |
+
+**Fixes found while assembling the branch.** The package root re-exported the ontology store, which imports the Lean runner, so `python -m src.rls.lean` executed `lean.py` twice. Importing `src.rls` now loads only the kernel. With `lake` installed but no Mathlib build, the Lean tests started cloning Mathlib and then failed; `lake_path()` now raises a clear error naming `lake exe cache get`, and a test covers it.
+
+**Decision.** The pilot scripts are committed byte-identical to the SHA-256 recorded on 19 December, so their lint findings stay until the next rerun records new hashes. Next: independent Lean statement generation (K2) and wider tamper classes (K3), then the hard benchmark on top of the kernel branch.

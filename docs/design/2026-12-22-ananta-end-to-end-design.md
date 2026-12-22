@@ -219,9 +219,10 @@ symbolic filters win by construction [`compute-and-domains.md` §1]. The benchma
 Splits hold out whole families, knob ranges and multiplier degrees. Python and Lean must agree on
 100% of items.
 
-**Kernel change needed first [measured]:** an exact LDLᵀ certificate from a rounded 21×21 Gram
-matrix has 277-bit entries, beyond `MAX_INPUT_BITS = 256`, so RLS returns UNKNOWN. Add Gram-matrix
-evidence with an exact rational PSD check inside the kernel, with its own resource limits.
+**Kernel change, done 2026-12-22 [measured]:** an exact LDLᵀ certificate from a rounded 21×21 Gram
+matrix has 277-bit entries (287 in the regenerated test fixture), beyond `MAX_INPUT_BITS = 256`, so RLS returns UNKNOWN. Gram-matrix
+evidence with an exact rational PSD check now removes this wall: the same 21×21 certificate is
+PROVED as `gram` evidence in about 12 ms, and Lean replays it in about 64 s.
 
 Second domain: polynomial Lyapunov certificates, as two SOS obligations sharing V. Globally stable
 fields with no polynomial V serve as must-stay-UNKNOWN controls. Some benchmark data are
