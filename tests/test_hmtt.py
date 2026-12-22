@@ -1,5 +1,8 @@
+import io
 import json
 import sys
+import token
+import tokenize
 from itertools import pairwise
 from pathlib import Path
 
@@ -17,6 +20,7 @@ from HMTT.preprocessing.code_tokenizer import CodeTokenizer
 from HMTT.preprocessing.math_tokenizer import MathTokenizer
 from HMTT.preprocessing.nl_tokenizer import NLTokenizer
 from HMTT.preprocessing.partitioner import TextPartitioner
+from HMTT.preprocessing.pipeline import pretokenize
 from HMTT.training.corpus_builder import CorpusBuilder
 from HMTT.training.vocab_trainer import VocabTrainer
 
@@ -286,6 +290,92 @@ class TestCodeTokenizer:
         tokenizer = CodeTokenizer()
         assert tokenizer.is_literal("123")
         assert tokenizer.is_literal('"hello"')
+
+    @pytest.mark.parametrize(
+        "code",
+        [
+            "q = x // 2  # floor",
+            "y **= a[::2]",
+            "if (n := f(x)) >= 0: pass",
+            "def f(a) -> int: return a @ b ... # x",
+            "x<-1",
+            "s = 'a#b'  # c\r\nt = \"//\"\r\n",
+            "for i in r:\n    s += i ** 2  # sq\n",
+        ],
+    )
+    def test_python_pieces_match_python_tokenizer(self, code):
+        expected = [
+            tok.string
+            for tok in tokenize.generate_tokens(io.StringIO(code).readline)
+            if tok.string.strip()
+        ]
+        pieces = CodeTokenizer().tokenize(code, "python")
+        assert [piece for piece in pieces if not piece.isspace()] == expected
+
+    @pytest.mark.parametrize("op", sorted(op for op in token.EXACT_TOKEN_TYPES if len(op) > 1))
+    def test_python_operators_are_one_piece(self, op):
+        assert CodeTokenizer().tokenize(f"a{op}b", "python") == ["a", op, "b"]
+
+    @pytest.mark.parametrize(
+        "language,code,pieces",
+        [
+            (
+                "c",
+                "q = x / 2; // half",
+                ["q", " ", "=", " ", "x", " ", "/", " ", "2", ";", " ", "// half"],
+            ),
+            ("cpp", "a /* b */ c", ["a", " ", "/* b */", " ", "c"]),
+            ("javascript", 's = "//x"; // c', ["s", " ", "=", " ", '"//x"', ";", " ", "// c"]),
+        ],
+    )
+    def test_c_family_comments(self, language, code, pieces):
+        assert CodeTokenizer().tokenize(code, language) == pieces
+
+    @pytest.mark.parametrize(
+        "language,op",
+        [
+            ("c", "->"),
+            ("c", "++"),
+            ("c", "&&"),
+            ("c", "||"),
+            ("cpp", "::"),
+            ("cpp", "<=>"),
+            ("java", ">>>="),
+            ("javascript", "==="),
+            ("javascript", "!=="),
+            ("javascript", "=>"),
+            ("javascript", "**"),
+            ("typescript", "?."),
+            ("typescript", "??"),
+            ("go", ":="),
+            ("rust", "->"),
+        ],
+    )
+    def test_c_family_operators_are_one_piece(self, language, op):
+        assert CodeTokenizer().tokenize(f"a{op}b", language) == ["a", op, "b"]
+
+    def test_unknown_language_has_no_comments(self):
+        assert CodeTokenizer().tokenize("x ** 2 // y # z") == [
+            "x", " ", "**", " ", "2", " ", "//", " ", "y", " ", "#", " ", "z",
+        ]
+
+    @pytest.mark.parametrize(
+        "info,pieces",
+        [
+            ("python", ["q", " ", "=", " ", "x", " ", "//", " ", "2", "  ", "# floor"]),
+            ("Python", ["q", " ", "=", " ", "x", " ", "//", " ", "2", "  ", "# floor"]),
+            ("c", ["q", " ", "=", " ", "x", " ", "// 2  # floor"]),
+            ("", ["q", " ", "=", " ", "x", " ", "//", " ", "2", "  ", "#", " ", "floor"]),
+        ],
+    )
+    def test_fence_language_selects_comment_syntax(self, info, pieces):
+        text = f"```{info}\nq = x // 2  # floor\n```"
+        assert [piece.text for piece in pretokenize(text) if piece.kind == "code"] == pieces
+
+    @given(mixed_text, st.sampled_from(["python", "c", "", "unknown"]))
+    @settings(max_examples=300, deadline=None)
+    def test_pieces_concatenate_to_input(self, text, language):
+        assert "".join(CodeTokenizer().tokenize(text, language)) == text
 
 
 class TestNLTokenizer:

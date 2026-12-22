@@ -10,7 +10,7 @@ from typing import Callable, Dict, List
 from .code_tokenizer import CodeTokenizer
 from .math_tokenizer import MathTokenizer
 from .nl_tokenizer import NLTokenizer
-from .partitioner import RegionType, TextPartitioner
+from .partitioner import Region, RegionType, TextPartitioner
 
 
 @dataclass(frozen=True)
@@ -25,11 +25,14 @@ class Piece:
 
 
 _PARTITIONER = TextPartitioner()
-_SPLITTERS: Dict[RegionType, Callable[[str], List[str]]] = {
-    "nl": NLTokenizer().tokenize,
-    "math": MathTokenizer().tokenize,
-    "code": CodeTokenizer().tokenize,
-    "delim": lambda text: [text],
+_NL = NLTokenizer()
+_MATH = MathTokenizer()
+_CODE = CodeTokenizer()
+_SPLITTERS: Dict[RegionType, Callable[[Region], List[str]]] = {
+    "nl": lambda region: _NL.tokenize(region.text),
+    "math": lambda region: _MATH.tokenize(region.text),
+    "code": lambda region: _CODE.tokenize(region.text, region.language),
+    "delim": lambda region: [region.text],
 }
 
 
@@ -37,7 +40,7 @@ def pretokenize(text: str) -> List[Piece]:
     pieces = []
     for region in _PARTITIONER.partition(text):
         start = region.start
-        for piece_text in _SPLITTERS[region.type](region.text):
+        for piece_text in _SPLITTERS[region.type](region):
             pieces.append(Piece(region.type, piece_text, start))
             start += len(piece_text)
     return pieces
