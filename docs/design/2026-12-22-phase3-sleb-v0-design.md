@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | Proposed; needs the project lead's approval before any implementation |
+| Status | Approved by the project lead on 2026-12-22. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
 | Parent | [End-to-end design](2026-12-22-ananta-end-to-end-design.md) §6, §7, §10–§12 |
 | Inputs | RLS-Hard Phase 2 results (`experiments/rls_hard/README.md`, PR #7); B2 lemma-aware baseline (`experiments/rls_hard/lemma_baseline/README.md`, PR #9) |
 
