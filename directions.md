@@ -72,7 +72,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 | K3 | Tamper controls cover statement drift beyond one coefficient: dropped terms, swapped variables, changed degree, flipped inequality | A tamper class passes Lean | In progress, with K2 |
 | K4 | Ontology log anchored outside the file; THEOREM/REFUTED conflicts raise an alarm | A truncated or reordered log loads silently | [planned] |
 | B1 | RLS-Hard has tiers where classical baselines fail at M4 budgets | Baselines solve every tier quickly | Measured, PR #7: fail on A and C.robinson images, B compositions and D traps; too easy on E, near-boundary and planted sparse [measured]. Lemma-free baselines only (B2) |
-| B2 | A lemma-aware classical baseline (factor the leading form, recover the substitution, prove the base form by SDP, apply the lemma) solves A.affine, B.product and C.robinson_affine | It fails on those families | [planned], before any C5 claim on A–C. The leading form factors into the substitution in 72/72 such items [measured] |
+| B2 | A lemma-aware classical baseline (factor the leading form, recover the substitution, prove the base form by SDP, apply the lemma) solves A.affine, B.product and C.robinson_affine | It fails on those families | In progress, `feat/lemma-baseline` (stacked on #7); needed before any C5 claim on A–C. The leading form factors into the substitution in 72/72 such items [measured] |
 | B3 | Python and Lean agree on every RLS-Hard item | Any item where they disagree | [planned], after K2 |
 | B4 | Harder variants keep classical baselines failing: refutations needing high-height rational points, near-boundary images, rational-weight planted items, a multiplier-degree holdout | The new variants fall like the old | [planned] |
 | L1 | Lyapunov certificates reuse the same loop unchanged | Domain-specific changes are needed | [planned] Phase 6 |
@@ -103,5 +103,6 @@ lead approves.
 | `fix/hmtt-lexing` | `fix/hmtt-lossless` | `ananta-worktrees/hmtt-lexing` | Partitioner and code-lexing fixes | #6 |
 | `fix/lean-statement-independence` | `feat/rls-exact-kernel` | `ananta-worktrees/lean-independence` | K2 independent Lean statements; K3 tamper classes | in progress |
 | `feat/rls-hard-benchmark` | `feat/rls-exact-kernel` | `ananta-worktrees/rls-hard-benchmark` | Generators, splits, classical baselines, harness, Phase 2 runs | #7 |
+| `feat/lemma-baseline` | `feat/rls-hard-benchmark` | `ananta-worktrees/lemma-baseline` | B2 lemma-aware classical baseline and its runs | in progress |
 
 Merge order: #3, then #6 (rebased onto `master`), #5, #7, then #4. Stacked branches retarget to `master` as their base merges.
