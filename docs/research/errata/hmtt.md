@@ -61,6 +61,8 @@ Pieces bound BPE merges, so the piece count is a lower bound on HMTT's token cou
 | `$\sqrt{\frac{a}{b}}$` | `\sqrt` · `{\frac{a}{b}}` (inner `\frac` not an atom) |
 | `It costs $5 and $10 today.` | `$5 and $` read as math; `and` → `a` `n` `d` |
 
+These rows were measured on the lossless pipeline of PR #3. PR #6 fixes the `**` and `$5 and $10` rows: `**` is one piece and the currency sentence is prose.
+
 ---
 
 ## 2. Errata in paper order
@@ -492,8 +494,8 @@ State of `HMTT/` on 2026-12-22 (working tree, uncommitted rewrite; `git diff --s
 | Special tokens | — | `⟨pad⟩ ⟨s⟩ ⟨/s⟩ ⟨mask⟩` (characters outside the byte alphabet, so literal text can't collide) | Mention in Appendix A |
 | Prose stream | `GPT4_SPLIT_PATTERN` (`\p{N}{1,3}`) | GPT-2-style regex with ` ?\p{N}+`: **whole digit runs** (`' 123456789'` is one piece) (`HMTT/preprocessing/nl_tokenizer.py:16`) | Neither matches the literature-backed digit policy (E-15); paper must state the actual regex |
 | LaTeX | `pylatexenc`-based parser, syntax tree | Hand-written scanner (`HMTT/preprocessing/math_tokenizer.py`); whole braced groups are one piece (`{x^2+1}`, `{\frac{a}{b}}`); `\mathbb{R}` → `\mathbb` + `{R}`; `e^{-x^2}` fused; numbers whole | §4.2.2 describes a component that does not exist |
-| Code | tree-sitter ASTs for 4 languages | Regex lexer (`HMTT/preprocessing/code_tokenizer.py`); no tree-sitter anywhere; `**` split into `*`,`*`; fence language tag kept in the delimiter piece but not used to pick a grammar | §4.2.2 and App. A describe components that do not exist |
-| Partitioner | `$…$`, `$$…$$`, `equation`; fences | Adds `\[…\]`, other environments, inline backticks; `It costs $5 and $10 today.` still yields math region `5 and ` (`HMTT/preprocessing/partitioner.py:38`) | Known bug; design doc §8 assigns it to the planned LaTeX lexer |
+| Code | tree-sitter ASTs for 4 languages | Regex lexer (`HMTT/preprocessing/code_tokenizer.py`); no tree-sitter anywhere. Since PR #6 the fence language picks the lexer (Python `#` comments; C-family `//` and `/* */`; none for unknown languages) and operators match longest first, so `**` is one piece | §4.2.2 and App. A describe components that do not exist |
+| Partitioner | `$…$`, `$$…$$`, `equation`; fences | Adds `\[…\]`, other environments, inline backticks; Since PR #6: one left-to-right scan with pandoc's dollar rule, backslash escapes and CommonMark code spans; `It costs $5 and $10 today.` is prose | Fixed in PR #6; a block-level pass is still open |
 | Vocabulary size | 256,144 | `VocabTrainer` default 256,000; CLI default 50,000; design doc plans 8k–32k, start 16k | Paper and code disagree; design doc supersedes both |
 | TFS | `1 − N_frag/N_atomic`, parser atoms | `1 − (atomic_splits + inappropriate_merges)/len(text)` (`HMTT/evaluation/tfs_metric.py`): atoms from regexes; split detection now uses real token boundaries and requires tokens to concatenate to the text; merges = punctuation/operator heuristics. One token for `\frac{1}{x^2+1}` scores **1.0**; per-character or Llama-3 tokens score 0.867 **[verified: `scripts/numbers.py`]** | Different formula, still has the degenerate optimum; **design doc §8 retires TFS** in favour of round-trip, per-domain BPB, split rate, over-merge rate, boundary F1, digit alignment |
 | Dynamic keyword "learning" | — (code-only in v1) | Deleted (`dynamic_analyzer.py` removed) | — |

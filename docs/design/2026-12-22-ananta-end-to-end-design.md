@@ -190,8 +190,9 @@ P0 is done: a lossless span pipeline, byte-level BPE, `decode(encode(s)) == s` a
 - **Numbers:** single digits on input and output, plus digit-position-from-right embeddings.
   Right-to-left 3-digit chunks are the fallback arm. HMTT v1's whole-number tokens run against the
   evidence for from-scratch models [verified].
-- **Merges** never cross a lexer atom. A real LaTeX lexer replaces the regex partitioner (P1); this
-  also fixes `$5 and $10` being read as math, `//` always being a comment, and `**` being split.
+- **Merges** never cross a lexer atom. A one-pass partitioner with pandoc's dollar rule and a
+  language-aware code lexer fixed `$5 and $10` being read as math, `//` always being a comment, and
+  `**` being split (PR #6). A real LaTeX lexer is still to come (P1).
 - **Structured channel:** per token, region, atom kind, bracket depth and digit position; per span,
   exact rationals `[num, den]` and the parsed RLS request. This is the defined HMTT ↔ RLS contract
   the papers lacked.

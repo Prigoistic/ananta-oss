@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-22 (Gram evidence done; kernel branch pushed; K2/K3 and HMTT lexing in progress). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-22 (kernel PR #5 and HMTT lexing PR #6 open; K2/K3 in progress). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -21,14 +21,14 @@ repo, **[verified]** checked against a primary source, **[planned]** not started
 | Component | State | Evidence | Branch / PR |
 |---|---|---|---|
 | HMTT lossless pipeline (`HMTT/`) | P0 done | 47 tests; `decode(encode(s)) == s` on 300 generated cases [measured] | `fix/hmtt-lossless`, PR #3 |
-| RLS v2 kernel (`src/rls/`) | Done | 43 tests on Python 3.11, standard library only; pilot replay 7,756/7,756 [measured] | `feat/rls-exact-kernel` (pushed) |
-| Lean replay (`src/rls/lean.py`) | Done, not yet independent | Lean accepted 503/503 kernel-proved requests, rejected 63/63 tampered statements, allowed axioms only [measured, one run]; also replays gram requests. Reports a missing Mathlib build instead of starting a download. Statement generation still imports kernel code (K2) | `feat/rls-exact-kernel` (pushed) |
-| Ontology record store (`src/rls/ontology.py`) | Done | 22 tests incl. a real Lean admission; 9/9 mutants caught [measured] | `feat/rls-exact-kernel` (pushed) |
-| Gram/PSD evidence in the kernel | Done | 15 tests incl. 300 random PSD and 300 indefinite matrices with re-checked witnesses; the 21×21 SDP certificate (287-bit LDLᵀ squares, UNKNOWN as flat `sos`) is PROVED as `gram` in ~12 ms and replays in Lean in ~64 s [measured] | `feat/rls-exact-kernel` (pushed) |
+| RLS v2 kernel (`src/rls/`) | Done | 43 tests on Python 3.11, standard library only; pilot replay 7,756/7,756 [measured] | `feat/rls-exact-kernel`, PR #5 |
+| Lean replay (`src/rls/lean.py`) | Done, not yet independent | Lean accepted 546/546 kernel-proved requests (4 examples, 250 random trees, 250 pilot witnesses, 42 Gram certificates) and both checkers rejected 106/106 tampered statements, allowed axioms only; Python 3.11, standard library only, 70 tests in 624 s [measured, one run]. Reports a missing Mathlib build instead of starting a download. Statement generation still imports kernel code (K2) | `feat/rls-exact-kernel`, PR #5 |
+| Ontology record store (`src/rls/ontology.py`) | Done | 22 tests incl. a real Lean admission; 9/9 mutants caught [measured] | `feat/rls-exact-kernel`, PR #5 |
+| Gram/PSD evidence in the kernel | Done | 15 tests incl. 300 random PSD and 300 indefinite matrices with re-checked witnesses; the 21×21 SDP certificate (287-bit LDLᵀ squares, UNKNOWN as flat `sos`) is PROVED as `gram` in ~12 ms and replays in Lean in ~64 s [measured] | `feat/rls-exact-kernel`, PR #5 |
 | RLS-Hard benchmark + classical baselines | In progress | — | `feat/rls-hard-benchmark` (pending) |
 | Paper errata (`docs/research/errata/`) | Done, all four papers | See §2 | `docs/research-design` (pending) |
 | SLEB model, search, learning loop | Not started | Waits on the Phase 2 gate | — |
-| HMTT lexing fixes (`$5 and $10`, language-aware comments, multi-char operators) | In progress | — | `fix/hmtt-lexing`, stacked on #3 |
+| HMTT lexing fixes (`$5 and $10`, language-aware comments, multi-char operators) | Done | 121 tests on Python 3.11 in the CI job's setup; 72 fail on the old code; 0 differences against reference implementations over 200,000 random inputs; code lexing 9.5 s → 0.19 s on 1.34 MB [measured] | `fix/hmtt-lexing`, PR #6 (stacked on #3) |
 | HMTT v2 (digits, 16k vocab, structured channel) | Not started | — | — |
 | Lyapunov domain | Not started | — | — |
 
@@ -93,9 +93,9 @@ lead approves.
 |---|---|---|---|---|
 | `fix/hmtt-lossless` | `master` | `ananta-worktrees/hmtt-lossless` | `ruff.toml`; lossless HMTT pipeline | #3 |
 | `docs/research-design` | `master` | `ananta-worktrees/research-design` | Digests, surveys, errata, design, journal, this file | #4 |
-| `feat/rls-exact-kernel` | `master` | `ananta-worktrees/rls-exact-kernel` | RLS v2 kernel with Gram evidence, Lean replay, ontology store, SOS pilot, README | pushed; PR after the full Lean suite |
-| `fix/hmtt-lexing` | `fix/hmtt-lossless` | `ananta-worktrees/hmtt-lexing` | Partitioner and code-lexing fixes | in progress |
+| `feat/rls-exact-kernel` | `master` | `ananta-worktrees/rls-exact-kernel` | RLS v2 kernel with Gram evidence, Lean replay, ontology store, SOS pilot, README | #5 |
+| `fix/hmtt-lexing` | `fix/hmtt-lossless` | `ananta-worktrees/hmtt-lexing` | Partitioner and code-lexing fixes | #6 |
 | `fix/lean-statement-independence` | `feat/rls-exact-kernel` | `ananta-worktrees/lean-independence` | K2 independent Lean statements; K3 tamper classes | in progress |
 | `feat/rls-hard-benchmark` | `feat/rls-exact-kernel` | — | Generators, splits, classical baselines | waiting on the benchmark agent |
 
-Merge order: #3, then the kernel PR, then #4; stacked branches retarget to `master` as their base merges.
+Merge order: #3, then #6 (rebased onto `master`), #5, then #4. Stacked branches retarget to `master` as their base merges.

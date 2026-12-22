@@ -5,7 +5,7 @@
 | Paper | `<local papers>/hybrid_tokenizer.pdf`, 20 pp., dated July 16, 2025 (pdfTeX) |
 | Earlier draft | `<local papers>/Enhanced Math-Text Tokenizer Research Paper_.docx` (differences in §9) |
 | Author | Priyam Ghosh (Ananta Research; BITS Pilani) |
-| Code compared | `HMTT/` and `tests/test_hmtt.py` on branch `codex/rls-exact-checker`. HMTT was first committed on 2025-11-23 (`1a165da`). |
+| Code compared | `HMTT/` and `tests/test_hmtt.py` on branch `codex/rls-exact-checker`. HMTT was first committed on 2025-11-23 (`1a165da`). File and line references predate the lossless pipeline (PR #3) and the lexing fixes (PR #6); the errata's §4 describes the current code. |
 | Environment used for measurements | repo `.venv`: Python 3.12.11, `tokenizers` 1.0.0, `regex` 2026.12.19 |
 | Digest date | 2026-12-22 |
 
