@@ -251,7 +251,7 @@ There are two training entry points:
 
 No experimental result in this repository comes from the four Ananta papers. The papers' reported numbers were not produced by experiments. The overview paper says its data "are based on simulations and not real data". The HMTT paper's tables and TFS values have no runs behind them. The RLS paper is a conceptual analysis. The SLEB paper's experiment section is a plan whose numbers are presented as results. The [paper digests](docs/research/papers/) give the evidence for each.
 
-What the repository does measure is in the [research journal](ANANTA_RESEARCH.md): the SOS certificate pilot, its exact RLS replay, and the RLS v2 and Lean replay checks. Classical baselines on the RLS-Hard benchmark, with where they fail and why that is not yet the last word, are in [experiments/rls_hard](experiments/rls_hard/README.md). The LoRA pipeline has never produced a checkpoint, so no accuracy numbers exist.
+What the repository does measure is in the [research journal](ANANTA_RESEARCH.md): the SOS certificate pilot, its exact RLS replay, and the RLS v2 and Lean replay checks. Classical baselines on the RLS-Hard benchmark, including a lemma-aware one, and the families where all of them still fail, are in [experiments/rls_hard](experiments/rls_hard/README.md). The LoRA pipeline has never produced a checkpoint, so no accuracy numbers exist.
 
 ```bash
 # TFS score for a tokenizer on a JSONL dataset
@@ -330,14 +330,14 @@ ananta-update/
 │   ├── data/                        # DeepMind Mathematics dataset processors
 │   ├── training/                    # easy_train.py, train_ananta.py
 │   ├── domains/sos.py               # RLS-Hard generators with kernel-checked ground truth
-│   ├── baselines/                   # Classical SDP, enumeration and refutation baselines
+│   ├── baselines/                   # Classical SDP, enumeration, refutation and lemma baselines
 │   ├── evaluation/
 │   │   ├── evaluate_model.py        # AnantaEvaluator
 │   │   └── sos_bench.py             # RLS-Hard harness: isolated attempts and curves
 │   └── run_pipeline.py              # Orchestrates data, train, evaluate, deploy
 ├── formal/AnantaFormal/             # Lean 4 + Mathlib project used by RLS replay
 ├── experiments/sos_pilot/           # Bounded certificate search, energy-scorer pilot, RLS replay
-├── experiments/rls_hard/            # Phase 2 baseline runs and probes on RLS-Hard
+├── experiments/rls_hard/            # Phase 2 and B2 baseline runs and probes on RLS-Hard
 ├── EBSL-Engine/                     # SLEB placeholder, empty
 ├── configs/train_config.json        # Default training hyperparameters
 ├── demos/app.py                     # Gradio interface (works without a trained model)
