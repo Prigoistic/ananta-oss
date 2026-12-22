@@ -7,10 +7,12 @@ from fractions import Fraction
 from ananta.sleb.actions import Diagnostic, Divide, Use, UseCancel
 from ananta.sleb.library import standard
 from ananta.sleb.tokens import (
+    ACTION_ROOM,
     CONTEXT,
     DIAGNOSTIC_ROOM,
     GOAL_VARIABLES,
     KINDS,
+    MAX_DIGITS,
     VOCAB,
     Channel,
     Malformed,
@@ -37,6 +39,16 @@ def random_poly(rng, arity):
 
 def kinds(tokens):
     return [KINDS[kind] for kind, _, _ in channel(tokens)]
+
+
+def goal_of_length(length):
+    """A goal over x0, x1 whose tokens number exactly `length`."""
+    goal = {(0, 0): Fraction(1)}
+    while len(encode_poly(goal, X)) < length - 90:
+        goal[(len(goal), 0)] = Fraction(1)
+    while len(encode_poly(goal, X)) < length:
+        goal[(0, 0)] = 10 * goal[(0, 0)] + 1
+    return goal
 
 
 class Vocabulary(unittest.TestCase):
@@ -70,6 +82,14 @@ class Polynomials(unittest.TestCase):
                          {(1, 1): Fraction(3)})
         self.assertEqual(decode_poly(["1", "x0", "-", "1", "x0"], X), {})
 
+    def test_like_terms_cannot_add_up_past_the_digit_limit(self):
+        nines = ["9"] * MAX_DIGITS
+        p, q = 4 * 10**38 + 1, 4 * 10**38 + 3
+        for tokens in ([*nines, "x0", "+", *nines, "x0"],
+                       ["1", "/", *str(p)[::-1], "x0", "+", "1", "/", *str(q)[::-1], "x0"]):
+            with self.subTest(tokens=len(tokens)), self.assertRaises(Malformed):
+                decode_poly(tokens, X)
+
     def test_decode_refuses_what_no_polynomial_spells(self):
         for tokens in ([], ["1", "/", "0"], ["1"] * 78, ["1", "x0", "^", "5", "6"],
                        ["1", "x0", "x1"], ["x0"], ["1", "+"]):
@@ -92,6 +112,14 @@ class Actions(unittest.TestCase):
                        ["closed", "[END]"], ["use", "L1", "1", ",", "[END]"]):
             with self.subTest(tokens=tokens), self.assertRaises(Malformed):
                 decode_action(tokens, 2)
+
+    def test_an_action_takes_at_most_its_room(self):
+        with self.assertRaises(Overflow):
+            encode_action(Use(1, ({(i, 0): Fraction(1) for i in range(1, 30)}, {})), 2)
+        repeated = ["use", "L1", "1", "x0", *["+", "1", "x0"] * 20, ",", "0", "[END]"]
+        self.assertGreater(len(repeated), ACTION_ROOM)
+        with self.assertRaises(Malformed):
+            decode_action(repeated, 2)
 
 
 class States(unittest.TestCase):
@@ -120,6 +148,18 @@ class States(unittest.TestCase):
         lowest_kept = min(sum(power) for power in kept)
         self.assertTrue(all(sum(power) <= lowest_kept for power in residual.keys() - kept))
         self.assertTrue(all(residual[power] == c for power, c in kept.items()))
+
+    def test_a_cut_diagnostic_keeps_its_marker_or_the_state_overflows(self):
+        fixed = len(encode_state(self.library, {}, 2, Diagnostic("dead"))) - 1
+        dead = Diagnostic("dead", {(1, 0): Fraction(1)})
+        one_left = goal_of_length(CONTEXT - ACTION_ROOM - fixed - 1)
+        self.assertEqual(encode_state(self.library, one_left, 2, dead)[-4:],
+                         ["[DIAG]", "dead", "[TRUNC]", "[ACT]"])
+        none_left = goal_of_length(CONTEXT - ACTION_ROOM - fixed)
+        self.assertEqual(len(encode_state(self.library, none_left, 2, Diagnostic("dead"))),
+                         CONTEXT - ACTION_ROOM)
+        with self.assertRaises(Overflow):
+            encode_state(self.library, none_left, 2, dead)
 
     def test_a_state_that_cannot_fit_overflows(self):
         huge = {(i, j): Fraction(10**9) for i in range(40) for j in range(40)}

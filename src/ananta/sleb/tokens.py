@@ -42,11 +42,15 @@ class Malformed(ValueError):
 
 
 class Overflow(ValueError):
-    """A state that does not fit the context with room left for an action."""
+    """A state or an action that does not fit its room in the context."""
 
 
 def _digits(value: int) -> list[str]:
     return list(str(value)[::-1])
+
+
+def _width(value: Fraction) -> int:
+    return max(len(str(abs(value.numerator))), len(str(value.denominator)))
 
 
 def encode_poly(poly: Polynomial, names) -> list[str]:
@@ -123,6 +127,8 @@ class _Reader:
                 raise Malformed(f"a term of degree over {MAX_EXPONENT}")
             key = tuple(power)
             total = result.get(key, Fraction(0)) + value
+            if _width(total) > MAX_DIGITS:
+                raise Malformed(f"like terms add up to a number over {MAX_DIGITS} digits")
             if total:
                 result[key] = total
             else:
@@ -138,6 +144,7 @@ def decode_poly(tokens: list[str], names) -> Polynomial:
 
 
 def encode_action(action: Action, arity: int) -> list[str]:
+    """An action's tokens through [END]. Raises Overflow past ACTION_ROOM tokens."""
     names = GOAL_VARIABLES[:arity]
     if isinstance(action, Divide):
         head, polys = ["divide"], action.squares
@@ -149,11 +156,17 @@ def encode_action(action: Action, arity: int) -> list[str]:
         if index:
             body.append(",")
         body += encode_poly(poly, names)
-    return [*head, *body, "[END]"]
+    tokens = [*head, *body, "[END]"]
+    if len(tokens) > ACTION_ROOM:
+        raise Overflow(f"the action takes {len(tokens)} tokens and {ACTION_ROOM} fit")
+    return tokens
 
 
 def decode_action(tokens: list[str], arity: int) -> Action:
-    """Parse generated tokens that end at [END]. Raises Malformed for anything else."""
+    """Parse generated tokens that end at [END], ACTION_ROOM at most. Raises Malformed for
+    anything else."""
+    if len(tokens) > ACTION_ROOM:
+        raise Malformed(f"an action takes at most {ACTION_ROOM} tokens")
     reader = _Reader(tokens)
     names = GOAL_VARIABLES[:arity]
     name = reader.take()
@@ -197,6 +210,8 @@ def encode_state(library: Library, goal: Polynomial, arity: int,
     tokens.append(diagnostic.code if diagnostic else "none")
     if diagnostic is not None and diagnostic.poly is not None:
         room = min(DIAGNOSTIC_ROOM, CONTEXT - ACTION_ROOM - len(tokens) - 1)
+        if room < 1:
+            raise Overflow(f"no room for the diagnostic after {len(tokens)} tokens")
         tokens += _cut(encode_poly(diagnostic.poly, names), room)
     tokens.append("[ACT]")
     if len(tokens) > CONTEXT - ACTION_ROOM:
