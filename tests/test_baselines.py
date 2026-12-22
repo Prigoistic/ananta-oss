@@ -7,7 +7,7 @@ from fractions import Fraction
 from src.baselines import BASELINES, Budget, OutOfBudget, attempt
 from src.baselines.sdp import newton_basis
 from src.domains import sos
-from src.domains.algebra import add, const, mul, problem, scale, var
+from src.domains.algebra import add, compose, const, linear, mul, problem, scale, var
 
 
 def poly(*terms):
@@ -16,6 +16,20 @@ def poly(*terms):
 
 MOTZKIN = sos.dehomogenized("motzkin")
 X, Y = var(0, 2), var(1, 2)
+SKEW = [linear([2, 0, -4, 3], 3), linear([0, Fraction(1, 2), 1, -1], 3)]
+PLANE = [linear([1, 1, -1], 2), linear([2, -1, 0], 2)]
+
+
+def image(form, substitution, arity):
+    return compose(sos.dehomogenized(form), substitution, arity)
+
+
+def cited(evidence):
+    return {record["id"] for record in evidence["lemmas"]}
+
+
+def records(form):
+    return {sos.multiplied_lemma(form).id, sos.affine_lemma(form).id}
 
 
 def planted():
@@ -77,6 +91,50 @@ class Refutation(unittest.TestCase):
     def test_never_refutes_a_true_statement(self):
         result = attempt(BASELINES["refute"], problem(["x", "y"], MOTZKIN), Budget(3))
         self.assertEqual(result.verdict, "UNKNOWN")
+
+
+class Lemma(unittest.TestCase):
+    def test_reads_scales_and_offsets_of_an_affine_image(self):
+        goal = problem(["x", "y", "z"], image("choilam", SKEW, 3))
+        result = attempt(BASELINES["lemma"], goal, Budget(30))
+        self.assertEqual(result.verdict, "PROVED", result)
+        self.assertEqual(result.evidence["tree"]["rule"], "lemma")
+        self.assertEqual(cited(result.evidence), records("choilam"))
+
+    def test_proves_a_product_through_its_quadratic_cofactor(self):
+        line = linear([1, -2, 1], 2)
+        target = mul(image("motzkin", PLANE, 2), add(const(1, 2), mul(line, line)))
+        result = attempt(BASELINES["lemma"], problem(["x", "y"], target), Budget(30))
+        self.assertEqual(result.verdict, "PROVED", result)
+        self.assertEqual(result.evidence["tree"]["rule"], "mul")
+        self.assertEqual(cited(result.evidence), records("motzkin"))
+
+    def test_robinson_images_need_robinson_in_the_library(self):
+        goal = problem(["x", "y", "z"], image("robinson", SKEW, 3))
+        self.assertIsNone(BASELINES["lemma"](goal, Budget(30)))
+        result = attempt(BASELINES["lemma_all"], goal, Budget(30))
+        self.assertEqual(result.verdict, "PROVED", result)
+        self.assertEqual(cited(result.evidence), records("robinson"))
+
+    def test_a_returned_proof_does_not_alias_the_library(self):
+        goal = problem(["x", "y"], image("motzkin", PLANE, 2))
+        first = BASELINES["lemma"](goal, Budget(30))
+        first["lemmas"][0]["proof"] = {"rule": "const", "value": [0, 1]}
+        self.assertEqual(attempt(BASELINES["lemma"], goal, Budget(30)).verdict, "PROVED")
+
+    def test_gives_up_when_no_library_form_matches(self):
+        bump = add(const(1, 2), mul(X, X), mul(Y, Y))
+        on_planes = mul(var(0, 3), var(1, 3), var(2, 3))
+        controls = [
+            problem(["x", "y"], add(image("motzkin", PLANE, 2), mul(X, X))),
+            problem(["x", "y"], add(image("motzkin", PLANE, 2), scale(bump, Fraction(-1, 1000)))),
+            problem(["x", "y", "z"], add(image("motzkin", SKEW, 3), on_planes)),
+        ]
+        for goal in controls:
+            for name in ("lemma", "lemma_all"):
+                budget = Budget(30)
+                self.assertIsNone(BASELINES[name](goal, budget))
+                self.assertEqual(budget.calls, 0)
 
 
 class KernelGate(unittest.TestCase):
