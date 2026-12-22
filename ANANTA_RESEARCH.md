@@ -413,3 +413,64 @@ Next steps:
 **Incident.** B3's first Lean replay of RLS-Hard items ran a single `lean` process that pushed this machine to 29 GB of swap and 157 MiB of free disk. I stopped it and the agent running it. B3 will restart in small batches with `lean --memory` and a free-disk check.
 
 **Decision.** PR #11 is the one integration point for review. Phase 3 is built on this layout.
+
+### 22 December 2026 · Phase 3 S0: the action language round-trips every v0 certificate
+
+**Question.** The v0 action language has three actions on one open goal: `use`, `use_cancel` and `divide`. Can it express every generator certificate in the seven families it serves, through tokens and back to a proof the kernel PROVES? Design §11 stops Phase 3 if it cannot.
+
+**Change.** The new package `ananta.sleb` (PR #12, stacked on #11) needs only the standard library. It holds:
+- the lemma library, with exact division;
+- `apply` and proof assembly;
+- a 63-token vocabulary with a structured channel computed left to right;
+- reading certificates as action paths.
+
+The [plan](docs/design/2026-12-22-phase3-s0-plan.md) fixes seven choices the design left open. Among them, `use_cancel` leaves a residual as `use` does, and numbers are written least significant digit first.
+
+| Check | Result |
+| --- | --- |
+| S0 gate: seeds 0–2 and 1000–1009, 8 items per family ([result](experiments/sleb_v0/README.md)) | 728 of 728 round trips |
+| Tests | 38, on a bare Python 3.11. Seven of eight planted bugs caught; the eighth cannot change behaviour |
+| Context | First states take at most 1,839 of 2,048 tokens; the library takes 361 and an action at most 28 |
+| Cost, single-threaded, two runs | `apply` 0.75–1.7 ms per action at the median; final kernel check 1.5–3.6 ms |
+
+**Findings.**
+- 20 of 80 A.proj training items from seeds 1000–1009 repeat an evaluation item, because height-0 maps are the identity. Dropping repeats by content id (§7) is required.
+- Showing the residual under `[DIAG]` repeats the goal, and cut the diagnostic in 29 later states. S2 should show it once.
+
+**Decision.** S0 passes. S1 builds the model and round-0 imitation on these tokens.
+
+### 23 December 2026 · Phase 3 S0 review: the step code defers to the kernel at its limits
+
+**Question.** Does the S0 step code agree with the kernel on adversarial actions, and not only on generator certificates? A model's actions are untrusted, so a step called closed must be a proof the kernel accepts.
+
+**Method.** A reviewer that did not write the code attacked it with fuzzing and crafted actions. It reproduced each defect with a script.
+
+**Findings** [measured]. The algebra held: with the limit involved raised, the kernel proved every path it had refused. All six defects were limits that the step code checked differently from the kernel:
+1. A step could close while its node broke the 256-bit input limit.
+2. Each step had its own product budget, but the kernel has one per proof, so six valid steps closed a path the kernel refused.
+3. `divide` cost the remainder's size per step, over 100 s on x0¹² in 8 variables.
+4. A 34-step path broke the depth limit of 32.
+5. Like terms could merge past 77 digits, but only in actions longer than the 64-token room.
+6. One overflow at the edge of the context had no stated rule.
+
+**Change** (PR #12, three commits):
+- `extend(claim, steps, action, library)` replaces `apply`. The kernel's own parser and rules conclude each step's node. A closing step stands only when the kernel proves the whole path. The copy of the kernel's strictness rule is gone.
+- `divide` keeps its remainder in a heap, so a step costs what it charges to the budget.
+- Actions are capped at their 64-token room, and merged coefficients are checked.
+
+| Check | Result |
+| --- | --- |
+| The review's scripts, rerun on the fix | Findings 1–4 end in `limit`; the 33-step path proves. The kernel proved all 7,657 large-number steps that closed and all 3,667 random paths that closed |
+| Decoder fuzz | 889,215 random sequences, each decoded or refused cleanly |
+| S0 gate, then seeds 3–50 | 728 of 728; then 2,688 more items, 0 failures |
+| Same results | Old and new code give identical nodes and residuals on the gate's 663 steps |
+| Cost, the same steps timed back to back | An open step costs 0.93× its old time; a closing step 3.9×, for the whole-path check |
+| Tests | 45; all 12 planted bugs caught |
+
+**Second review** [measured]. The same reviewer checked the fixes and found two more defects, each reproduced:
+- **Dead check.** The dead check at probe points used the kernel's 2,048-bit arithmetic limit, which no proof depends on, so a nine-step path that the kernel proves ended in `limit`. Now a probe value past the limit decides nothing.
+- **Spelling.** The decoder read several spellings of one action, and the encoder's spelling of a 49-token action took 70 tokens. Now each action has one spelling: the decoder refuses any other, and the encoder refuses any action the decoder would not read back as itself.
+
+After the fixes, both dead-check paths close and are proved. The reviewer's fuzzers decoded 1,095 spellings, each re-encoding to the same tokens, and closed 1,105 paths, all proved. The gate gives the same results apart from timings. Tests: 49; all 15 planted bugs caught.
+
+**Decision.** S0 stands under the stronger contract. S1 builds on `extend` and on one spelling per action.
