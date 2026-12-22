@@ -1,0 +1,131 @@
+{
+ "seeds": [
+  0,
+  1,
+  2
+ ],
+ "per_family": 8,
+ "families": {
+  "A.proj": {
+   "outcomes": {
+    "no affine-lemma map": 24
+   },
+   "factor_seconds": {
+    "median": 0.0015063955006553442,
+    "max": 0.04857129199990595
+   },
+   "leading_form_factors": {
+    "6^1": 9,
+    "1^2 1^2 2^1": 4,
+    "1^2 4^1": 4,
+    "1^2 1^4": 3,
+    "1^2 1^2 1^2": 2,
+    "1^2 2^2": 2
+   }
+  },
+  "A.affine": {
+   "outcomes": {
+    "readable": 24
+   },
+   "factor_seconds": {
+    "median": 0.004296354500183952,
+    "max": 0.010212917000899324
+   },
+   "leading_form_factors": {
+    "1^2 1^4": 12,
+    "1^2 1^2 2^1": 12
+   }
+  },
+  "B.sum": {
+   "outcomes": {
+    "not readable": 19,
+    "readable": 5
+   },
+   "factor_seconds": {
+    "median": 0.00449300000036601,
+    "max": 0.01061449999906472
+   },
+   "leading_form_factors": {
+    "6^1": 12,
+    "1^2 4^1": 7,
+    "1^2 1^2 2^1": 5
+   }
+  },
+  "B.product": {
+   "outcomes": {
+    "readable": 24
+   },
+   "factor_seconds": {
+    "median": 0.00474358349947579,
+    "max": 0.014129332999800681
+   },
+   "leading_form_factors": {
+    "1^2 1^2 1^2 2^1": 10,
+    "1^2 1^2 1^4": 8,
+    "1^2 1^4 2^1": 2,
+    "1^2 1^6": 2,
+    "1^4 1^4": 2
+   }
+  },
+  "B.substitution": {
+   "outcomes": {
+    "not readable": 23,
+    "readable": 1
+   },
+   "factor_seconds": {
+    "median": 0.004418958499627479,
+    "max": 0.011311459000353352
+   },
+   "leading_form_factors": {
+    "1^2 1^2 2^2 4^1": 6,
+    "1^2 1^4 1^6": 6,
+    "1^2 1^2 1^4 1^4": 5,
+    "1^2 1^2 1^2 1^2 4^1": 3,
+    "1^2 1^2 2^4": 1,
+    "1^2 1^2 1^6 2^1": 1,
+    "1^6 1^6": 1,
+    "2^2 2^2 4^1": 1
+   }
+  },
+  "C.robinson_proj": {
+   "outcomes": {
+    "no affine-lemma map": 24
+   },
+   "factor_seconds": {
+    "median": 0.0014196665015333565,
+    "max": 0.003051040999707766
+   },
+   "leading_form_factors": {
+    "1^2 1^2 1^2": 10,
+    "1^2 4^1": 7,
+    "1^2 1^2 2^1": 4,
+    "6^1": 3
+   }
+  },
+  "C.robinson_affine": {
+   "outcomes": {
+    "readable": 24
+   },
+   "factor_seconds": {
+    "median": 0.0020802704993911902,
+    "max": 0.008918542000174057
+   },
+   "leading_form_factors": {
+    "1^2 1^2 2^1": 24
+   }
+  },
+  "D.near_boundary": {
+   "outcomes": {
+    "not readable": 24
+   },
+   "factor_seconds": {
+    "median": 0.0022279584991338197,
+    "max": 0.00297633399895858
+   },
+   "leading_form_factors": {
+    "6^1": 12,
+    "2^1 4^1": 12
+   }
+  }
+ }
+}
