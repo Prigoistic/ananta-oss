@@ -171,7 +171,7 @@ assert check_gram(quadratic, [[1], [0]], gram)["verdict"] == "PROVED"
 | Evidence | at most 64 squares, 8 probes, 128 Gram basis monomials, 64 lemmas, 2,048 proof nodes and proof depth 32 |
 | Arithmetic | at most 2^20 term products per request, 65,536 terms per intermediate polynomial, 2,048 bits per reduced numerator or denominator, and 1,024 returned residual terms |
 
-**Lean replay.** [`src/rls/lean.py`](src/rls/lean.py) translates a `proof` or `gram` request that Python has already proved into a Lean 4 + Mathlib theorem over ℝ. Each proof node becomes one `have`: `sq_nonneg`, `add_nonneg`, `mul_nonneg`, lemma instantiation, and `nonneg_of_mul_nonneg_right` for `cancel`. A Gram matrix becomes the weighted squares of its exact LDLᵀ factorization. `ring` closes only the exact identities. Lean must accept the theorem, and `#print axioms` may report only `propext`, `Classical.choice` and `Quot.sound`. Replay requires `lake` (on `PATH` or in `~/.elan/bin`) and a built [`formal/AnantaFormal`](formal/AnantaFormal) project, which pins Lean and Mathlib `v4.38.0-rc2`. Fetch the prebuilt Mathlib once with `lake exe cache get` in that directory; without it the Lean tests skip and say why.
+**Lean replay.** [`src/rls/lean.py`](src/rls/lean.py) translates a `proof` or `gram` request that Python has already proved into a Lean 4 + Mathlib theorem over ℝ. The theorem statements, including each lemma's name (the SHA-256 of its statement), come from [`src/rls/lean_statement.py`](src/rls/lean_statement.py), which reads the raw request and imports only the standard library; the proofs are rendered from the kernel's parse. A kernel bug in reading a statement or computing a content address therefore cannot change what Lean is asked to prove. Each proof node becomes one `have`: `sq_nonneg`, `add_nonneg`, `mul_nonneg`, lemma instantiation, and `nonneg_of_mul_nonneg_right` for `cancel`. A Gram matrix becomes the weighted squares of its exact LDLᵀ factorization. `ring` closes only the exact identities. Lean must accept the theorem, and `#print axioms` may report only `propext`, `Classical.choice` and `Quot.sound`. Replay requires `lake` (on `PATH` or in `~/.elan/bin`) and a built [`formal/AnantaFormal`](formal/AnantaFormal) project, which pins Lean and Mathlib `v4.38.0-rc2`. Fetch the prebuilt Mathlib once with `lake exe cache get` in that directory; without it the Lean tests skip and say why.
 
 ```sh
 python -m src.rls.lean --selfcheck       # built-in examples must pass; tampered copies must fail
@@ -324,6 +324,7 @@ ananta-update/
 │   │   ├── gram.py                  # Exact PSD check for Gram-matrix evidence
 │   │   ├── checker.py               # Protocol ananta.rls.v2 and the Python API
 │   │   ├── lean.py                  # Lean 4 replay and axiom audit
+│   │   ├── lean_statement.py        # Lean statements from the raw request, no kernel code
 │   │   ├── ontology.py              # Content-addressed record store with status rules
 │   │   └── __main__.py              # JSON CLI: `python -m src.rls`
 │   ├── data/                        # DeepMind Mathematics dataset processors
