@@ -149,6 +149,7 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
   - parameter count, training tokens and rounds;
   - search problems per round;
   - evaluation budget.
+- **Goal-blind control.** Small items can be solved by guessing: a policy that ignores the goal is expected to solve 34% of held-in A.affine at budget 64 ([computed](../../experiments/sleb_v0/blind_control.py)). So every solve rate is reported beside the best goal-blind rate at the same budget, and a tier counts as won only above it.
 - **Reported cost.** Training FLOPs (≈ 6·N·D), inference tokens and checker calls.
 - **Statistics.** Paired bootstrap over items with 10,000 resamples, over 3 training seeds. No arm is chosen on a cheap proxy.
 
@@ -168,7 +169,7 @@ Training throughput and step costs are measured. The search-round and per-arm fi
 | ID | Deliverable | Refuted / stop if |
 |---|---|---|
 | S0 | Serializer and action language (`extend`). Generator certificates round-trip to action sequences and back to proofs the kernel PROVES, on every train family | Any certificate fails the round trip |
-| S1 | Model and heads; round-0 imitation; policy-only sampling on held-in validation items (fresh seeds, train-split knobs) | After round 0, policy-only sampling at budget 64 solves ≤ 10% of held-in A.affine validation items, so the representation cannot read maps. Stop and rethink §4–§5 before any search work |
+| S1 | Model and heads; round-0 imitation; policy-only sampling on held-in validation items (fresh seeds, train-split knobs) | After round 0, policy-only sampling at budget 64 solves ≤ 10% of held-in A.affine validation items of height 2, so the representation cannot read maps. (Height 1 is left out because a policy that ignores the goal passes there by luck: [S1 plan](2026-12-23-phase3-s1-plan.md) §1.) Stop and rethink §4–§5 before any search work |
 | S2 | Search with energy, value and diagnostics; expert-iteration rounds; the control arm | — |
 | S3 | Evaluation: 3 seeds, curves, the gate answer recorded in the journal and the planner | — |
 | B5 | Symbolic map solver as a classical arm, for every tier SLEB wins | It solves the tier at equal wall-clock (then C5 is not claimed there) |
