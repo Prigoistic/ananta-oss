@@ -11,7 +11,7 @@ from .replay_rls import witnesses
 from .sos_probe import QUADRATIC, QUARTIC
 
 COUNT = 250
-FIXTURE = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "pilot" / "witnesses.json"
+FIXTURE = Path(__file__).resolve().parents[2] / "tests/rls/fixtures/pilot/witnesses.json"
 
 
 def main():

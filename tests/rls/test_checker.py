@@ -122,7 +122,7 @@ class RLSProtocol(unittest.TestCase):
     def run_cli(self, data):
         proc = subprocess.run([sys.executable, "-B", "-m", "ananta.rls"],
                               input=data, capture_output=True,
-                              cwd=Path(__file__).resolve().parents[1])
+                              cwd=Path(__file__).resolve().parents[2])
         self.assertEqual(proc.stderr, b"")
         return proc.returncode, json.loads(proc.stdout)
 

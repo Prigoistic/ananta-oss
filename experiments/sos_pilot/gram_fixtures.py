@@ -17,7 +17,7 @@ from scipy.optimize import linprog
 
 from ananta.rls import VERSION, check_request
 
-FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "gram"
+FIXTURES = Path(__file__).resolve().parents[2] / "tests" / "rls" / "fixtures" / "gram"
 
 
 def monomials(arity, degree):

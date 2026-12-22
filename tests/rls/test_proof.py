@@ -269,7 +269,7 @@ class ProofProtocol(unittest.TestCase):
                                 "tree": lemma(AMGM_ID, TO_SQUARES)}}
         proc = subprocess.run([sys.executable, "-B", "-m", "ananta.rls"],
                               input=json.dumps(request).encode(), capture_output=True,
-                              cwd=Path(__file__).resolve().parents[1])
+                              cwd=Path(__file__).resolve().parents[2])
         self.assertEqual((proc.returncode, proc.stderr), (0, b""))
         self.assertEqual(json.loads(proc.stdout), check_request(request))
 
