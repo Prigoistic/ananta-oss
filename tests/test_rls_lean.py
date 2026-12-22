@@ -2,8 +2,10 @@
 
 import json
 import random
+import sys
 import tempfile
 import unittest
+from contextlib import ExitStack, contextmanager
 from fractions import Fraction
 from pathlib import Path
 from unittest import mock
@@ -15,9 +17,13 @@ from src.rls.lean import (
     examples,
     lake_path,
     lean_block,
+    replay,
     run_blocks,
+    run_requests,
     tamper,
 )
+from src.rls.lean_statement import Malformed
+from src.rls.polynomial import encode, terms_of
 
 try:
     lake_path()
@@ -167,8 +173,7 @@ class LeanAgreesWithPython(unittest.TestCase):
         requests = {label: item for group in cls.sets.values() for label, item in group.items()}
         requests.update(cls.tampered)
         cls.python = {label: check_request(item)["verdict"] for label, item in requests.items()}
-        verdicts = run_blocks([lean_block(label, item) for label, item in requests.items()])
-        cls.lean = {verdict.label: verdict for verdict in verdicts}
+        cls.lean = run_requests(requests)
 
     def test_python_accepts_every_evidence_request(self):
         for group in self.sets.values():
@@ -207,6 +212,69 @@ class AxiomAudit(unittest.TestCase):
         accepted = {v.label: v.accepted for v in run_blocks(blocks)}
         self.assertEqual(accepted, {"sorry": False, "axiom": False, "missing": False,
                                     "honest": True})
+
+
+BUGS = {
+    "terms_of drops the last term": (terms_of, lambda poly: terms_of(poly)[:-1]),
+    "encode flips the sign": (encode, lambda value: [-value.numerator, value.denominator]),
+}
+
+
+@contextmanager
+def kernel_bug(function, broken):
+    """Replace a kernel function in every src.rls module that bound it, as a bug in it would."""
+    with ExitStack() as stack:
+        for name, module in list(sys.modules.items()):
+            if name.startswith("src.rls") and getattr(module, function.__name__, None) is function:
+                stack.enter_context(mock.patch.object(module, function.__name__, broken))
+        yield
+
+
+def theorem_lines(block):
+    return [line for line in block.text.splitlines() if line.startswith("theorem ")]
+
+
+class Independence(unittest.TestCase):
+    """Lean statements come from lean_statement, so kernel encoding bugs cannot reach them."""
+
+    def test_a_kernel_content_address_bug_leaves_no_lean_statement(self):
+        for bug, (function, broken) in BUGS.items():
+            with self.subTest(bug):
+                with kernel_bug(function, broken):
+                    forged = examples()["amgm_instance"]
+                    self.assertEqual(check_request(forged)["verdict"], "PROVED")
+                self.assertEqual(check_request(forged)["status"], "MALFORMED")
+                with self.assertRaisesRegex(Malformed, r"lemmas\[0\]\.id is not the SHA-256"):
+                    lean_block("forged", forged)
+
+    def test_theorem_statements_ignore_kernel_encoding_bugs(self):
+        requests = {**examples(), **gram_requests(0)}
+        honest = {label: theorem_lines(lean_block(label, item)) for label, item in requests.items()}
+        for bug, (function, broken) in BUGS.items():
+            with self.subTest(bug), kernel_bug(function, broken):
+                replayed = [label for label, item in requests.items()
+                            if check_request(item)["verdict"] == "PROVED"]
+                self.assertGreaterEqual(len(replayed), 5)
+                for label in replayed:
+                    self.assertEqual(theorem_lines(lean_block(label, requests[label])),
+                                     honest[label], label)
+
+
+@unittest.skipIf(LEAN, LEAN)
+class KernelEncodingBug(unittest.TestCase):
+    def test_no_request_passes_both_checkers(self):
+        honest = examples()
+        for bug, (function, broken) in BUGS.items():
+            with self.subTest(bug), kernel_bug(function, broken):
+                outcome = replay({**honest, "forged": examples()["amgm_instance"]}, jobs=1)
+                proved = {label for label, (python, _) in outcome.items()
+                          if python["verdict"] == "PROVED"}
+                self.assertEqual(proved, {"readme", "motzkin_cancel", "motzkin_gram", "forged"})
+                for label in proved:
+                    verdict = outcome[label][1]
+                    self.assertFalse(verdict.accepted, label)
+                    self.assertRegex(verdict.errors[0], r"^(line \d+|statement): ", label)
+                self.assertTrue(outcome["readme"][1].errors[0].startswith("line "))
 
 
 class Setup(unittest.TestCase):

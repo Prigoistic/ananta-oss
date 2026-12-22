@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Protocol
 
 from .checker import VERSION, check_request, lemma_id
-from .lean import PROJECT, lean_block, run_blocks
+from .lean import PROJECT, run_requests
 from .statement import fields
 
 
@@ -82,7 +82,7 @@ class LeanReplay:
         self.version = (PROJECT / "lean-toolchain").read_text(encoding="utf-8").strip()
 
     def __call__(self, request: dict) -> bool:
-        return run_blocks([lean_block("admit", request)], timeout=self.timeout)[0].accepted
+        return run_requests({"admit": request}, timeout=self.timeout)["admit"].accepted
 
 
 def _canonical(value) -> str:
