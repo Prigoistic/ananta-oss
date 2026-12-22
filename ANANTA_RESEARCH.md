@@ -388,3 +388,28 @@ Next steps:
 **Limits.**
 - The chain has no key. A rewrite with fresh heads, or a cut at a line boundary, is caught only with an anchor, and no caller records one yet.
 - The alarm fires before Lean replay, so it does not tell a kernel bug from a statement bug.
+
+### 22 December 2026 · Repository restructure (PR #11)
+
+**Change.** The eight stacked PRs were merged in their recorded order (#3, #6, #5, #8, #10, #7, #9, #4) into `refactor/repo-structure`, and the repository was restructured on top (PR #11):
+- One installable `ananta` package under `src/ananta/` (`rls`, `domains`, `baselines`, `evaluation`, `hmtt`) replaces the `src.*` imports and the separate `HMTT/` package. One `pyproject.toml` replaces two `setup.py` files, three requirements files and `ruff.toml`. The kernel and generators keep zero dependencies.
+- Tests mirror the package under `tests/<package>/`, with the kernel fixtures in `tests/rls/fixtures/`.
+- Retired code moved to `archive/`: the LoRA fine-tuning pipeline, which never produced a checkpoint, and HMTT v1 material (the TFS metric the design retired, untested demos and stale notes).
+- One CI workflow runs lint, kernel, baselines and hmtt. A Lean replay workflow runs the kernel suite with Lean when the kernel, its tests or `formal/` change. The Claude review workflow failed on every PR (no app, no API key, an input the action ignores), auto-merge let one approval squash-merge a PR, and the conflict check repeated GitHub's own; all three are deleted.
+- The README is now a landing page; the kernel reference is in `docs/rls.md` and the HMTT reference in `docs/hmtt.md`.
+
+**Reading older entries.** Entries before this one name the old layout in their commands (`src.rls`, `HMTT`, `tests/test_rls*.py`). Their links point to where the files live now. The paper digests in `docs/research/papers/` are dated the same way; the errata follow the new paths.
+
+| Check | Result |
+| --- | --- |
+| Suites | Kernel 89, generators 14, baselines and harness 21, HMTT 116: all pass. Kernel and generators run on an install with no dependencies |
+| Lean from the new layout | `--selfcheck` PASSED; the kernel suite with Lean ran all 89 tests with none skipped, in 641 s |
+| RLS-Hard regeneration | All 312 items for seeds 0–2 byte-identical to the Phase 2 copies. The six committed manifests differ only in the generator's module name, now `__name__`. Both `results.json` files regenerate byte-identical |
+| Fixtures | The two fixture writers regenerate `tests/rls/fixtures/` byte-identical at the new path |
+| Packaging | The editable install imports from another directory; the wheel carries `multiplier_grams.json` |
+| Docs | The README quick start, the `docs/rls.md` examples and the HMTT walkthroughs run as written; a link check finds 0 broken local links |
+| Lint | `ruff check .` is clean, outside `archive/` and the two hash-pinned pilot scripts |
+
+**Incident.** B3's first Lean replay of RLS-Hard items ran a single `lean` process that pushed this machine to 29 GB of swap and 157 MiB of free disk. I stopped it and the agent running it. B3 will restart in small batches with `lean --memory` and a free-disk check.
+
+**Decision.** PR #11 is the one integration point for review. Phase 3 is built on this layout.
