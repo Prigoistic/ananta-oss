@@ -321,8 +321,10 @@ ananta-update/
 │   │   ├── polynomial.py            # Bounded exact sparse polynomial arithmetic
 │   │   ├── statement.py             # Frozen statements and their content addresses
 │   │   ├── proof.py                 # Proof-tree rules, lemmas and dependencies
+│   │   ├── gram.py                  # Exact PSD check for Gram-matrix evidence
 │   │   ├── checker.py               # Protocol ananta.rls.v2 and the Python API
 │   │   ├── lean.py                  # Lean 4 replay and axiom audit
+│   │   ├── ontology.py              # Content-addressed record store with status rules
 │   │   └── __main__.py              # JSON CLI: `python -m src.rls`
 │   ├── data/                        # DeepMind Mathematics dataset processors
 │   ├── training/                    # easy_train.py, train_ananta.py
