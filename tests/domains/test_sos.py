@@ -3,11 +3,15 @@
 import copy
 import hashlib
 import json
+import random
 import unittest
 from fractions import Fraction
 
 from ananta.domains import sos
-from ananta.domains.algebra import evaluate, from_terms
+from ananta.domains.algebra import evaluate, from_terms, monomials
+
+FROM_BASES = ("A.proj", "A.affine", "B.sum", "B.product", "B.substitution", "C.robinson_proj",
+              "C.robinson_affine", "D.near_boundary", "E.broken")
 
 
 def rules(node):
@@ -19,6 +23,58 @@ def rules(node):
     if isinstance(node, list):
         return set().union(*map(rules, node)) if node else set()
     return set()
+
+
+def cubes() -> sos.Base:
+    """u^6 + v^6 + w^6, which is not a stored base. (u^2 + v^2 + w^2) times it is the sum of the
+    squares of the nine quartic monomials that have an exponent of 3 or more."""
+    basis = [m for m in monomials(3, 4) if sum(m) == 4]
+    gram = [[Fraction(int(i == j and max(m) >= 3)) for j in range(len(basis))]
+            for i, m in enumerate(basis)]
+    form = {tuple(6 * (i == j) for j in range(3)): Fraction(1) for i in range(3)}
+    return sos.Base.from_gram(form, basis, gram)
+
+
+def built(family, knobs, bases):
+    """The first draw of `family` at `knobs` that its builder does not reject."""
+    for attempt in range(sos.MAX_DRAWS):
+        try:
+            return sos.build(family, random.Random(f"{family}:{attempt}"), knobs, bases)
+        except sos.Reject:
+            continue
+    raise AssertionError(f"{family} rejected every draw")
+
+
+class Bases(unittest.TestCase):
+    def test_builders_take_their_bases_from_the_mapping(self):
+        base = cubes()
+        given = dict.fromkeys(sos.BASES, base)
+        own = (base.multiplied.statement, base.affine.statement)
+        for name in FROM_BASES:
+            with self.subTest(family=name):
+                family = sos.FAMILIES[name]
+                knobs = dict(family.knobs[0])
+                problem, evidence, expect = built(name, knobs, given)
+                stated = [record["statement"] for record in evidence["lemmas"]]
+                self.assertTrue(stated and all(statement in own for statement in stated))
+                item = sos.Item(family.tier, name, knobs, problem, evidence, expect)
+                self.assertTrue(sos.verify(item))
+
+    def test_a_false_shift_rejects_a_base_that_is_positive_at_its_planted_zero(self):
+        given = dict.fromkeys(sos.BASES, cubes())
+        knobs = sos.FAMILIES["E.false_shift"].knobs[0]
+        for attempt in range(8):
+            with self.subTest(attempt=attempt), self.assertRaises(sos.Reject):
+                sos.build("E.false_shift", random.Random(attempt), dict(knobs), given)
+
+    def test_the_stored_bases_cannot_be_added_to(self):
+        with self.assertRaises(TypeError):
+            sos.BASES["cubes"] = cubes()
+
+    def test_broken_trees_leave_the_stored_bases_as_they_were(self):
+        before = copy.deepcopy(dict(sos.BASES))
+        sos.generate(seed=0, per_family=len(sos.CORRUPTIONS), families=["E.broken"])
+        self.assertEqual(dict(sos.BASES), before)
 
 
 class Generators(unittest.TestCase):
@@ -159,6 +215,14 @@ class Splits(unittest.TestCase):
         self.assertTrue(held)
         self.assertLess(max(train), threshold)
         self.assertGreaterEqual(min(held), threshold)
+
+    def test_train_knobs_are_the_knob_sets_split_keeps_in_train(self):
+        for name, family in sos.FAMILIES.items():
+            items = [sos.Item(family.tier, name, knobs, {}, {}, {}) for knobs in family.knobs]
+            kept = [item.knobs for item in sos.split(items)["train"]]
+            self.assertEqual(sos.train_knobs(name), kept, name)
+        self.assertEqual(sos.train_knobs("C.robinson_affine"), [])
+        self.assertEqual({knobs["vars"] for knobs in sos.train_knobs("A.affine")}, {2, 3})
 
     def test_manifest_hash_tracks_content(self):
         manifest = sos.manifest(self.items)

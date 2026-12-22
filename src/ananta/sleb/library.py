@@ -137,5 +137,5 @@ class Library:
 
 def standard() -> Library:
     """The evaluation library: Motzkin, Choi-Lam and Robinson, each multiplied then affine."""
-    return Library(tuple(entry(lemma.record()) for form in sos.FORMS
-                         for lemma in (sos.multiplied_lemma(form), sos.affine_lemma(form))))
+    return Library(tuple(entry(lemma.record()) for base in sos.BASES.values()
+                         for lemma in (base.multiplied, base.affine)))

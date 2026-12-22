@@ -5,13 +5,15 @@ PROVED through a known certificate, REFUTED through an exact counterexample, or 
 rejection for a deliberately broken proof tree.
 """
 
+import copy
 import hashlib
 import json
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
 from pathlib import Path
+from types import MappingProxyType
 
 from ananta.rls import VERSION, check_request, lemma_id
 
@@ -126,32 +128,48 @@ class Lemma:
         return {"id": self.id, "statement": self.statement, "proof": self.proof}
 
 
-def multiplied_lemma(form: str) -> Lemma:
-    """(u^2 + v^2 + w^2) * f(u, v, w) >= 0, from a stored rational Gram matrix."""
-    data = GRAMS[form]
+def dehomogenized(form: Poly) -> Poly:
+    return compose(form, [var(0, 2), var(1, 2), const(1, 2)], 2)
+
+
+@dataclass(frozen=True)
+class Base:
+    """A nonnegative ternary sextic f with the two lemmas that state it: `multiplied` is
+    (u^2 + v^2 + w^2) * f(u, v, w) >= 0 and `affine` is f(a, b, 1) >= 0."""
+
+    form: Poly
+    multiplied: Lemma
+    affine: Lemma
+
+    @classmethod
+    def from_gram(cls, form: Poly, basis: list[tuple[int, ...]],
+                  gram: list[list[Fraction]]) -> "Base":
+        """Prove the multiplied lemma by the rational Gram matrix `gram` over `basis`, and the
+        affine lemma from it by cancelling the strict multiplier 1 + a^2 + b^2."""
+        sphere = add(*(power(var(i, 3), 2, 3) for i in range(3)))
+        multiplied = Lemma(problem(HOMOGENEOUS, mul(sphere, form)), gram_node(basis, gram))
+        a, b = var(0, 2), var(1, 2)
+        multiplier = add_node(const_node(1), sq(a), sq(b))
+        lifted = lemma_node(multiplied.id, {"u": a, "v": b, "w": const(1, 2)})
+        flat = dehomogenized(form)
+        return cls(form, multiplied,
+                   Lemma(problem(AFFINE, flat), cancel_node(multiplier, lifted, flat)))
+
+
+def _stored(name: str) -> Base:
+    data = GRAMS[name]
     basis = [tuple(b) for b in data["basis"]]
     gram = [[Fraction(*x) for x in row] for row in data["gram"]]
-    sphere = add(*(power(var(i, 3), 2, 3) for i in range(3)))
-    return Lemma(problem(HOMOGENEOUS, mul(sphere, FORMS[form])), gram_node(basis, gram))
+    return Base.from_gram(FORMS[name], basis, gram)
 
 
-def dehomogenized(form: str) -> Poly:
-    return compose(FORMS[form], [var(0, 2), var(1, 2), const(1, 2)], 2)
+BASES: Mapping[str, Base] = MappingProxyType({name: _stored(name) for name in FORMS})
 
 
-def affine_lemma(form: str) -> Lemma:
-    """f(a, b, 1) >= 0 by cancelling the strict multiplier 1 + a^2 + b^2."""
-    a, b = var(0, 2), var(1, 2)
-    multiplier = add_node(const_node(1), sq(a), sq(b))
-    lifted = lemma_node(multiplied_lemma(form).id, {"u": a, "v": b, "w": const(1, 2)})
-    return Lemma(problem(AFFINE, dehomogenized(form)),
-                 cancel_node(multiplier, lifted, dehomogenized(form)))
-
-
-def _lemmas(*forms: str) -> list[dict]:
+def _lemmas(*bases: Base) -> list[dict]:
     seen, records = set(), []
-    for form in forms:
-        for lemma in (multiplied_lemma(form), affine_lemma(form)):
+    for base in bases:
+        for lemma in (base.multiplied, base.affine):
             if lemma.id not in seen:
                 seen.add(lemma.id)
                 records.append(lemma.record())
@@ -188,10 +206,10 @@ def _affine_map(rng: random.Random, arity: int, height: int, support: int) -> li
     return [linear(row, arity) for row in rows]
 
 
-def _affine_image(rng, form, arity, height, support):
+def _affine_image(rng, base, arity, height, support):
     image = _affine_map(rng, arity, height, support)
-    target = _checked(compose(dehomogenized(form), image, arity))
-    tree = lemma_node(affine_lemma(form).id, dict(zip(AFFINE, image, strict=True)))
+    target = _checked(compose(dehomogenized(base.form), image, arity))
+    tree = lemma_node(base.affine.id, dict(zip(AFFINE, image, strict=True)))
     return target, tree, image
 
 
@@ -209,68 +227,68 @@ def _unit_triangular(rng: random.Random, height: int) -> list[list[int]]:
     return matrix
 
 
-def _projective_image(rng, form, height):
+def _projective_image(rng, base, height):
     """f(A (x0, x1, 1)) via cancel by |A (x0, x1, 1)|^2, written strictly through exact LDL."""
     matrix = _unit_triangular(rng, height)
     forms = [linear(row, 2) for row in matrix]
-    target = _checked(compose(FORMS[form], forms, 2))
+    target = _checked(compose(base.form, forms, 2))
     gram = [[Fraction(sum(matrix[k][i] * matrix[k][j] for k in range(3))) for j in range(3)]
             for i in range(3)]
     multiplier = squares_node([(1, 0), (0, 1), (0, 0)], gram)
-    lifted = lemma_node(multiplied_lemma(form).id, dict(zip(HOMOGENEOUS, forms, strict=True)))
+    lifted = lemma_node(base.multiplied.id, dict(zip(HOMOGENEOUS, forms, strict=True)))
     tree = cancel_node(multiplier, lifted, target)
-    return target, _proof([multiplied_lemma(form).record()], tree)
+    return target, _proof([base.multiplied.record()], tree)
 
 
 def _rational(rng: random.Random, height: int, denominators) -> Fraction:
     return Fraction(_small(rng, height), rng.choice(denominators))
 
 
-Builder = Callable[[random.Random, dict], tuple[dict, dict, dict]]
+Builder = Callable[[random.Random, dict, Mapping[str, Base]], tuple[dict, dict, dict]]
 
 
-def _proj(rng, knobs):
-    target, evidence = _projective_image(rng, knobs["base"], knobs["height"])
+def _proj(rng, knobs, bases):
+    target, evidence = _projective_image(rng, bases[knobs["base"]], knobs["height"])
     return problem(_names(2), target), evidence, PROVED
 
 
-def _affine(rng, knobs):
-    n = knobs["vars"]
-    target, tree, _ = _affine_image(rng, knobs["base"], n, knobs["height"], knobs["support"])
-    return problem(_names(n), target), _proof(_lemmas(knobs["base"]), tree), PROVED
+def _affine(rng, knobs, bases):
+    n, base = knobs["vars"], bases[knobs["base"]]
+    target, tree, _ = _affine_image(rng, base, n, knobs["height"], knobs["support"])
+    return problem(_names(n), target), _proof(_lemmas(base), tree), PROVED
 
 
-def _sum(rng, knobs):
-    n, bases = knobs["vars"], knobs["bases"]
-    parts = [_affine_image(rng, base, n, knobs["height"], 2) for base in bases]
+def _sum(rng, knobs, bases):
+    n, used = knobs["vars"], [bases[name] for name in knobs["bases"]]
+    parts = [_affine_image(rng, base, n, knobs["height"], 2) for base in used]
     target = _checked(add(*(p[0] for p in parts)))
     tree = add_node(*(p[1] for p in parts))
-    return problem(_names(n), target), _proof(_lemmas(*bases), tree), PROVED
+    return problem(_names(n), target), _proof(_lemmas(*used), tree), PROVED
 
 
-def _product(rng, knobs):
-    n = knobs["vars"]
-    image, tree, _ = _affine_image(rng, knobs["base"], n, knobs["height"], 2)
+def _product(rng, knobs, bases):
+    n, base = knobs["vars"], bases[knobs["base"]]
+    image, tree, _ = _affine_image(rng, base, n, knobs["height"], 2)
     line = linear([_small(rng, knobs["height"]) for _ in range(n + 1)], n)
     if not line:
         raise Reject("zero factor")
     factor = add(const(1, n), mul(line, line))
     target = _checked(mul(image, factor))
     tree = mul_node(tree, add_node(const_node(1), sq(line)))
-    return problem(_names(n), target), _proof(_lemmas(knobs["base"]), tree), PROVED
+    return problem(_names(n), target), _proof(_lemmas(base), tree), PROVED
 
 
-def _substitution(rng, knobs):
-    n = knobs["vars"]
+def _substitution(rng, knobs, bases):
+    n, base = knobs["vars"], bases[knobs["base"]]
     quadratic = [m for m in monomials(n, 2) if sum(m) == 2]
     maps = []
     for _ in range(2):
         chosen = rng.sample(quadratic, 2)
         maps.append(add(*(scale({m: Fraction(1)}, _small(rng, 2) or 1) for m in chosen),
                         const(_small(rng, 1), n)))
-    target = _checked(compose(dehomogenized(knobs["base"]), maps, n))
-    tree = lemma_node(affine_lemma(knobs["base"]).id, dict(zip(AFFINE, maps, strict=True)))
-    return problem(_names(n), target), _proof(_lemmas(knobs["base"]), tree), PROVED
+    target = _checked(compose(dehomogenized(base.form), maps, n))
+    tree = lemma_node(base.affine.id, dict(zip(AFFINE, maps, strict=True)))
+    return problem(_names(n), target), _proof(_lemmas(base), tree), PROVED
 
 
 def _planted(rng, n, half, rank, support, coefficient):
@@ -292,26 +310,26 @@ def _sum_of_squares(n, squares, weights):
     return problem(_names(n), target), _proof([], tree), PROVED
 
 
-def _planted_sparse(rng, knobs):
+def _planted_sparse(rng, knobs, bases):
     n, half = knobs["vars"], knobs["degree"] // 2
     squares = _planted(rng, n, half, knobs["rank"], 3, lambda r: _small(r, 3))
     return _sum_of_squares(n, squares, [1] * len(squares))
 
 
-def _near_boundary(rng, knobs):
-    base = knobs["base"]
+def _near_boundary(rng, knobs, bases):
+    base = bases[knobs["base"]]
     eps = Fraction(knobs["eps"])
     image = _affine_map(rng, 2, knobs["height"], 2) if knobs["height"] else [var(0, 2),
                                                                               var(1, 2)]
     sextic = add_node(const_node(1), *(sq(power(t, 3, 2)) for t in image))
-    target = _checked(add(compose(dehomogenized(base), image, 2),
+    target = _checked(add(compose(dehomogenized(base.form), image, 2),
                           scale(add(const(1, 2), *(power(t, 6, 2) for t in image)), eps)))
-    tree = add_node(lemma_node(affine_lemma(base).id, dict(zip(AFFINE, image, strict=True))),
+    tree = add_node(lemma_node(base.affine.id, dict(zip(AFFINE, image, strict=True))),
                     scale_node(eps, sextic))
     return problem(_names(2), target), _proof(_lemmas(base), tree), PROVED
 
 
-def _rational_weights(rng, knobs):
+def _rational_weights(rng, knobs, bases):
     n, half = knobs["vars"], knobs["degree"] // 2
     squares = _planted(rng, n, half, knobs["rank"], len(monomials(n, half)),
                        lambda r: _rational(r, 3, (1, 2, 3, 5, 7)))
@@ -343,7 +361,7 @@ def _vanishing_squares(rng, n, half, rank, zeros):
     return squares
 
 
-def _real_zeros(rng, knobs):
+def _real_zeros(rng, knobs, bases):
     n, half = knobs["vars"], knobs["degree"] // 2
     zeros = _zeros(rng, n, knobs["zeros"])
     if len(set(zeros)) < len(zeros):
@@ -374,10 +392,10 @@ def _preimage(image: list[Poly], n: int, value) -> tuple[Fraction, ...]:
     raise Reject("no preimage")
 
 
-def _false_shift(rng, knobs):
+def _false_shift(rng, knobs, bases):
     n, delta = knobs["vars"], Fraction(knobs["delta"])
     if knobs["source"] == "affine":
-        target, _, image = _affine_image(rng, knobs["base"], n, knobs["height"], 2)
+        target, _, image = _affine_image(rng, bases[knobs["base"]], n, knobs["height"], 2)
         point = _preimage(image, n, (1, 1))
     else:
         zeros = _zeros(rng, n, 1)
@@ -390,9 +408,9 @@ def _false_shift(rng, knobs):
     return problem(_names(n), false), {"kind": "counterexample", "point": witness}, REFUTED
 
 
-def _corrupt(rng, kind):
+def _corrupt(rng, kind, bases):
     """A valid multiplier proof with one deliberate flaw, and the rejection it must earn."""
-    base = rng.choice(TRAIN_FORMS)
+    base = bases[rng.choice(TRAIN_FORMS)]
     if kind == "strictness":
         target, evidence = _projective_image(rng, base, 1)
         cancel = evidence["tree"]
@@ -402,7 +420,7 @@ def _corrupt(rng, kind):
             "verdict": "UNKNOWN", "status": "INVALID", "rule": "proof.multiplier_not_strict"}
     n = 3
     target, tree, image = _affine_image(rng, base, n, 2, 2)
-    evidence = _proof(_lemmas(base), tree)
+    evidence = copy.deepcopy(_proof(_lemmas(base), tree))
     invalid = {"verdict": "UNKNOWN", "status": "INVALID"}
     if kind == "coefficient":
         power_ = rng.choice(sorted(target))
@@ -434,8 +452,8 @@ def _corrupt(rng, kind):
     raise ValueError(f"unknown corruption {kind}")
 
 
-def _broken(rng, knobs):
-    return _corrupt(rng, knobs["corruption"])
+def _broken(rng, knobs, bases):
+    return _corrupt(rng, knobs["corruption"], bases)
 
 
 def _grid(**axes) -> list[dict]:
@@ -489,6 +507,15 @@ FAMILIES: dict[str, Family] = {
     "E.broken": Family("E", _broken, _grid(corruption=list(CORRUPTIONS))),
 }
 
+
+def build(family: str, rng: random.Random, knobs: dict,
+          bases: Mapping[str, Base] = BASES) -> tuple[dict, dict, dict]:
+    """One item's (problem, evidence, expect) for a knob set of `family`, with the knob set's
+    base names looked up in `bases`. Raises Reject for a draw to make again. D.real_zeros
+    records its zeros in `knobs`."""
+    return FAMILIES[family].build(rng, knobs, bases)
+
+
 MAX_DRAWS = 64
 
 
@@ -497,7 +524,7 @@ def _draw(name: str, family: Family, seed: int, index: int) -> Item:
     for attempt in range(MAX_DRAWS):
         rng = random.Random(f"{name}:{seed}:{index}:{attempt}")
         try:
-            statement, evidence, expect = family.build(rng, knobs)
+            statement, evidence, expect = build(name, rng, knobs)
         except Reject:
             continue
         item = Item(family.tier, name, knobs, statement, evidence, expect)
@@ -526,17 +553,23 @@ def generate(seed: int, per_family: int, families=None) -> list[Item]:
     return items
 
 
+def _part(family: str, knobs: dict) -> str:
+    knob, threshold = KNOB_HOLDOUT
+    if family in HELD_OUT_FAMILIES:
+        return "test_family"
+    return "test_knob" if knobs.get(knob, 0) >= threshold else "train"
+
+
+def train_knobs(family: str) -> list[dict]:
+    """The knob sets of `family` whose items `split` keeps in train."""
+    return [dict(knobs) for knobs in FAMILIES[family].knobs if _part(family, knobs) == "train"]
+
+
 def split(items: list[Item]) -> dict[str, list[Item]]:
     """Hold out whole families, then the upper range of the size knob within the rest."""
-    knob, threshold = KNOB_HOLDOUT
     parts: dict[str, list[Item]] = {"train": [], "test_knob": [], "test_family": []}
     for item in items:
-        if item.family in HELD_OUT_FAMILIES:
-            parts["test_family"].append(item)
-        elif item.knobs.get(knob, 0) >= threshold:
-            parts["test_knob"].append(item)
-        else:
-            parts["train"].append(item)
+        parts[_part(item.family, item.knobs)].append(item)
     return parts
 
 
