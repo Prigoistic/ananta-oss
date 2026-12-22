@@ -97,7 +97,7 @@ A parallel structured channel gives each token its type, term index and digit po
 
 ## 5. Model
 
-- **Backbone.** A decoder-only transformer with d = 384, 8 layers and 6 heads: about 14M parameters, under the 30M cap. It uses PyTorch MPS in fp32 (end-to-end §11).
+- **Backbone.** A decoder-only transformer with d = 384, 8 layers and 6 heads: about 15M parameters with its position and channel embeddings, under the 30M cap. It uses PyTorch MPS in fp32 (end-to-end §11).
 - **Heads.** Each is small and reads the backbone's hidden states.
   - **Policy:** a tied LM head over action tokens.
   - **Energy:** E(s, a) from the hidden state at the action's end token. It is computed before the action is checked and sees only diagnostics already received.
@@ -116,7 +116,7 @@ The search is best-first over open goals, with a checker budget B in {1, 4, 16, 
 
 - **Data separation.**
   - Training items come from fresh generator seeds (1000 and up), restricted to `train`-split families and knobs.
-  - Any item whose content id appears in the evaluation seeds 0–2 is dropped.
+  - Any item whose problem statement equals that of an item used for scoring is dropped: the evaluation seeds 0–2 and the held-in validation items. The [S1 plan](2026-12-23-phase3-s1-plan.md) made this stricter than a content id, which also hashes the evidence.
   - Held-out families and knobs are never trained on.
 - **Lemma diversity.** Two base forms (Motzkin, Choi–Lam) are too few to learn "recover the map for the lemma in context". Training also uses synthetic lemmas: random nonnegative ternary sextics with a checked Gram certificate. Each comes in both shapes the base forms have, homogeneous with the multiplier u² + v² + w² and dehomogenized, so `use` and `use_cancel` both see new lemmas. They are composed with random maps of the shapes the families use. Robinson is never used. Distractor lemmas fill the library so that choosing a lemma is part of the task.
 - **Round 0.** Imitation on generator certificates, converted to action sequences. Equivalent maps under the lemma's symmetries are all positives.
@@ -156,12 +156,12 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
 
 | Step | Estimate |
 |---|---|
-| Training | At about 14M parameters, roughly 15–20k tok/s, from the measured 19.9k at 11M. That is about 60M tokens/hour |
-| Round 0 | About 40k items × about 500 tokens: 20M tokens per epoch, roughly 20 min per epoch |
+| Training | Measured for S1 at 14.2M parameters in fp32, load average 5–7: 7.4k tok/s at 8 × 768 tokens, 4.5–5.0k at 8 × 1,024 and 3.1–4.0k at 4 × 2,048. Half precision gives no gain. That is 15–25M tokens/hour on these contexts, a third of the 60M first assumed from 19.9k tok/s at 11M |
+| Round 0 | 75M tokens of fresh examples, each about 800 tokens: about 94k examples and 3–4 hours ([S1 plan](2026-12-23-phase3-s1-plan.md) §6) |
 | One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. S0 measured single-threaded costs on v0 certificates. An open step takes 0.75–4.0 ms at the median, depending on machine load; timed back to back on the same steps, it costs what the step code did before the S0 review. A closing step adds the kernel's check of the whole path: 7.9 ms at the median and at most 76 ms at a load average near 21. A wrong `divide` can spend the whole product budget: x0¹² in 8 variables takes 5.2 s before it is refused |
-| One arm, one seed | A few hours; 2 learned arms × 3 seeds fit within about two days of M4 time |
+| One arm, one seed | Not re-estimated yet. Round 0 alone takes 3–4 hours at the measured rate, so the first figure (a few hours per arm, two days for 2 arms × 3 seeds) is too low. S2's plan re-estimates it from S1's run |
 
-The estimates are inferred from end-to-end §11 and are not yet measured. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
+Training throughput and step costs are measured. The search-round and per-arm figures are still inferred. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
 
 ## 11. Milestones
 
