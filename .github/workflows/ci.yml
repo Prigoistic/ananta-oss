@@ -1,41 +1,68 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master, HMTT]
   pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  test:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      - run: ruff check --output-format github .
 
+  kernel:
+    name: kernel (standard library only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Install the package, which has no dependencies
+        run: python -m pip install -e .
+      - name: RLS kernel
+        run: python -m unittest discover -s tests/rls -t . -v
+      - name: RLS-Hard generators
+        run: python -m unittest discover -s tests/domains -t . -v
 
-      - name: Install HMTT and test dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e HMTT/
-          pip install -r HMTT/requirements.txt
-          pip install pytest flake8
+  baselines:
+    runs-on: ubuntu-latest
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[baselines]"
+      - name: Classical baselines
+        run: python -m unittest discover -s tests/baselines -t . -v
+      - name: Benchmark harness
+        run: python -m unittest discover -s tests/evaluation -t . -v
 
-      - name: Lint (syntax errors and undefined names only)
-        run: |
-          flake8 HMTT/ src/ --count --select=E9,F63,F7,F82 --show-source --statistics
-
-      - name: Run HMTT unit tests
-        run: pytest tests/test_hmtt.py -v
-
-      - name: Import smoke test
-        run: |
-          python -c "
-          from HMTT.preprocessing.partitioner import TextPartitioner
-          from HMTT.preprocessing.math_tokenizer import MathTokenizer
-          from HMTT.preprocessing.code_tokenizer import CodeTokenizer
-          from HMTT.preprocessing.nl_tokenizer import NLTokenizer
-          from HMTT.evaluation.tfs_metric import TFSEvaluator
-          print('HMTT imports OK')
-          "
+  hmtt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: python -m pip install -e ".[hmtt,dev]"
+      - run: pytest tests/hmtt

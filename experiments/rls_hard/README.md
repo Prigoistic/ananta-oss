@@ -1,0 +1,135 @@
+# RLS-Hard Phase 2: classical baselines
+
+Phase 2 asks where classical methods fail on RLS-Hard at M4 scale. Four baselines
+(`src/ananta/baselines`) ran on the 13 generator families in `src/ananta/domains/sos.py`, and the RLS kernel
+judged every answer.
+
+## Reproduce
+
+Python 3.12 with the pinned solver stack: `pip install -e '.[baselines]'`. The runs name their four
+baselines, because `run` defaults to every registered baseline, which now includes B2's `lemma`
+and `lemma_all`.
+
+```bash
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
+    --repeat-timing 1 --baselines sdp_full sdp_newton enumerate refute \
+    --out experiments/rls_hard/runs/seed0
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
+    --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed1
+OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
+    --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed2
+python -m ananta.evaluation.sos_bench report --cap 20 --out experiments/rls_hard \
+    experiments/rls_hard/runs/seed0 experiments/rls_hard/runs/seed1 experiments/rls_hard/runs/seed2
+```
+
+`run` also writes `items_seed*.jsonl`. Those files are not committed: the generator rebuilds
+them byte for byte, and the item ids in `runs/seed*/splits_seed*.json` hash their content.
+The committed manifests name their generator `src.domains.sos`, its module path when they were
+written; runs made since the 22 December 2026 restructure write `ananta.domains.sos`. For seeds
+0–2 that name is the only difference, and the items are byte-identical.
+
+## Results
+
+Portfolio solve rate (solved by any baseline), mean [min–max] over seeds 0–2:
+
+| Tier | Items per seed | 0.1 s | 1 s | 10 s |
+|---|---|---|---|---|
+| A: images of the Motzkin and Choi–Lam forms | 16 | 0.12 | 0.12 | 0.12 |
+| B: sums, products and substitutions of A | 24 | 0.04 [0–0.08] | 0.04 [0–0.08] | 0.06 [0–0.08] |
+| C: held-out families | 24 | 0.26 [0.25–0.29] | 0.44 [0.42–0.46] | 0.44 [0.42–0.46] |
+| D: exactness traps | 24 | 0.58 [0.50–0.67] | 0.60 [0.54–0.67] | 0.60 [0.54–0.67] |
+| E: false statements | 8 | 1.00 | 1.00 | 1.00 |
+
+By family at the 20 s cap, 24 items each:
+
+| Family | Solved | Note |
+|---|---|---|
+| A.proj | 0.25 | the untransformed forms only; 0/18 at heights 1–3 |
+| A.affine | 0 | |
+| B.sum, B.product, B.substitution | 0.04, 0.08, 0.04 | |
+| C.robinson_proj | 0.33 | 0/14 at heights 2–3 |
+| C.robinson_affine | 0 | |
+| C.planted_sparse | 1.00 | |
+| D.near_boundary | 1.00 | including ε = ε*/2, through the (1 + \|x\|²) multiplier |
+| D.rational_weights | 0.29 | 0/12 with 3 variables |
+| D.real_zeros | 0.50 | |
+| E.false_shift | 1.00 | including shifts of 10⁻⁵ |
+
+How to read these numbers:
+
+- **Soundness.** No wrong verdicts in 1,536 attempts: 1,152, plus a timing repeat of seed 0.
+  The kernel reproduces the recorded result for all 312 items, and rejects all 24 broken proof
+  trees with the recorded rule.
+- **What counts as a solve.** The kernel accepts the answer and the solver finished within the
+  budget; the final kernel check is not timed. Curves come from one run at a 20 s cap. The
+  baselines use the time left only as a stop, so a smaller budget follows the same path.
+- **Time.** No solve took longer than 1.7 s, but 148 attempts were killed at the cap. 54 of the
+  179 unsolved items had a baseline cut off, so more time could still solve some of them.
+- **Load.** The M4 was shared with other jobs, at load average 10–25 during the runs, so treat
+  times as upper bounds. Per item, repeated runs differ by a median factor of 1.5 to 2.2.
+- **Why `sdp_newton` failed on true items.**
+  - No SOS under the multiplier menu (numerical): 60, all on tiers A–C.
+  - A boundary Gram matrix that rounds to a non-PSD matrix: 82, including all 29 of its tier D
+    failures.
+  - Killed at the cap: 25.
+  - Out of budget: 13.
+
+## Gate answer
+
+The four baselines fail on:
+- affine and projective images (A, C.robinson_*);
+- compositions (B);
+- the rational-weight and real-zero traps (D).
+
+The benchmark is too easy on:
+- false statements (E);
+- near-boundary items;
+- planted sparse SOS;
+- the untransformed base forms.
+
+Two caveats limit this answer.
+
+**1. No baseline uses lemmas.** Every A, B and C.robinson item applies a base-form lemma with a
+substitution, and the kernel checks that in one `lemma` step.
+
+The top-degree form of every A.affine, B.product and C.robinson_affine item factors over Q into
+the substitution's own linear forms. That held for 72 of 72 items, at most 14 ms each
+(`lemma_factor_probe.py`).
+
+A classical solver could therefore factor, recover the substitution, and prove the base form by
+SDP, which these baselines already do for the untransformed forms. B2 built that solver and the
+prediction held [measured, [`lemma_baseline/README.md`](lemma_baseline/README.md)]:
+- Citing only the training lemmas, it solves A.affine and B.product, 24/24 each.
+- With the Robinson lemma added, it also solves C.robinson_affine, 24/24.
+- Every attempt ended within 54 ms.
+
+So A.affine, B.product and C.robinson_affine are hard only for lemma-free solvers. Over all six
+baselines at the cap, these stay hard: B.sum 2/24, B.substitution 1/24, and projective images at
+heights 2–3 (A.proj 0/12, C.robinson_proj 0/14).
+
+**2. Not yet replayed in Lean.** The design requires Python and Lean to agree on every item, and
+no item has been replayed. The splits also do not yet hold out multiplier degrees.
+
+**A.affine with 3 or more variables is out of reach of the multiplier menu [proved].**
+1. Let g(x) = D(Tx + c), where T has rank 2, so Tz = 0 for some z ≠ 0.
+2. Suppose (1 + |x|²)^k g = Σ sᵢ². Replace x by x + tz. The t^{2k} coefficient is |z|^{2k} g(x) on
+   the left and a sum of squares on the right, so g is SOS.
+3. Then D(y) = g(R(y − c)) is SOS too, for any right inverse R of T.
+4. But the dehomogenized Motzkin and Choi–Lam polynomials are not SOS, a contradiction.
+
+This covers 18 of the 24 A.affine items. The 6 two-variable items fail for a reason not yet shown.
+
+## Probes
+
+**`multiplier_probe.py` → `multiplier_probe.json`.** Numerical margins only. Seed 0, 6 items
+per family, the 21 with at most 3 variables.
+- A general degree-2 SOS multiplier leaves every margin ≤ 0, from −5·10⁻¹⁰ to −4·10⁻⁴, so no
+  interior Gram matrix exists.
+- Facial reduction at rational zeros found by local minimization:
+  - gives +0.75 on the untransformed Motzkin and Choi–Lam items;
+  - gives a margin ≤ 0, or a solver error, on every image and on untransformed Robinson.
+- It ran before a generator fix to D.real_zeros. Its families were not affected: the current
+  generator rebuilds the same 21 items.
+
+**`lemma_factor_probe.py` → `lemma_factor_probe.json`.** The factorization test of caveat 1, on
+seeds 0–2.
