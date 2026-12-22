@@ -90,7 +90,7 @@ A parallel structured channel gives each token its type, term index and digit po
 - **Numbers** are written least significant digit first. A digit's place value is then its offset in its number, so the channel is known for generated tokens too.
 - **Lengths** [measured in S0, seeds 0–2 and 1000–1009, 104 items per family; [result](../../experiments/sleb_v0/README.md)]:
   - The six lemma statements take 25–80 tokens each, and the library takes 361.
-  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
+  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 26 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
   - A later state that also shows its residual under `[DIAG]` can hit the cap: 24 of B.sum's 130 later states were cut. That residual is already the goal, so S2 decides what `[DIAG]` shows.
 - **Layout.** `[LIB] lemmas [GOAL] p [DIAG] last diagnostic [ACT] action`, with a 2,048-token context.
 - **Long residuals.** A residual over 512 tokens is cut to its top-degree part, with a truncation marker.

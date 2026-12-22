@@ -34,18 +34,21 @@ failures. S0 passes.**
 | C.robinson_proj | `use_cancel` | 541 / 602 | 10 of 80 |
 | C.robinson_affine | `use` | 840 / 1,839 | 1 of 80 |
 
-- **Size.** The vocabulary has 63 tokens and the library takes 361. An action takes at most 28
+- **Size.** The vocabulary has 63 tokens and the library takes 361. An action takes at most 26
   tokens, and every first state fits in the 1,984 tokens left after the action's room.
 - **Channel caps.** The largest term index was 169 and the largest digit place 4, under the caps
   of 255 and 31.
-- **Cost.** The committed run was single-threaded at a load average near 21.
-  - An open step took 4.0 ms at the median (16 ms at most).
-  - A closing step took 7.9 ms (76 ms), because closing includes the kernel's check of the whole
-    path.
-  - The separate final check took 5.1 ms (69 ms). That same check took 1.5 ms at a load average
-    near 8, so load alone moves these numbers about threefold.
+- **Cost.** The committed run was single-threaded at a load average near 10.
+  - An open step took 1.8 ms at the median, a closing step 3.0 ms and the separate final check
+    1.9 ms. Closing includes the kernel's check of the whole path.
+  - Load moves these numbers. At a load average near 21 the same steps took 4.0, 7.9 and 5.1 ms,
+    and single steps here stalled for up to 0.7 s.
   - Timed back to back on the same 663 steps, an open step costs 0.93 times what the step code
     did before the review below, and a closing step 3.9 times. The difference is the check.
+
+- **Labels.** The run was recorded again on 2026-12-23, when S1 gave each goal one label
+  ([S1 plan](../../docs/design/2026-12-23-phase3-s1-plan.md) §3). Canonical maps drop a sign or
+  two, so the longest action went from 28 tokens to 26. Nothing else but the timings changed.
 
 **What S1 and S2 take from this.**
 
