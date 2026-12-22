@@ -3,7 +3,8 @@
 A polynomial is its terms in graded order, highest first. A sign separates terms, and the first
 term carries a sign only when it is negative: `1 x0 ^ 2 - 2 x0 + 1`. Numbers are written least
 significant digit first, so a digit's offset in its number is its place value. That lets the
-channel be computed left to right, for generated tokens as for given ones.
+channel be computed left to right, for generated tokens as for given ones. An action has one
+spelling, and the decoder refuses any other.
 """
 
 from fractions import Fraction
@@ -42,7 +43,8 @@ class Malformed(ValueError):
 
 
 class Overflow(ValueError):
-    """A state or an action that does not fit its room in the context."""
+    """A state or an action that the tokens cannot hold: past its room in the context, or past
+    the limits the decoder reads."""
 
 
 def _digits(value: int) -> list[str]:
@@ -144,29 +146,48 @@ def decode_poly(tokens: list[str], names) -> Polynomial:
 
 
 def encode_action(action: Action, arity: int) -> list[str]:
-    """An action's tokens through [END]. Raises Overflow past ACTION_ROOM tokens."""
+    """An action's one spelling, through [END]. Raises Overflow past ACTION_ROOM tokens, and for
+    an action that `decode_action` would not read back as itself."""
+    tokens = _spell(action, arity)
+    if len(tokens) > ACTION_ROOM:
+        raise Overflow(f"the action takes {len(tokens)} tokens and {ACTION_ROOM} fit")
+    try:
+        same = _read(tokens, arity) == action
+    except Malformed as exc:
+        raise Overflow(f"the tokens cannot hold the action: {exc}") from None
+    if not same:
+        raise Overflow("the tokens cannot hold the action: its spelling reads as another")
+    return tokens
+
+
+def decode_action(tokens: list[str], arity: int) -> Action:
+    """Parse generated tokens that end at [END], ACTION_ROOM at most, spelled as
+    `encode_action` spells the action. Raises Malformed for anything else."""
+    if len(tokens) > ACTION_ROOM:
+        raise Malformed(f"an action takes at most {ACTION_ROOM} tokens")
+    action = _read(tokens, arity)
+    spelling = _spell(action, arity)
+    if spelling != list(tokens):
+        raise Malformed(f"this action is spelled {' '.join(spelling)}")
+    return action
+
+
+def _spell(action: Action, arity: int) -> list[str]:
     names = GOAL_VARIABLES[:arity]
     if isinstance(action, Divide):
         head, polys = ["divide"], action.squares
     else:
         name = "use" if isinstance(action, Use) else "use_cancel"
-        head, polys = [name, SLOTS[action.slot]], action.maps
+        head, polys = [name, f"L{action.slot}"], action.maps
     body: list[str] = []
     for index, poly in enumerate(polys):
         if index:
             body.append(",")
         body += encode_poly(poly, names)
-    tokens = [*head, *body, "[END]"]
-    if len(tokens) > ACTION_ROOM:
-        raise Overflow(f"the action takes {len(tokens)} tokens and {ACTION_ROOM} fit")
-    return tokens
+    return [*head, *body, "[END]"]
 
 
-def decode_action(tokens: list[str], arity: int) -> Action:
-    """Parse generated tokens that end at [END], ACTION_ROOM at most. Raises Malformed for
-    anything else."""
-    if len(tokens) > ACTION_ROOM:
-        raise Malformed(f"an action takes at most {ACTION_ROOM} tokens")
+def _read(tokens: list[str], arity: int) -> Action:
     reader = _Reader(tokens)
     names = GOAL_VARIABLES[:arity]
     name = reader.take()

@@ -113,13 +113,58 @@ class Actions(unittest.TestCase):
             with self.subTest(tokens=tokens), self.assertRaises(Malformed):
                 decode_action(tokens, 2)
 
+    def test_an_action_has_one_spelling(self):
+        self.assertEqual(decode_action(["use", "L1", "1", "x0", "^", "2", ",", "0", "[END]"], 2),
+                         Use(1, ({(2, 0): Fraction(1)}, {})))
+        doubled = [name for name in GOAL_VARIABLES for _ in range(2)]
+        squares = ["1", *doubled, "+", "1", *doubled[:14], "+", "1", *doubled[:12]]
+        for other in (["use", "L1", "1", "x0", "x0", ",", "0", "[END]"],
+                      ["use", "L1", "+", "1", "x0", ",", "0", "[END]"],
+                      ["use", "L1", "1", "+", "1", "x0", ",", "0", "[END]"],
+                      ["use", "L1", "2", "/", "4", "x0", ",", "0", "[END]"],
+                      ["use", "L1", "1", "0", "x0", ",", "0", "[END]"],
+                      ["use", "L1", "1", "x0", ",", "0", "x1", "[END]"],
+                      ["divide", *squares, "[END]"]):
+            with self.subTest(tokens=other), self.assertRaises(Malformed):
+                decode_action(other, 2 if other[0] == "use" else 8)
+
+    def test_a_decoded_action_is_written_back_token_for_token(self):
+        rng = random.Random(0)
+        decoded = 0
+        for _ in range(4000):
+            arity = rng.randint(1, 3)
+            maps = tuple({power: c % 97 - 48 or Fraction(1, 3) for power, c in
+                          random_poly(rng, arity).items() if sum(power) < 9} for _ in range(2))
+            try:
+                tokens = encode_action(Use(rng.randrange(6), maps), arity)
+            except Overflow:
+                continue
+            at = rng.randrange(2, len(tokens) - 1)
+            change = rng.choice(([rng.choice(VOCAB)], [rng.choice(VOCAB), tokens[at]], []))
+            changed = [*tokens[:at], *change, *tokens[at + 1:]]
+            try:
+                action = decode_action(changed, arity)
+            except Malformed:
+                continue
+            decoded += 1
+            self.assertEqual(encode_action(action, arity), changed)
+        self.assertGreater(decoded, 200)
+
+    def test_an_action_the_decoder_cannot_read_back_does_not_encode(self):
+        line = {(1, 0): Fraction(1)}
+        for action in (Use(1, ({(65, 0): Fraction(1)}, {})), Use(1, ({(1, 0): Fraction(0)}, {})),
+                       Use(-1, (line, {})), Use(40, (line, {}))):
+            with self.subTest(action=action), self.assertRaises(Overflow):
+                encode_action(action, 2)
+
     def test_an_action_takes_at_most_its_room(self):
+        long = {(i, 0): Fraction(1) for i in range(1, 30)}
         with self.assertRaises(Overflow):
-            encode_action(Use(1, ({(i, 0): Fraction(1) for i in range(1, 30)}, {})), 2)
-        repeated = ["use", "L1", "1", "x0", *["+", "1", "x0"] * 20, ",", "0", "[END]"]
-        self.assertGreater(len(repeated), ACTION_ROOM)
-        with self.assertRaises(Malformed):
-            decode_action(repeated, 2)
+            encode_action(Use(1, (long, {})), 2)
+        spelled = ["use", "L1", *encode_poly(long, X), ",", "0", "[END]"]
+        self.assertGreater(len(spelled), ACTION_ROOM)
+        with self.assertRaisesRegex(Malformed, "at most"):
+            decode_action(spelled, 2)
 
 
 class States(unittest.TestCase):
