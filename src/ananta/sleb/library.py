@@ -2,9 +2,16 @@
 
 from dataclasses import dataclass
 from fractions import Fraction
+from heapq import heapify, heappop, heappush
 
 from ananta.domains import sos
-from ananta.rls.polynomial import Budget, Polynomial, add, multiply, scale
+from ananta.rls.polynomial import (
+    MAX_RESULT_TERMS,
+    Budget,
+    LimitExceeded,
+    Polynomial,
+    accumulate,
+)
 from ananta.rls.statement import statement
 
 MAX_SLOTS = 12
@@ -15,21 +22,41 @@ def graded(power: tuple[int, ...]) -> tuple:
     return sum(power), power
 
 
+def _rank(power: tuple[int, ...]) -> tuple:
+    """A heap key that puts the graded-largest exponent vector first."""
+    return -sum(power), tuple(-e for e in power)
+
+
 def divide(dividend: Polynomial, divisor: Polynomial, budget: Budget) -> Polynomial | None:
-    """The q with dividend = divisor * q exactly, or None when the divisor leaves a remainder."""
+    """The q with dividend = divisor * q exactly, or None when the divisor leaves a remainder.
+
+    Each step cancels the remainder's leading term against the divisor's. A heap finds that
+    term, so a step costs about the divisor's length in work, which is what it spends.
+    """
     if not divisor:
         return None
     lead = max(divisor, key=graded)
     quotient: Polynomial = {}
     rest = dict(dividend)
+    queue = [(_rank(power), power) for power in rest]
+    heapify(queue)
     while rest:
-        top = max(rest, key=graded)
+        _, top = heappop(queue)
+        if top not in rest:
+            continue
         shift = tuple(a - b for a, b in zip(top, lead, strict=True))
         if min(shift) < 0:
             return None
         factor = rest[top] / divisor[lead]
         quotient[shift] = factor
-        rest = add(rest, scale(multiply({shift: factor}, divisor, budget), Fraction(-1)))
+        budget.spend(len(divisor))
+        for power, coefficient in divisor.items():
+            product = tuple(a + b for a, b in zip(shift, power, strict=True))
+            if product not in rest:
+                heappush(queue, (_rank(product), product))
+            accumulate(rest, product, -factor * coefficient)
+        if len(rest) > MAX_RESULT_TERMS:
+            raise LimitExceeded(f"division remainder exceeds {MAX_RESULT_TERMS} terms")
     return quotient
 
 

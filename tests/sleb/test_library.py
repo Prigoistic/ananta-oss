@@ -1,11 +1,13 @@
 """The SLEB lemma library: exact division, multiplied-lemma base forms and citation closure."""
 
 import random
+import time
 import unittest
 from fractions import Fraction
+from itertools import islice, product
 
 from ananta.domains import sos
-from ananta.rls.polynomial import Budget, LimitExceeded, multiply
+from ananta.rls.polynomial import Budget, LimitExceeded, add, constant, multiply, square
 from ananta.sleb.library import Library, divide, standard
 
 
@@ -22,8 +24,8 @@ class Division(unittest.TestCase):
             arity = rng.randint(1, 3)
             divisor = random_poly(rng, arity, rng.randint(1, 4), 2) or {(0,) * arity: Fraction(1)}
             quotient = random_poly(rng, arity, rng.randint(0, 4), 2)
-            product = multiply(divisor, quotient, Budget())
-            self.assertEqual(divide(product, divisor, Budget()), quotient)
+            dividend = multiply(divisor, quotient, Budget())
+            self.assertEqual(divide(dividend, divisor, Budget()), quotient)
 
     def test_divide_returns_none_when_a_remainder_is_left(self):
         x_plus_one = {(1,): Fraction(1), (0,): Fraction(1)}
@@ -32,9 +34,24 @@ class Division(unittest.TestCase):
 
     def test_divide_spends_the_expansion_budget(self):
         x_plus_one = {(1,): Fraction(1), (0,): Fraction(1)}
-        product = multiply(x_plus_one, x_plus_one, Budget())
+        square_of = multiply(x_plus_one, x_plus_one, Budget())
         with self.assertRaises(LimitExceeded):
-            divide(product, x_plus_one, Budget(1))
+            divide(square_of, x_plus_one, Budget(1))
+
+    def test_a_division_costs_about_what_it_spends_from_the_budget(self):
+        arity = 8
+        line = {tuple(int(i == j) for i in range(arity)): Fraction(1) for j in range(arity)}
+        divisor = add(constant(Fraction(1), arity), square(line, Budget()))
+        budget = Budget()
+        started = time.perf_counter()
+        self.assertIsNone(divide({(8,) + (0,) * 7: Fraction(1)}, divisor, budget))
+        dividing = time.perf_counter() - started
+        spent = budget.limit - budget.remaining
+        cofactor = dict.fromkeys(islice(product(range(12), repeat=arity), spent // len(divisor)),
+                                 Fraction(1))
+        started = time.perf_counter()
+        multiply(divisor, cofactor, Budget())
+        self.assertLess(dividing, 3 * (time.perf_counter() - started))
 
 
 class StandardLibrary(unittest.TestCase):
