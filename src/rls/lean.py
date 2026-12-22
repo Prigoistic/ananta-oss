@@ -10,6 +10,7 @@ PSD argument. `ring` only closes exact identities the Python kernel checks by ex
 """
 
 import argparse
+import functools
 import json
 import re
 import shutil
@@ -25,7 +26,7 @@ from pathlib import Path
 from . import gram
 from .checker import VERSION, check_request, lemma_id
 from .lean_statement import Malformed, statements
-from .polynomial import Budget, Polynomial, encode, terms_of
+from .polynomial import Budget, LimitExceeded, Polynomial, encode, terms_of
 from .proof import Add, Cancel, Const, GramForm, Lemma, Mul, Node, Scale, Sq, parse
 from .statement import Statement, statement
 
@@ -39,6 +40,11 @@ AXIOMS = re.compile(r"'([^']+)' (?:depends on axioms: \[([^\]]*)\]|does not depe
 
 class LeanUnavailable(RuntimeError):
     """`lake` or the AnantaFormal project is missing."""
+
+
+class NoProof(ValueError):
+    """The evidence has no Lean proof: the kernel cannot parse it, or it cites a lemma outside
+    the bundle, maps other variables than the lemma's, or holds an indefinite Gram matrix."""
 
 
 @dataclass(frozen=True)
@@ -150,7 +156,12 @@ class _Tactics:
         return hypothesis, expr, strict
 
     def _lemma(self, node: Lemma):
-        claim = self.lemmas[node.identifier]
+        claim = self.lemmas.get(node.identifier)
+        if claim is None:
+            raise NoProof(f"lemma {node.identifier} is not in the bundle")
+        if set(node.mapping) != set(claim.variables):
+            raise NoProof(f"lemma {node.identifier} maps {sorted(node.mapping)}, "
+                          f"not its variables {sorted(claim.variables)}")
         arguments = [self._poly(node.mapping[name]) for name in claim.variables]
         instance = " ".join([_lemma_name(node.identifier), *arguments])
         return self._have(_poly(terms_of(claim.target), arguments), False,
@@ -159,7 +170,7 @@ class _Tactics:
     def _gram(self, node: GramForm):
         factored = node.certificate.decompose(Budget())
         if isinstance(factored, gram.Indefinite):
-            raise ValueError("an indefinite Gram matrix has no Lean replay")
+            raise NoProof("an indefinite Gram matrix has no Lean replay")
         if not factored:
             return self.node(Const(Fraction(0)))
         return self.node(Add(tuple(Scale(weight, Sq(factor)) for weight, factor in factored)))
@@ -187,16 +198,20 @@ def _theorem(header: str, tactics: _Tactics, tree: Node) -> str:
 def lean_block(label: str, request: dict) -> Block:
     """A namespaced Lean block: `lean_statement`'s theorems, proved from the kernel's parse.
 
-    Raises `Malformed` when the request has no Lean statement.
+    Raises `Malformed` when the request has no Lean statement and `NoProof` when its evidence
+    has no Lean proof.
     """
     theorems = statements(request)
-    goal = statement(request["problem"])
     evidence = request["evidence"]
-    if evidence["kind"] == "gram":
-        arity = len(goal.variables)
-        lemmas, tree = [], GramForm(gram.parse(evidence["basis"], evidence["matrix"], arity))
-    else:
-        lemmas, tree = parse(goal, evidence["lemmas"], evidence["tree"])
+    try:
+        goal = statement(request["problem"])
+        if evidence["kind"] == "gram":
+            arity = len(goal.variables)
+            lemmas, tree = [], GramForm(gram.parse(evidence["basis"], evidence["matrix"], arity))
+        else:
+            lemmas, tree = parse(goal, evidence["lemmas"], evidence["tree"])
+    except (ValueError, LimitExceeded) as exc:
+        raise NoProof(str(exc)) from exc
     claims = {identifier: claim for identifier, claim, _ in lemmas}
     proofs = [*((claim, proof) for _, claim, proof in lemmas), (goal, tree)]
     namespace = f"R{re.sub(r'[^0-9A-Za-z]', '_', label)}"
@@ -218,8 +233,21 @@ def lake_path() -> str:
     return lake
 
 
+@functools.cache
+def _environment() -> dict[str, str]:
+    """The environment `lake env` gives Lean. Lean then runs as a child of this process, not
+    of lake, so the timeout that kills it leaves no Lean process running."""
+    dump = "import json, os; print(json.dumps(dict(os.environ)))"
+    proc = subprocess.run([lake_path(), "env", sys.executable, "-c", dump], cwd=PROJECT,
+                          capture_output=True, text=True)
+    if proc.returncode:
+        raise LeanUnavailable(f"`lake env` failed in {PROJECT}: {proc.stderr.strip()}")
+    return json.loads(proc.stdout)
+
+
 def _run_file(blocks: list[Block], timeout: float) -> list[Verdict]:
-    lake = lake_path()
+    environment = _environment()
+    lean = str(Path(environment["LEAN_SYSROOT"]) / "bin" / "lean")
     text, spans, line = [HEADER], [], HEADER.count("\n") + 1
     for block in blocks:
         start = line
@@ -231,8 +259,12 @@ def _run_file(blocks: list[Block], timeout: float) -> list[Verdict]:
     with tempfile.TemporaryDirectory(dir=scratch) as directory:
         path = Path(directory) / "Replay.lean"
         path.write_text("".join(text), encoding="utf-8")
-        proc = subprocess.run([lake, "env", "lean", "--json", str(path)], cwd=PROJECT,
-                              capture_output=True, text=True, timeout=timeout)
+        try:
+            proc = subprocess.run([lean, "--json", str(path)], cwd=PROJECT, env=environment,
+                                  capture_output=True, text=True, timeout=timeout)
+        except subprocess.TimeoutExpired:
+            return [Verdict(block.label, False, (f"timeout: Lean ran past {timeout:g} s",),
+                            frozenset()) for block in blocks]
     errors: list[list[str]] = [[] for _ in blocks]
     axioms: dict[str, frozenset[str]] = {}
     stray = []
@@ -278,13 +310,20 @@ def run_blocks(blocks: list[Block], *, batch: int = 50, jobs: int = 4,
 
 
 def run_requests(requests: dict[str, dict], **options) -> dict[str, Verdict]:
-    """Lean's verdict on each request; one with no Lean statement is rejected unrun."""
+    """Lean's verdict on each request.
+
+    A request with no Lean statement or no Lean proof is rejected unrun, with an error that
+    starts `statement:` or `proof:`. Every request in a file that runs past the timeout is
+    rejected with an error that starts `timeout:`.
+    """
     blocks, verdicts = [], {}
     for label, request in requests.items():
         try:
             blocks.append(lean_block(label, request))
         except Malformed as exc:
             verdicts[label] = Verdict(label, False, (f"statement: {exc}",), frozenset())
+        except NoProof as exc:
+            verdicts[label] = Verdict(label, False, (f"proof: {exc}",), frozenset())
     verdicts.update((verdict.label, verdict) for verdict in run_blocks(blocks, **options))
     return verdicts
 
