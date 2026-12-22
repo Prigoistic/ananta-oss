@@ -354,3 +354,37 @@ Next steps:
 - **Header and proof still share one generated Lean file.** The proof renderer emits only fixed tactic names, integers and `v{i}`. Lean 4.38.0-rc2 ships `con-leche`, whose `--module --compare` mode checked statements between a challenge and a solution in a prototype. It accepted the honest pair, refused a changed coefficient, and refused a challenge on the untrusted path, at about 31 s per batch [one run]. It is not integrated.
 
 **Decision.** K2 and K3 are done pending review of PR #8. Merge order: #3, #6, #5, #8, #7, then #4. B3 (Lean replay of every RLS-Hard item) is unblocked.
+
+### 22 December 2026 · B2: a lemma-aware classical baseline
+
+**Change.** `src/baselines/lemma.py` (PR #9, stacked on #7) reads an affine substitution off the target by exact factoring, proves a degree-0 or degree-2 cofactor by its unique Gram matrix, and answers only after the kernel PROVES the proof. `lemma` cites the training forms (Motzkin, Choi–Lam); `lemma_all` adds Robinson. It ran on the Phase 2 items: seeds 0–2, 8 per family, 20 s cap, Python 3.12, pinned stack plus sympy 1.14.0.
+
+| Check | Result |
+| --- | --- |
+| Prediction: solves A.affine, B.product and C.robinson_affine | Held. `lemma`: A.affine 24/24, B.product 24/24. `lemma_all`: also C.robinson_affine 24/24; without Robinson's lemma it stays 0/24 |
+| Still hard for all six baselines at the cap | B.sum 2/24, B.substitution 1/24, projective images at heights 2–3 (A.proj 0/12, C.robinson_proj 0/14), D.rational_weights 7/24, D.real_zeros 12/24 |
+| Soundness | 0 wrong verdicts in 768 attempts; recounted from the raw rows |
+| Time | Every attempt ended within 54 ms |
+| Reproducibility | Split manifests byte-identical to the Phase 2 runs; the pooled report regenerates byte-identical |
+| Planted bugs | Two of mine (the training library citing Robinson; the product cofactor dropped) and five of the agent's each fail the new tests |
+
+**Review findings.**
+- **The Phase 2 run commands no longer reproduced.** `run` defaults to every registered baseline, so after B2 they would have run six baselines and not four. They now name their four.
+- **B2 does not prove a Robinson lemma itself.** Robinson's top form has Motzkin's factor pattern, so the matcher anchors and then finds no training form that fits.
+
+**Decision.** A.affine, B.product and C.robinson_affine are hard only for lemma-free solvers. The families left for a learner to win are B.sum, B.substitution and projective images at heights 2–3, plus the D traps. C.robinson_affine separates a learner from B2 only through the library.
+
+### 22 December 2026 · K4: an anchored ontology log and a contradiction alarm
+
+**Change.** Each line of the ontology log stores the chain head after it, and `Store(..., anchor=h)` refuses a log whose chain does not pass through `h` (PR #10, stacked on #5). A statement that would be both an active THEOREM and REFUTED raises `Contradiction` inside admission, so nothing is written.
+
+| Check | Result |
+| --- | --- |
+| Before the change | Dropping the last line of a test log, an invalidation, made a STALE theorem active again, and the log loaded silently. Swapped, deleted and inserted lines also loaded. Both contradiction orders were admitted |
+| New tests on the old module | 7 failures and 1 error for the intended reasons; 28 OK after |
+| Planted bugs | 9/9 caught (the agent's), plus two of mine: no head check, and anchor must equal the final head |
+| CI-equivalent run; with Lean | 76 OK (5 Lean skips); `tests.test_rls_ontology` with Lean 28 OK in 43 s. Merged with #8: OK |
+
+**Limits.**
+- The chain has no key. A rewrite with fresh heads, or a cut at a line boundary, is caught only with an anchor, and no caller records one yet.
+- The alarm fires before Lean replay, so it does not tell a kernel bug from a statement bug.
