@@ -1,5 +1,6 @@
 import json
 import sys
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -39,6 +40,8 @@ FRAGMENTS = [
     "$5 and $10", "def f(x):\n    return x // 2  # floor\n", '"""doc"""', "'s",
     " ", "  ", "    ", "\n", "\t", "\r\n", "é", "😀", "∮", "123456789", "3.14",
     "<s>", "</s>", "<unk>", "⟨s⟩", '`"⟨s⟩"`', "\x00",
+    "`$5`", "$x$", "$ ", " $", "\\\\", "``", "```c\n", "```Python x\n", "// c", "/* c */",
+    "# c", "**", "->", ":=", "a[::2]", "x<-1",
 ]
 
 mixed_text = st.lists(st.one_of(st.text(), st.sampled_from(FRAGMENTS)), max_size=12).map("".join)
@@ -161,6 +164,86 @@ class TestPartitioner:
         regions = TextPartitioner().partition("$a$ $b$")
         assert "".join(r.text for r in regions) == "$a$ $b$"
         assert [r.type for r in regions].count("nl") == 1
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "It costs $5 and $10 today.",
+            "$20,000 and $30,000",
+            "US$5 and US$10",
+            "from $5-$10",
+            "$x$5",
+            "a $ b$",
+            "a $b $",
+            "\\$x$",
+        ],
+    )
+    def test_dollar_that_cannot_delimit_math_is_text(self, text):
+        assert [(r.type, r.text) for r in TextPartitioner().partition(text)] == [("nl", text)]
+
+    @pytest.mark.parametrize(
+        "text,math",
+        [
+            ("It costs $5, so $x$ is cheap", ["x"]),
+            ("\\$5 and $y$", ["y"]),
+            ("$a\\$b$", ["a\\$b"]),
+        ],
+    )
+    def test_inline_math_after_currency_and_escapes(self, text, math):
+        assert [r.text for r in TextPartitioner().partition(text) if r.type == "math"] == math
+
+    def test_inline_code_does_not_hide_later_math(self):
+        regions = TextPartitioner().partition("Cost `$5` and $x$ here")
+        assert [(r.type, r.text) for r in regions] == [
+            ("nl", "Cost "),
+            ("delim", "`"),
+            ("code", "$5"),
+            ("delim", "`"),
+            ("nl", " and "),
+            ("delim", "$"),
+            ("math", "x"),
+            ("delim", "$"),
+            ("nl", " here"),
+        ]
+
+    @pytest.mark.parametrize(
+        "text,regions",
+        [
+            ("```py sum(x)```", [("delim", "```"), ("code", "py sum(x)"), ("delim", "```")]),
+            ("``a`b``", [("delim", "``"), ("code", "a`b"), ("delim", "``")]),
+            ("``a`", [("nl", "``a`")]),
+        ],
+    )
+    def test_code_span_closes_on_equal_backtick_run(self, text, regions):
+        assert [(r.type, r.text) for r in TextPartitioner().partition(text)] == regions
+
+    @pytest.mark.parametrize(
+        "fence,language",
+        [("```python\n", "python"), ("``` C++ title=x\n", "C++"), ("```\n", "")],
+    )
+    def test_fence_language_is_first_word_of_info_string(self, fence, language):
+        regions = TextPartitioner().partition(fence + "x = 1\n```")
+        assert [(r.type, r.text, r.language) for r in regions] == [
+            ("delim", fence, ""),
+            ("code", "x = 1", language),
+            ("delim", "\n```", ""),
+        ]
+
+    @given(mixed_text)
+    @settings(max_examples=500, deadline=None)
+    @example("Cost `$5` and $x$ here")
+    @example("```c\na // b\n``` and `$5` $y$ \\$z$")
+    def test_partition_tiles_input(self, text):
+        regions = TextPartitioner().partition(text)
+        bounds = [0, *(r.end for r in regions)]
+        assert [r.start for r in regions] == bounds[:-1]
+        assert bounds[-1] == len(text)
+        assert all(r.text and r.text == text[r.start : r.end] for r in regions)
+        assert not any(a.type == b.type == "nl" for a, b in pairwise(regions))
+        for i, region in enumerate(regions):
+            if region.type in ("math", "code"):
+                assert 0 < i < len(regions) - 1
+                assert regions[i - 1].type == regions[i + 1].type == "delim"
 
 
 class TestMathTokenizer:
