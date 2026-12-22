@@ -810,8 +810,18 @@ All results are for one fragment, ∀x∈ℝⁿ p(x) ≥ 0 with rational coeffic
 
 **Limits a reader should know** [inferred from reading the code]:
 
-1. **The Lean side is not yet fully independent.** `lean.py` imports `encode` and `terms_of` from `src/rls/polynomial.py` and `lemma_id` from `checker.py`. The Lean *statement* is therefore produced by code shared with the kernel. A bug in term handling could affect both sides identically (the "checker–generator collusion" risk in `formal-verification.md` §4). An independent statement encoder and a comparator-style statement-equality check are still to do.
-2. **The mutation suite is narrow.** `tamper()` adds 1 to the first coefficient of the goal. That catches statement drift of one kind only. The journal's planned mutations (sign flips, dropped terms, altered binders, strengthened assumptions) are not all implemented.
+1. **The Lean statements depended on the kernel; fixed in PR #8.** The earlier wording here, that the Lean statement was "produced by code shared with the kernel", was imprecise. On the kernel branch, `lean.py` rendered goal and lemma polynomials from the raw JSON with its own `_poly`. The real dependence was elsewhere:
+   - lemma theorems were named by the claimed id, which only the kernel checked against its statement;
+   - one renderer wrote both statement and proof;
+   - nothing outside the kernel validated the raw request;
+   - Gram evidence went through the kernel's `encode` and `terms_of`.
+
+   PR #8 moves every theorem statement and lemma name into `src/rls/lean_statement.py`, which imports only the standard library; an AST test enforces this. Two kernel bugs were injected: `terms_of` drops a term, and `encode` flips a sign. Under them, the old replay accepted 3 of the 4 proofs the buggy kernel PROVED; the new one accepts none [measured]. Header and proof still share one generated Lean file. A comparator check (`con-leche --module --compare`) works in a prototype at about 31 s per batch [measured, one run], but is not integrated.
+2. **The mutation suite was narrow; widened in PR #8.** `tamper()` added 1 to the first coefficient of the goal. PR #8 adds six classes over 23 requests: drop a term, add a term, change an exponent, swap two variables, scale by −3/2, and claim 0 < P.
+   - Lean rejects all 128 tampered blocks and accepts the 23 honest ones.
+   - Python returns UNKNOWN on all 105 request tampers [measured].
+
+   The swap covers altered binders. The statement kind has no hypotheses, so the strict claim stands in for a strengthened statement.
 3. **There is a single external kernel.** Lean's C++ kernel is the second checker. No third kernel (Lean4Lean or nanoda) is run.
 4. **No learning loop exists.** E-14, E-16, E-20, E-23 and E-34 remain untested hypotheses. `src/sleb/`, the curriculum, and the matched-compute evaluation are not built (design doc §3 table).
 5. **Autoformalization and empirical knowledge are out of scope by design.** There is no text input. `OBSERVATION` and `HEURISTIC` exist as statuses but have no producer.
