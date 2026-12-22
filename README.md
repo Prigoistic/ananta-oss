@@ -21,7 +21,7 @@ built and tested. The learner is designed but not built yet.
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
 | Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and a lemma-aware baseline, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
-| SLEB | — | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Designed ([Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
+| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Action language and tokens built (S0); model next ([Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
 
 ## Install
 
@@ -70,9 +70,11 @@ src/ananta/
 ├── domains/        RLS-Hard problem generators
 ├── baselines/      classical baselines
 ├── evaluation/     benchmark harness: python -m ananta.evaluation.sos_bench
+├── sleb/           the learner: action language and tokens so far
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
-experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2 and B2 runs)
+experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2 and B2 runs),
+                    sleb_v0/ (Phase 3 runs)
 formal/             Lean 4 + Mathlib project for the replay
 docs/               rls.md, hmtt.md, design/, research/
 archive/            retired code, kept for reference and not run
@@ -114,7 +116,7 @@ CI runs these jobs on every pull request. Each runs the same way locally.
 | Job | Environment | Command |
 | --- | --- | --- |
 | lint | `.[dev]` | `ruff check .` |
-| kernel | Python 3.11, `pip install -e .` | `python -m unittest discover -s tests/rls -t .` and the same for `tests/domains` |
+| kernel | Python 3.11, `pip install -e .` | `python -m unittest discover -s tests/rls -t .` and the same for `tests/domains` and `tests/sleb` |
 | baselines | Python 3.12, `.[baselines]` | `OMP_NUM_THREADS=1 python -m unittest discover -s tests/baselines -t .` and the same for `tests/evaluation` |
 | hmtt | Python 3.11, `.[hmtt,dev]` | `pytest tests/hmtt` |
 | Lean replay | the kernel job plus Lean | `python -m ananta.rls.lean --selfcheck`, then the kernel command, whose Lean tests then run instead of skipping |

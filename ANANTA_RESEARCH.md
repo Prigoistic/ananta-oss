@@ -413,3 +413,28 @@ Next steps:
 **Incident.** B3's first Lean replay of RLS-Hard items ran a single `lean` process that pushed this machine to 29 GB of swap and 157 MiB of free disk. I stopped it and the agent running it. B3 will restart in small batches with `lean --memory` and a free-disk check.
 
 **Decision.** PR #11 is the one integration point for review. Phase 3 is built on this layout.
+
+### 22 December 2026 · Phase 3 S0: the action language round-trips every v0 certificate
+
+**Question.** The v0 action language has three actions on one open goal: `use`, `use_cancel` and `divide`. Can it express every generator certificate in the seven families it serves, through tokens and back to a proof the kernel PROVES? Design §11 stops Phase 3 if it cannot.
+
+**Change.** The new package `ananta.sleb` (PR #12, stacked on #11) needs only the standard library. It holds:
+- the lemma library, with exact division;
+- `apply` and proof assembly;
+- a 63-token vocabulary with a structured channel computed left to right;
+- reading certificates as action paths.
+
+The [plan](docs/design/2026-12-22-phase3-s0-plan.md) fixes seven choices the design left open. Among them, `use_cancel` leaves a residual as `use` does, and numbers are written least significant digit first.
+
+| Check | Result |
+| --- | --- |
+| S0 gate: seeds 0–2 and 1000–1009, 8 items per family ([result](experiments/sleb_v0/README.md)) | 728 of 728 round trips |
+| Tests | 38, on a bare Python 3.11. Seven of eight planted bugs caught; the eighth cannot change behaviour |
+| Context | First states take at most 1,839 of 2,048 tokens; the library takes 361 and an action at most 28 |
+| Cost, single-threaded, two runs | `apply` 0.75–1.7 ms per action at the median; final kernel check 1.5–3.6 ms |
+
+**Findings.**
+- 20 of 80 A.proj training items from seeds 1000–1009 repeat an evaluation item, because height-0 maps are the identity. Dropping repeats by content id (§7) is required.
+- Showing the residual under `[DIAG]` repeats the goal, and cut the diagnostic in 29 later states. S2 should show it once.
+
+**Decision.** S0 passes. S1 builds the model and round-0 imitation on these tokens.

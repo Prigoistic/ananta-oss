@@ -66,7 +66,7 @@ A state is one open goal: a polynomial p over x0…x(n−1), together with the f
 | Action | Arguments | Effect | Kernel rules | Families it serves |
 |---|---|---|---|---|
 | `use` | lemma id; one polynomial per lemma variable | Subgoal r = p − lemma∘map; closes when r = 0. B.sum needs two or three in sequence | `lemma`, `add` | A.affine, B.sum, B.substitution, C.robinson_affine |
-| `use_cancel` | multiplied-lemma id; a map whose squared norm is the multiplier | Closes when ‖map‖²·p = lemma∘map | `cancel`, `lemma`, weighted squares for the multiplier | A.proj, C.robinson_proj |
+| `use_cancel` | multiplied-lemma id; a map whose squared norm is the multiplier | Subgoal r = p − f∘map, where the lemma states (u² + v² + w²)·f; closes when r = 0, which is when ‖map‖²·p = lemma∘map. `apply` computes the multiplier's certificate | `cancel`, `lemma`, `add`, weighted squares for the multiplier | A.proj, C.robinson_proj |
 | `divide` | weight-1 factor 1 + Σ squares; p = m·q exactly | Subgoal q | `mul`, `add`, `sq` | B.product |
 
 - **Cost and diagnostics.** Each application costs one unit of checker budget. It returns a typed diagnostic:
@@ -86,9 +86,11 @@ A fixed vocabulary of about 64 tokens:
 
 A parallel structured channel gives each token its type, term index and digit position from the right, as in end-to-end §8. This is the RLS half of the HMTT v2 contract. HMTT's BPE and region routing are left out, because RLS-Hard inputs contain no prose or code.
 
-- **Lengths** [measured on seeds 0–2]:
-  - Targets are 59–402 tokens at the family median and at most 1,231.
-  - The six lemma statements, including Robinson's, take 17–48 tokens each.
+- **Numbers** are written least significant digit first. A digit's place value is then its offset in its number, so the channel is known for generated tokens too.
+- **Lengths** [measured in S0, seeds 0–2 and 1000–1009, 104 items per family; [result](../../experiments/sleb_v0/README.md)]:
+  - The six lemma statements take 25–80 tokens each, and the library takes 361.
+  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28.
+  - A later state that also shows its residual under `[DIAG]` can hit the cap: 24 of B.sum's 130 later states were cut. That residual is already the goal, so S2 decides what `[DIAG]` shows.
 - **Layout.** `[LIB] lemmas [GOAL] p [DIAG] last diagnostic [ACT] action`, with a 2,048-token context.
 - **Long residuals.** A residual over 512 tokens is cut to its top-degree part, with a truncation marker.
 
@@ -155,7 +157,7 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
 |---|---|
 | Training | At about 14M parameters, roughly 15–20k tok/s, from the measured 19.9k at 11M. That is about 60M tokens/hour |
 | Round 0 | About 40k items × about 500 tokens: 20M tokens per epoch, roughly 20 min per epoch |
-| One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. To be measured in S0 before sizes are fixed |
+| One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. S0 measured single-threaded costs on v0 certificates: `apply` takes 0.75–1.7 ms at the median and at most 21 ms per action; the final kernel check takes 1.5–3.6 ms at the median and at most 29 ms. The ranges cover two runs under different machine load. Wrong actions on large goals are not yet timed |
 | One arm, one seed | A few hours; 2 learned arms × 3 seeds fit within about two days of M4 time |
 
 The estimates are inferred from end-to-end §11 and are not yet measured. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
