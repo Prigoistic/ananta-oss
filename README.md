@@ -368,7 +368,7 @@ The overview paper describes the whole proposed system, and the other three cove
 
 **HMTT.** Implemented and tested in `tests/test_hmtt.py`, including the `decode(encode(s)) == s` property test. Code is tokenized by regex (there is no tree-sitter parser), and math by a hand-written scanner (there is no LaTeX parser). HMTT has never been connected to a model. The CLI default vocabulary size (50,000) and `VocabTrainer`'s default (256,000) disagree, so pass `--vocab-size` explicitly.
 
-**RLS.** Implemented and tested for the polynomial fragment above. Lean replay covers `proof` evidence only. Autoformalization and model-driven lemma growth are not implemented.
+**RLS.** Implemented and tested for the polynomial fragment above. Lean replay covers `proof` and `gram` evidence; the other evidence kinds are checked in Python only. Autoformalization and model-driven lemma growth are not implemented.
 
 **SLEB.** Not implemented. See [above](#energy-based-learner-sleb-not-implemented).
 
