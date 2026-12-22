@@ -7,11 +7,13 @@ import tempfile
 import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
+from unittest import mock
 
 from src.rls import VERSION, check_proof, lemma_id
 from src.rls.lean import LeanUnavailable, lake_path
 from src.rls.ontology import (
     POLICY,
+    Contradiction,
     Disagreement,
     LeanReplay,
     Policy,
@@ -51,6 +53,36 @@ def linear(p, q):
 
 AMGM = problem([[[2, 0], [1, 1]], [[1, 1], [-2, 1]], [[0, 2], [1, 1]]])
 AMGM_TREE = sq(linear(1, -1))
+NEGATIVE = problem([[[1, 0], [1, 1]]])
+WITNESS = {"a": [-1, 1], "b": [0, 1]}
+CONFLICTS = ((Status.REFUTED, NEGATIVE, Status.THEOREM), (Status.THEOREM, AMGM, Status.REFUTED))
+
+
+def credulous(request):
+    """An unsound kernel: every proof proves and every point refutes."""
+    verdict = "PROVED" if request["evidence"]["kind"] == "proof" else "REFUTED"
+    return {"version": VERSION, "verdict": verdict, "status": "CHECKED", "rule": "credulous",
+            "dependencies": []}
+
+
+def unsound():
+    return mock.patch("src.rls.ontology.check_request", credulous)
+
+
+def decide(store, status, statement):
+    if status is Status.THEOREM:
+        return store.prove(statement, AMGM_TREE, source=Source.MODEL, round=0)
+    return store.refute(statement, WITNESS, source=Source.MODEL, round=0)
+
+
+def chained(lines):
+    """Recompute every line's head, as a forger who knows the log format would."""
+    head, forged = hashlib.sha256(b"").hexdigest(), []
+    for line in lines:
+        stored = json.loads(line)
+        head = hashlib.sha256((head + stored["id"]).encode()).hexdigest()
+        forged.append(json.dumps(dict(stored, head=head)))
+    return forged
 
 
 def conclusion(tree, bundle):
@@ -143,6 +175,30 @@ class Admission(unittest.TestCase):
             self.assertEqual(store.view().lemmas(), [])
             self.assertFalse(path.exists() and path.read_text())
 
+    def test_deciding_a_statement_both_ways_is_an_alarm(self):
+        for genuine, statement, forged in CONFLICTS:
+            with self.subTest(forged.value), tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "library.jsonl"
+                with unsound():
+                    forgery = decide(Store(replay=Replay()), forged, statement)
+                store = Store(path, replay=Replay())
+                first = decide(store, genuine, statement)
+                log = path.read_text()
+                with unsound(), self.assertRaises(Contradiction) as caught:
+                    decide(store, forged, statement)
+                for text in (first.id, forgery.id, "unsound"):
+                    self.assertIn(text, str(caught.exception))
+                self.assertEqual(store.view().records(), [first])
+                self.assertEqual(path.read_text(), log)
+
+    def test_conflict_with_a_stale_record_is_not_an_alarm(self):
+        for genuine, statement, forged in CONFLICTS:
+            store = Store(replay=Replay())
+            store.invalidate(decide(store, genuine, statement).id, "checker upgraded")
+            with unsound():
+                record = decide(store, forged, statement)
+            self.assertEqual(store.view().status(record.id), forged)
+
     def test_duplicate_theorem_is_refused(self):
         store = Store(replay=Replay())
         store.prove(AMGM, AMGM_TREE, source=Source.MODEL, round=0)
@@ -166,12 +222,10 @@ class Admission(unittest.TestCase):
 
     def test_refutation_needs_a_checked_counterexample(self):
         store = Store(replay=Replay())
-        negative = problem([[[1, 0], [1, 1]]])
-        record = store.refute(negative, {"a": [-1, 1], "b": [0, 1]},
-                              source=Source.MODEL, round=0)
+        record = store.refute(NEGATIVE, WITNESS, source=Source.MODEL, round=0)
         self.assertEqual(store.view().status(record.id), Status.REFUTED)
         with self.assertRaises(Refused):
-            store.refute(negative, {"a": [1, 1], "b": [0, 1]}, source=Source.MODEL, round=0)
+            store.refute(NEGATIVE, {"a": [1, 1], "b": [0, 1]}, source=Source.MODEL, round=0)
         with self.assertRaises(Refused):
             store.refute(AMGM, {"a": [1, 1], "b": [5, 1]}, source=Source.MODEL, round=0)
 
@@ -306,8 +360,7 @@ class Persistence(unittest.TestCase):
         ids = admit(store, library)
         store.add(Status.OBSERVATION, {"numeric": "min 0.25"}, {"samples": 100},
                   source=Source.GENERATOR, round=0, dependencies=[ids[0]])
-        store.refute(problem([[[1, 0], [1, 1]]]), {"a": [-1, 1], "b": [0, 1]},
-                     source=Source.MODEL, round=0)
+        store.refute(NEGATIVE, WITNESS, source=Source.MODEL, round=0)
         store.invalidate(ids[rng.randrange(len(ids))], "premise changed")
         return store
 
@@ -343,15 +396,67 @@ class Persistence(unittest.TestCase):
 
     def test_forged_theorem_with_matching_id_is_rejected(self):
         store = Store(self.path, replay=Replay())
-        store.add(Status.CONJECTURE, problem([[[1, 0], [1, 1]]]), {"kind": "proof",
-                  "tree": AMGM_TREE}, source=Source.MODEL, round=0)
+        store.add(Status.CONJECTURE, NEGATIVE, {"kind": "proof", "tree": AMGM_TREE},
+                  source=Source.MODEL, round=0)
         entry = dict(json.loads(self.lines()[0])["entry"], status="THEOREM")
         canonical = json.dumps(entry, sort_keys=True, separators=(",", ":"))
-        self.write([json.dumps({"id": hashlib.sha256(canonical.encode()).hexdigest(),
-                                "entry": entry})])
+        self.write(chained([json.dumps({"id": hashlib.sha256(canonical.encode()).hexdigest(),
+                                        "entry": entry})]))
         with self.assertRaises(Tampered) as caught:
             Store(self.path, replay=Replay())
         self.assertIn("line 1", str(caught.exception))
+        self.assertIn("kernel did not prove", str(caught.exception))
+
+    def test_moved_dropped_or_inserted_line_is_rejected(self):
+        self.populated()
+        lines = self.lines()
+        other = Store(self.path.with_name("other.jsonl"), replay=Replay())
+        other.add(Status.CONJECTURE, {"foreign": True}, {}, source=Source.MODEL, round=0)
+        foreign = other.path.read_text().splitlines()[0]
+        observation = LIBRARY_SIZE
+        edits = {"swap": [*lines[:observation], lines[observation + 1], lines[observation],
+                          *lines[observation + 2:]],
+                 "drop": [*lines[:observation], *lines[observation + 1:]],
+                 "insert": [*lines[:observation], foreign, *lines[observation:]]}
+        for name, edited in edits.items():
+            with self.subTest(name):
+                self.write(edited)
+                with self.assertRaises(Tampered) as caught:
+                    Store(self.path, replay=Replay())
+                self.assertIn(f"line {observation + 1} of", str(caught.exception))
+
+    def test_truncated_or_rewritten_log_fails_its_anchor(self):
+        anchor = self.populated().freeze()
+        lines = self.lines()
+        rewritten = chained([*lines[:LIBRARY_SIZE], *lines[LIBRARY_SIZE + 1:]])
+        for edited in [*(lines[:kept] for kept in range(len(lines))), rewritten]:
+            self.write(edited)
+            with self.assertRaises(Tampered) as caught:
+                Store(self.path, replay=Replay(), anchor=anchor)
+            self.assertIn("truncated or rewritten", str(caught.exception))
+            self.assertIn(anchor, str(caught.exception))
+        self.path.unlink()
+        with self.assertRaises(Tampered) as caught:
+            Store(self.path, replay=Replay(), anchor=anchor)
+        self.assertIn(anchor, str(caught.exception))
+
+    def test_anchor_admits_a_log_that_grew(self):
+        store = self.populated()
+        anchor = store.freeze()
+        self.assertEqual(Store(self.path, replay=Replay(), anchor=anchor).freeze(), anchor)
+        store.add(Status.CONJECTURE, {"later": "round"}, {}, source=Source.MODEL, round=1)
+        self.assertEqual(Store(self.path, replay=Replay(), anchor=anchor).freeze(),
+                         store.freeze())
+
+    def test_contradiction_in_a_log_is_an_alarm(self):
+        store = Store(self.path, replay=Replay())
+        store.invalidate(decide(store, Status.REFUTED, NEGATIVE).id, "checker upgraded")
+        with unsound():
+            decide(store, Status.THEOREM, NEGATIVE)
+        refutation, _, theorem = self.lines()
+        self.write(chained([refutation, theorem]))
+        with unsound(), self.assertRaises(Contradiction):
+            Store(self.path, replay=Replay())
 
     def test_reordered_and_truncated_lines_are_rejected(self):
         self.populated()

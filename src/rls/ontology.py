@@ -3,6 +3,13 @@
 Statuses and their use policy follow docs/design/2026-12-22-ananta-end-to-end-design.md §5.
 A record's id is the SHA-256 of its canonical JSON. Staleness and ablation are derived
 from the log, never written into earlier records.
+
+Each log line is the canonical JSON of an entry, its id and `head`, the chain head after it:
+the SHA-256 of the previous head followed by the id, starting from the SHA-256 of nothing.
+Loading recomputes the chain and rejects a line moved, dropped or inserted without rewriting
+the heads after it. The chain has no key, so a log cut at a line boundary or rewritten with
+fresh heads still loads; to catch those, record `freeze()` outside the file and pass it back
+as `anchor`.
 """
 
 import hashlib
@@ -65,7 +72,11 @@ class Disagreement(RuntimeError):
 
 
 class Tampered(ValueError):
-    """A persisted line does not hash to its id or would not be admitted today."""
+    """The log on disk was altered, or a line in it would not be admitted today."""
+
+
+class Contradiction(RuntimeError):
+    """A statement would be both an active THEOREM and REFUTED, so a checker is unsound."""
 
 
 class Replay(Protocol):
@@ -91,6 +102,15 @@ def _canonical(value) -> str:
 
 def _digest(entry: dict) -> str:
     return hashlib.sha256(_canonical(entry).encode()).hexdigest()
+
+
+def _chain(head: str, identifier: str) -> str:
+    return hashlib.sha256((head + identifier).encode()).hexdigest()
+
+
+def _contradiction(theorem: str, refutation: str) -> Contradiction:
+    return Contradiction(f"THEOREM {theorem} and REFUTED {refutation} decide one statement both "
+                         "ways: a checker is unsound")
 
 
 @dataclass(frozen=True)
@@ -195,8 +215,12 @@ class View:
                                             if isinstance(e, Invalidation)))
         removed = _dependents(records, hidden)
         self._records = {i: r for i, r in records.items() if i not in removed}
-        self._theorems = {lemma_id(r.statement): i for i, r in self._records.items()
-                          if self.status(i) is Status.THEOREM}
+        self._theorems = self._active(Status.THEOREM)
+        self._refutations = self._active(Status.REFUTED)
+
+    def _active(self, status: Status) -> dict[str, str]:
+        return {lemma_id(r.statement): i for i, r in self._records.items()
+                if self.status(i) is status}
 
     def __contains__(self, identifier: str) -> bool:
         return identifier in self._records
@@ -233,7 +257,11 @@ class View:
                 for i, r in self._records.items() if i in chosen]
 
     def admit(self, entry: Entry) -> dict | None:
-        """Raise Refused unless `entry` may follow this view; return a THEOREM's request."""
+        """Raise Refused unless `entry` may follow this view; return a THEOREM's request.
+
+        Raise Contradiction if the kernel proves a statement that has an active REFUTED record,
+        or refutes one that has an active THEOREM.
+        """
         if isinstance(entry, Invalidation):
             if entry.target not in self:
                 raise Refused(f"cannot invalidate unknown record {entry.target}")
@@ -256,6 +284,9 @@ class View:
         result = check_request(request)
         if record.evidence.get("kind") != "counterexample" or result["verdict"] != "REFUTED":
             raise Refused(f"kernel did not refute: {result['status']} {result['rule']}")
+        theorem = self._theorems.get(lemma_id(record.statement))
+        if theorem is not None:
+            raise _contradiction(theorem, record.id)
         if record.dependencies:
             raise Refused("a refutation rests on its counterexample alone")
 
@@ -270,6 +301,8 @@ class View:
         if result["verdict"] != "PROVED":
             raise Refused(f"kernel did not prove: {result['status']} {result['rule']}")
         statement = lemma_id(record.statement)
+        if statement in self._refutations:
+            raise _contradiction(record.id, self._refutations[statement])
         if statement in self._theorems:
             raise Refused(f"statement {statement} is already an active THEOREM")
         if sorted(map(self.theorem, result["dependencies"])) != list(record.dependencies):
@@ -278,24 +311,35 @@ class View:
 
 
 class Store:
-    """Append-only library; `path` is a JSONL log replayed and re-checked on open."""
+    """Append-only library; `path` is a JSONL log replayed and re-checked on open.
 
-    def __init__(self, path: Path | None = None, *, replay: Replay):
+    `anchor` is a `freeze()` head recorded outside the log. Opening raises Tampered unless the
+    log's chain passes through it: the log may have grown since, but every line up to the
+    anchor must be intact.
+    """
+
+    def __init__(self, path: Path | None = None, *, replay: Replay, anchor: str | None = None):
         self.path, self.replay = path, replay
         self._entries: list[Entry] = []
         self._snapshots = {GENESIS: 0}
         self._head = GENESIS
         if path is not None and path.exists():
             self._load(path)
+        if anchor is not None and anchor not in self._snapshots:
+            raise Tampered(f"{path} never reaches anchor {anchor}: the log was truncated or "
+                           "rewritten")
 
     def _load(self, path: Path) -> None:
         for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             try:
                 stored = json.loads(line)
-                fields(stored, ("id", "entry"), "line")
+                fields(stored, ("id", "entry", "head"), "line")
                 entry = _parse(stored["entry"])
                 if entry.id != stored["id"]:
                     raise ValueError("id does not match content")
+                if stored["head"] != _chain(self._head, entry.id):
+                    raise ValueError("head does not continue the chain: a line was moved, "
+                                     "dropped or inserted")
                 self._append(entry, fresh=False)
             except (ValueError, Refused) as exc:
                 raise Tampered(f"line {number} of {path}: {exc}") from exc
@@ -307,12 +351,14 @@ class Store:
         if fresh and request is not None and not self.replay(request):
             raise Disagreement(f"kernel proved {lemma_id(request['problem'])} but replay "
                                f"{self.replay.version} rejected it")
+        head = _chain(self._head, entry.id)
         if fresh and self.path is not None:
+            line = _canonical({"id": entry.id, "entry": entry.entry(), "head": head})
             with self.path.open("a", encoding="utf-8") as log:
-                log.write(_canonical({"id": entry.id, "entry": entry.entry()}) + "\n")
+                log.write(line + "\n")
         self._entries.append(entry)
-        self._head = hashlib.sha256((self._head + entry.id).encode()).hexdigest()
-        self._snapshots[self._head] = len(self._entries)
+        self._head = head
+        self._snapshots[head] = len(self._entries)
 
     def view(self) -> View:
         return View(tuple(self._entries))
