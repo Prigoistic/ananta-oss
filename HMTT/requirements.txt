@@ -1,12 +1,9 @@
 # HMTT Requirements
 
-# Core dependencies
-tokenizers>=0.13.0
+# tokenizers 1.x has no trainers module; 0.22-0.23 provide BpeTrainer and the ByteLevel pre-tokenizer/decoder.
+tokenizers>=0.22,<1.0
+regex>=2023.0.0
 
-# Optional dependencies (for enhanced functionality)
-regex>=2023.0.0  # Unicode-aware NL tokenization
-pytest>=7.0.0    # Testing
-
-# Tree-sitter support (optional, for AST-based code tokenization)
-# tree-sitter>=0.20.0
-# tree-sitter-python>=0.20.0
+# Testing
+pytest>=7.0.0
+hypothesis>=6.0.0

@@ -1,294 +1,261 @@
-"""
-Unit tests for HMTT (Hybrid Math-Text Tokenizer).
-
-Tests all components: partitioning, tokenization, training, and evaluation.
-"""
-
-import pytest
+import json
 import sys
 from pathlib import Path
 
-# Add HMTT to path
+import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
+from tokenizers.pre_tokenizers import ByteLevel
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from HMTT.preprocessing.partitioner import TextPartitioner, partition_text
-from HMTT.preprocessing.math_tokenizer import MathTokenizer
-from HMTT.preprocessing.code_tokenizer import CodeTokenizer
-from HMTT.preprocessing.nl_tokenizer import NLTokenizer
-from HMTT.training.corpus_builder import CorpusBuilder
 from HMTT.evaluation.tfs_metric import TFSEvaluator, compute_tfs
+from HMTT.inference.decoder import HMTTDecoder
+from HMTT.inference.encoder import HMTTEncoder
+from HMTT.preprocessing.code_tokenizer import CodeTokenizer
+from HMTT.preprocessing.math_tokenizer import MathTokenizer
+from HMTT.preprocessing.nl_tokenizer import NLTokenizer
+from HMTT.preprocessing.partitioner import TextPartitioner
+from HMTT.training.corpus_builder import CorpusBuilder
+from HMTT.training.vocab_trainer import VocabTrainer
+
+COLLISION_PAIRS = [
+    ("$x$ costs", "x costs"),
+    ("$a$ $b$", "$a$$b$"),
+    ("a\nb", "a b"),
+    ("```python\nprint(1)\n```", "print(1)"),
+    (
+        "```python\nif a:\n    b = 1\nc = 2\n```",
+        "```python\nif a:\n    b = 1\n    c = 2\n```",
+    ),
+    ("café", "caf"),
+    ("is_prime", "is prime"),
+    ("x = α", "x = "),
+]
+
+FRAGMENTS = [
+    "$", "$$", "`", "```", "```python\n", "\n```", "\\[", "\\]",
+    "\\begin{equation}", "\\end{equation}", "\\frac{a}{b}", "x_i^{(t)}", "\\$",
+    "$5 and $10", "def f(x):\n    return x // 2  # floor\n", '"""doc"""', "'s",
+    " ", "  ", "    ", "\n", "\t", "\r\n", "é", "😀", "∮", "123456789", "3.14",
+    "<s>", "</s>", "<unk>", "⟨s⟩", '`"⟨s⟩"`', "\x00",
+]
+
+mixed_text = st.lists(st.one_of(st.text(), st.sampled_from(FRAGMENTS)), max_size=12).map("".join)
+
+TRAINING_DOCS = [
+    "The equation $x^2 + y^2 = r^2$ describes a circle of radius r.",
+    "Here is the code:\n```python\ndef square(x):\n    return x * x\n```\nIt returns the square.",
+    "Consider $$\\int_0^1 x^2 dx = \\frac{1}{3}$$ and the sum $\\sum_{i=1}^n i$.",
+    "It costs $5 and $10 today, so `total = a + b` is cheap.",
+    "Unicode: café, naïve, α → β, ∀x ∈ ℝ.\n\tTabbed line.\n",
+]
+
+
+@pytest.fixture(scope="module")
+def tokenizer_path(tmp_path_factory):
+    corpus = [doc for i in range(20) for doc in TRAINING_DOCS] + [
+        f"Example {i}: $x_{i} = {i * 37}$ and ```python\nprint({i})\n```" for i in range(60)
+    ]
+    assert len("".join(corpus).encode()) > 4096
+    path = tmp_path_factory.mktemp("tok") / "tokenizer.json"
+    trainer = VocabTrainer(vocab_size=400, min_frequency=2)
+    trainer.train_from_iterator(CorpusBuilder().process_documents(corpus), str(path))
+    return str(path)
+
+
+@pytest.fixture(scope="module")
+def encoder(tokenizer_path):
+    return HMTTEncoder(tokenizer_path)
+
+
+@pytest.fixture(scope="module")
+def decoder(tokenizer_path):
+    return HMTTDecoder(tokenizer_path)
+
+
+class TestLosslessPretokenization:
+    @pytest.mark.parametrize("a,b", COLLISION_PAIRS)
+    def test_distinct_inputs_get_distinct_pretokens(self, a, b):
+        builder = CorpusBuilder()
+        assert builder.process_document(a) != builder.process_document(b)
+
+    @given(mixed_text)
+    @settings(max_examples=500, deadline=None)
+    @example("")
+    @example("It costs $5 and $10 today.")
+    @example("Cost `$5` and $x$ here")
+    def test_pretokens_concatenate_to_input(self, text):
+        assert "".join(CorpusBuilder().process_document(text)) == text
+
+    def test_pretokenization_is_stateless(self):
+        code = CodeTokenizer()
+        code.tokenize("total = count + value")
+        assert code.is_identifier("total")
+
+
+class TestTrainedTokenizer:
+    @given(mixed_text)
+    @settings(max_examples=300, deadline=None)
+    @example("")
+    @example("Unseen: ∮ and 😀.")
+    @example("A rare number $987654321$ once.")
+    def test_decode_inverts_encode(self, encoder, decoder, text):
+        assert decoder.decode(encoder.encode(text)) == text
+
+    @pytest.mark.parametrize("a,b", COLLISION_PAIRS)
+    def test_distinct_inputs_get_distinct_ids(self, encoder, a, b):
+        assert encoder.encode(a) != encoder.encode(b)
+
+    def test_special_token_text_round_trips(self, encoder, decoder):
+        for special in VocabTrainer.SPECIAL_TOKENS:
+            text = f'`s = "{special}"`'
+            assert decoder.decode(encoder.encode(text)) == text
+
+    def test_special_tokens_are_unreachable_by_byte_level_merges(self):
+        alphabet = set(ByteLevel.alphabet())
+        assert all(set(token) - alphabet for token in VocabTrainer.SPECIAL_TOKENS)
+
+    def test_offsets_index_the_input(self, encoder):
+        text = "Calc $\\frac{a}{b}$:\n```python\n    x = 1\n```"
+        ids, offsets = encoder.encode_with_offsets(text)
+        assert len(ids) == len(offsets)
+        assert "".join(text[s:e] for s, e in offsets) == text
+
+    def test_tokenize_text_concatenates_to_input(self, encoder):
+        text = "Unseen: ∮ and 😀 in $x^2$."
+        assert "".join(encoder.tokenize_text(text)) == text
+
+    def test_train_from_corpus_file(self, tmp_path, decoder):
+        corpus_path = tmp_path / "corpus.jsonl"
+        CorpusBuilder().build_corpus(TRAINING_DOCS * 10, str(corpus_path))
+        first = json.loads(corpus_path.read_text(encoding="utf-8").splitlines()[0])
+        assert "".join(first) == TRAINING_DOCS[0]
+        out = tmp_path / "tok.json"
+        VocabTrainer(vocab_size=300, min_frequency=2).train([str(corpus_path)], str(out))
+        text = TRAINING_DOCS[1]
+        assert HMTTDecoder(str(out)).decode(HMTTEncoder(str(out)).encode(text)) == text
 
 
 class TestPartitioner:
-    """Tests for text partitioning."""
-    
     def test_partition_math_inline(self):
-        """Test inline math detection."""
-        text = "The equation $x^2 + y^2 = r^2$ is a circle."
-        partitioner = TextPartitioner()
-        regions = partitioner.partition(text)
-        
-        assert len(regions) == 3
-        assert regions[0].type == "nl"
-        assert regions[1].type == "math"
-        assert regions[2].type == "nl"
-        assert "x^2 + y^2 = r^2" in regions[1].text
-    
+        regions = TextPartitioner().partition("The equation $x^2 + y^2 = r^2$ is a circle.")
+        assert [r.type for r in regions] == ["nl", "delim", "math", "delim", "nl"]
+        assert regions[2].text == "x^2 + y^2 = r^2"
+
     def test_partition_math_display(self):
-        """Test display math detection."""
-        text = "Consider the equation: $$\\int_0^1 x^2 dx = \\frac{1}{3}$$"
-        partitioner = TextPartitioner()
-        regions = partitioner.partition(text)
-        
-        # Should have NL and MATH regions
-        math_regions = [r for r in regions if r.type == "math"]
-        assert len(math_regions) >= 1
-    
+        regions = TextPartitioner().partition(
+            "Consider the equation: $$\\int_0^1 x^2 dx = \\frac{1}{3}$$"
+        )
+        assert [r.text for r in regions if r.type == "delim"] == ["$$", "$$"]
+
     def test_partition_code_block(self):
-        """Test code block detection."""
-        text = """Here is some code:
-```python
-def hello():
-    print("Hello, world!")
-```
-That's it."""
-        partitioner = TextPartitioner()
-        regions = partitioner.partition(text)
-        
-        code_regions = [r for r in regions if r.type == "code"]
-        assert len(code_regions) >= 1
-        assert "def hello" in code_regions[0].text
-    
-    def test_partition_mixed(self):
-        """Test mixed content."""
-        text = "Calculate $\\sum_{i=1}^n i$ using ```python sum(range(n+1))```"
-        partitioner = TextPartitioner()
-        regions = partitioner.partition(text)
-        
-        math_regions = [r for r in regions if r.type == "math"]
-        code_regions = [r for r in regions if r.type == "code"]
-        
-        assert len(math_regions) >= 1
-        assert len(code_regions) >= 1
+        text = '```python\ndef hello():\n    print("Hello, world!")\n```'
+        regions = TextPartitioner().partition("Here is some code:\n" + text + "\nThat's it.")
+        assert [r.text for r in regions if r.type == "delim"] == ["```python\n", "\n```"]
+        assert [r.text for r in regions if r.type == "code"] == [
+            'def hello():\n    print("Hello, world!")'
+        ]
+
+    def test_partition_keeps_whitespace_gaps(self):
+        regions = TextPartitioner().partition("$a$ $b$")
+        assert "".join(r.text for r in regions) == "$a$ $b$"
+        assert [r.type for r in regions].count("nl") == 1
 
 
 class TestMathTokenizer:
-    """Tests for math tokenization."""
-    
     def test_tokenize_latex_command(self):
-        """Test LaTeX command tokenization."""
-        tokenizer = MathTokenizer()
-        tokens = tokenizer.tokenize(r"\frac{1}{2}")
-        
-        assert r"\frac" in tokens
-        assert "{1}" in tokens
-        assert "{2}" in tokens
-    
-    def test_tokenize_variable_subscript(self):
-        """Test variable with subscript."""
-        tokenizer = MathTokenizer()
-        tokens = tokenizer.tokenize("x_i")
-        
-        # Should keep x_i together
-        assert any("x_i" in t or ("x" in tokens and "_" in tokens and "i" in tokens) for t in tokens)
-    
+        tokens = MathTokenizer().tokenize(r"\frac{1}{2}")
+        assert tokens == [r"\frac", "{1}", "{2}"]
+
+    def test_tokenize_keeps_whitespace(self):
+        assert MathTokenizer().tokenize("a + b") == ["a", " ", "+", " ", "b"]
+
     def test_tokenize_number(self):
-        """Test number tokenization."""
-        tokenizer = MathTokenizer()
-        tokens = tokenizer.tokenize("3.14159")
-        
-        # Number should be atomic
-        assert "3.14159" in tokens
-    
-    def test_tokenize_operators(self):
-        """Test operator tokenization."""
-        tokenizer = MathTokenizer()
-        tokens = tokenizer.tokenize("a + b - c")
-        
-        assert "+" in tokens
-        assert "-" in tokens
-    
+        assert "3.14159" in MathTokenizer().tokenize("3.14159")
+
     def test_is_atomic(self):
-        """Test atomic token detection."""
         tokenizer = MathTokenizer()
-        
         assert tokenizer.is_atomic(r"\alpha")
         assert tokenizer.is_atomic("123")
         assert tokenizer.is_atomic("x_i")
 
 
 class TestCodeTokenizer:
-    """Tests for code tokenization."""
-    
     def test_tokenize_python(self):
-        """Test Python code tokenization."""
-        tokenizer = CodeTokenizer(language="python")
-        tokens = tokenizer.tokenize("def hello():")
-        
-        assert "def" in tokens
-        assert "hello" in tokens
-        assert "(" in tokens
-        assert ")" in tokens
-        assert ":" in tokens
-    
-    def test_tokenize_number(self):
-        """Test number tokenization in code."""
-        tokenizer = CodeTokenizer()
-        tokens = tokenizer.tokenize("x = 42")
-        
-        assert "42" in tokens
-    
+        tokens = CodeTokenizer().tokenize("def hello():")
+        assert tokens == ["def", " ", "hello", "(", ")", ":"]
+
+    def test_tokenize_keeps_indentation(self):
+        assert CodeTokenizer().tokenize("if a:\n    b") == ["if", " ", "a", ":", "\n    ", "b"]
+
     def test_tokenize_string(self):
-        """Test string literal tokenization."""
-        tokenizer = CodeTokenizer()
-        tokens = tokenizer.tokenize('s = "hello"')
-        
-        string_tokens = [t for t in tokens if "hello" in t]
-        assert len(string_tokens) == 1
-    
+        tokens = CodeTokenizer().tokenize('s = "hello"')
+        assert [t for t in tokens if "hello" in t] == ['"hello"']
+
     def test_is_keyword(self):
-        """Test keyword detection."""
         tokenizer = CodeTokenizer()
-        
         assert tokenizer.is_keyword("def")
         assert tokenizer.is_keyword("class")
         assert not tokenizer.is_keyword("hello")
-    
+
     def test_is_literal(self):
-        """Test literal detection."""
         tokenizer = CodeTokenizer()
-        
         assert tokenizer.is_literal("123")
         assert tokenizer.is_literal('"hello"')
 
 
 class TestNLTokenizer:
-    """Tests for natural language tokenization."""
-    
-    def test_tokenize_simple(self):
-        """Test simple tokenization."""
-        tokenizer = NLTokenizer(use_unicode=False)
-        tokens = tokenizer.tokenize("Hello, world!")
-        
-        assert "Hello" in tokens or "hello" in [t.lower() for t in tokens]
-        assert "world" in tokens or "world" in [t.lower() for t in tokens]
-    
-    def test_tokenize_contractions(self):
-        """Test contraction handling."""
-        tokenizer = NLTokenizer(use_unicode=False)
-        tokens = tokenizer.tokenize("don't")
-        
-        # Should handle contractions
-        assert len(tokens) >= 1
-    
+    def test_tokenize_attaches_leading_space(self):
+        assert NLTokenizer().tokenize("Hello, world!") == ["Hello", ",", " world", "!"]
+
+    def test_tokenize_keeps_newlines_and_unicode(self):
+        tokens = NLTokenizer().tokenize("café\n\nis_prime")
+        assert tokens == ["café", "\n", "\n", "is", "_", "prime"]
+
     def test_is_number(self):
-        """Test number detection."""
         tokenizer = NLTokenizer()
-        
         assert tokenizer.is_number("123")
         assert tokenizer.is_number("3.14")
         assert not tokenizer.is_number("hello")
-    
+
     def test_is_punctuation(self):
-        """Test punctuation detection."""
         tokenizer = NLTokenizer()
-        
         assert tokenizer.is_punctuation(".")
         assert tokenizer.is_punctuation("!")
         assert not tokenizer.is_punctuation("hello")
 
 
-class TestCorpusBuilder:
-    """Tests for corpus building."""
-    
-    def test_process_document(self):
-        """Test document processing."""
-        builder = CorpusBuilder()
-        text = "Calculate $x^2$ using ```python x**2```"
-        tokens = builder.process_document(text)
-        
-        assert len(tokens) > 0
-        assert isinstance(tokens, list)
-        assert all(isinstance(t, str) for t in tokens)
-    
-    def test_process_documents(self):
-        """Test batch document processing."""
-        builder = CorpusBuilder()
-        documents = [
-            "First document with $math$",
-            "Second document with ```code```"
-        ]
-        results = builder.process_documents(documents)
-        
-        assert len(results) == 2
-        assert all(isinstance(r, list) for r in results)
-
-
 class TestTFSMetric:
-    """Tests for TFS metric."""
-    
-    def test_compute_tfs_perfect(self):
-        """Test TFS with perfect tokenization."""
-        text = "hello world"
-        tokens = ["hello", " ", "world"]
-        
-        metrics = compute_tfs(text, tokens)
-        
-        assert metrics.tfs_score >= 0.0
-        assert metrics.tfs_score <= 1.0
-    
+    def test_compute_tfs_whole_number(self):
+        metrics = compute_tfs("The number 123 is here", ["The", " number", " 123", " is", " here"])
+        assert metrics.atomic_splits == 0
+
     def test_compute_tfs_split_number(self):
-        """Test TFS with split number."""
         text = "The number 123 is here"
         tokens = ["The", " ", "number", " ", "1", "2", "3", " ", "is", " ", "here"]
-        
         metrics = compute_tfs(text, tokens)
-        
-        # Should have lower score due to split number
-        assert metrics.atomic_splits > 0
-    
+        assert metrics.atomic_splits == 1
+        assert metrics.tfs_score < 1.0
+
     def test_compute_tfs_latex(self):
-        """Test TFS with LaTeX."""
         text = r"The command \alpha is Greek"
-        tokens = [r"The", " ", "command", " ", r"\alpha", " ", "is", " ", "Greek"]
-        
-        metrics = compute_tfs(text, tokens)
-        
-        # Should preserve LaTeX command
-        assert metrics.tfs_score > 0.5
-    
+        tokens = ["The", " ", "command", " ", r"\alpha", " ", "is", " ", "Greek"]
+        assert compute_tfs(text, tokens).atomic_splits == 0
+        split = ["The", " ", "command", " ", r"\al", "pha", " ", "is", " ", "Greek"]
+        assert compute_tfs(text, split).atomic_splits == 1
+
+    def test_compute_tfs_rejects_lossy_tokens(self):
+        with pytest.raises(ValueError, match="concatenate"):
+            compute_tfs("hello world", ["hello", "world"])
+
     def test_evaluator(self):
-        """Test TFS evaluator."""
-        evaluator = TFSEvaluator()
-        
-        text = "Test text with $x^2$"
-        tokens = ["Test", " ", "text", " ", "with", " ", "x", "^", "2"]
-        
-        metrics = evaluator.compute_tfs(text, tokens)
-        
-        assert isinstance(metrics.tfs_score, float)
+        tokens = ["Test", " ", "text", " ", "with", " ", "$", "x", "^", "2", "$"]
+        metrics = TFSEvaluator().compute_tfs("Test text with $x^2$", tokens)
         assert metrics.total_tokens == len(tokens)
 
 
-def test_integration():
-    """Integration test: full pipeline."""
-    # Create sample text
-    text = "Calculate the sum $\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$ using Python: ```python sum(range(n+1))```"
-    
-    # Partition
-    partitioner = TextPartitioner()
-    regions = partitioner.partition(text)
-    assert len(regions) > 0
-    
-    # Build corpus
-    builder = CorpusBuilder()
-    tokens = builder.process_document(text)
-    assert len(tokens) > 0
-    
-    # Evaluate
-    metrics = compute_tfs(text, tokens)
-    assert metrics.tfs_score >= 0.0
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])
+def test_corpus_builder_feeds_tfs():
+    text = "Calculate $\\sum_{i=1}^n i = \\frac{n(n+1)}{2}$ using ```python sum(range(n+1))```"
+    tokens = CorpusBuilder().process_document(text)
+    assert compute_tfs(text, tokens).total_tokens == len(tokens)
