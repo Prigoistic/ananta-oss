@@ -6,16 +6,17 @@ judged every answer.
 
 ## Reproduce
 
-Python 3.12 with `src/baselines/requirements.txt`; the factorization probe also needs
-`sympy==1.14.0`.
+Python 3.12 with `src/baselines/requirements.txt`. The runs name their four baselines, because
+`run` defaults to every registered baseline, which now includes B2's `lemma` and `lemma_all`.
 
 ```bash
 OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
-    --repeat-timing 1 --out experiments/rls_hard/runs/seed0
+    --repeat-timing 1 --baselines sdp_full sdp_newton enumerate refute \
+    --out experiments/rls_hard/runs/seed0
 OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 1 --per-family 8 --cap 20 \
-    --out experiments/rls_hard/runs/seed1
+    --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed1
 OMP_NUM_THREADS=1 python -m src.evaluation.sos_bench run --seed 2 --per-family 8 --cap 20 \
-    --out experiments/rls_hard/runs/seed2
+    --baselines sdp_full sdp_newton enumerate refute --out experiments/rls_hard/runs/seed2
 python -m src.evaluation.sos_bench report --cap 20 --out experiments/rls_hard \
     experiments/rls_hard/runs/seed0 experiments/rls_hard/runs/seed1 experiments/rls_hard/runs/seed2
 ```
@@ -92,9 +93,15 @@ the substitution's own linear forms. That held for 72 of 72 items, at most 14 ms
 (`lemma_factor_probe.py`).
 
 A classical solver could therefore factor, recover the substitution, and prove the base form by
-SDP, which these baselines already do for the untransformed forms. It would likely solve those
-three families [inferred; not built]. Until it runs, tiers A–C are hard for lemma-free SDP, not
-shown hard for classical methods.
+SDP, which these baselines already do for the untransformed forms. B2 built that solver and the
+prediction held [measured, [`lemma_baseline/README.md`](lemma_baseline/README.md)]:
+- Citing only the training lemmas, it solves A.affine and B.product, 24/24 each.
+- With the Robinson lemma added, it also solves C.robinson_affine, 24/24.
+- Every attempt ended within 54 ms.
+
+So A.affine, B.product and C.robinson_affine are hard only for lemma-free solvers. Over all six
+baselines at the cap, these stay hard: B.sum 2/24, B.substitution 1/24, and projective images at
+heights 2–3 (A.proj 0/12, C.robinson_proj 0/14).
 
 **2. Not yet replayed in Lean.** The design requires Python and Lean to agree on every item, and
 no item has been replayed. The splits also do not yet hold out multiplier degrees.
