@@ -11,9 +11,10 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from .tokens import CONTEXT, DIAGNOSTICS, KINDS, MAX_PLACE, MAX_TERM, VOCAB
+from .tokens import CONTEXT, DIAGNOSTICS, INDEX, KINDS, MAX_PLACE, MAX_TERM, VOCAB, channel
 
 SIZES = 8
+IGNORE = -100
 
 
 @dataclass(frozen=True)
@@ -34,6 +35,17 @@ class Auxiliary:
     code: Tensor
     size: Tensor
     sign: Tensor
+
+
+@dataclass(frozen=True)
+class Batch:
+    """Examples side by side on the CPU, right-padded with [PAD]: token ids [B, T], their
+    channel `lanes` [B, T, 3], and `targets` [B, T], which hold the next token at every
+    position that predicts an action token and IGNORE everywhere else."""
+
+    tokens: Tensor
+    lanes: Tensor
+    targets: Tensor
 
 
 class _Block(nn.Module):
@@ -74,6 +86,8 @@ class Model(nn.Module):
         self.code_head = nn.Linear(width, len(DIAGNOSTICS))
         self.size_head = nn.Linear(width, SIZES)
         self.sign_head = nn.Linear(width, 1)
+        for table in (self.token, self.kind, self.term, self.place, self.position, self.budget):
+            nn.init.normal_(table.weight, std=0.02)
 
     def forward(self, tokens, lanes, past=None):
         """Hidden states [B, T, width] for token ids [B, T] with their channel `lanes`
@@ -114,3 +128,26 @@ class Model(nn.Module):
     def auxiliary(self, hidden) -> Auxiliary:
         return Auxiliary(self.code_head(hidden), self.size_head(hidden),
                          self.sign_head(hidden).squeeze(-1))
+
+
+def collate(examples) -> Batch:
+    """A batch of examples, each with `tokens`, a state then its action through [END], and
+    `start`, the index of the action's first token."""
+    length = max(len(example.tokens) for example in examples)
+    tokens = torch.full((len(examples), length), INDEX["[PAD]"])
+    lanes = torch.zeros(len(examples), length, 3, dtype=torch.long)
+    targets = torch.full((len(examples), length), IGNORE)
+    for row, example in enumerate(examples):
+        size = len(example.tokens)
+        tokens[row, :size] = torch.tensor([INDEX[token] for token in example.tokens])
+        lanes[row, :size] = torch.tensor(channel(example.tokens))
+        targets[row, example.start - 1:size - 1] = tokens[row, example.start:size]
+    return Batch(tokens, lanes, targets)
+
+
+def policy_loss(model: Model, batch: Batch) -> Tensor:
+    """The mean cross-entropy of the action tokens, on the model's device."""
+    device = next(model.parameters()).device
+    hidden, _ = model(batch.tokens.to(device), batch.lanes.to(device))
+    return F.cross_entropy(model.policy(hidden).flatten(0, 1), batch.targets.to(device).flatten(),
+                           ignore_index=IGNORE)

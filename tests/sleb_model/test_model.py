@@ -1,7 +1,8 @@
-"""The SLEB model: a causal backbone with a cache, and the heads that read it."""
+"""The SLEB model: a causal backbone with a cache, its heads, and the loss on action tokens."""
 
+import math
 import unittest
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from itertools import pairwise
 
@@ -12,7 +13,7 @@ from ananta.rls.statement import statement
 from ananta.sleb.actions import Action
 from ananta.sleb.imitation import path
 from ananta.sleb.library import standard
-from ananta.sleb.model import Config, Model
+from ananta.sleb.model import Config, Model, collate, policy_loss
 from ananta.sleb.tokens import (
     DIAGNOSTICS,
     INDEX,
@@ -66,6 +67,13 @@ def inputs(*rows):
     """Rows of equal length as the model reads them: token ids [B, T] and lanes [B, T, 3]."""
     return (torch.tensor([[INDEX[token] for token in row] for row in rows]),
             torch.tensor([channel(row) for row in rows]))
+
+
+def with_another_digit(example, at) -> Example:
+    """`example` with the digit at `at` replaced by a different digit, which keeps every lane."""
+    tokens = list(example.tokens)
+    tokens[at] = "8" if tokens[at] == "7" else "7"
+    return replace(example, tokens=tuple(tokens))
 
 
 class Backbone(unittest.TestCase):
@@ -153,3 +161,47 @@ class Heads(unittest.TestCase):
         low, high = self.model.value(twins, torch.tensor([0, TINY.budgets - 1]))
         self.assertGreater((low - high).abs().max().item(), 1e-3)
         assert_close(self.model.value(self.hidden[:1], torch.tensor([TINY.budgets - 1]))[0], high)
+
+
+class Loss(unittest.TestCase):
+    def setUp(self):
+        torch.manual_seed(0)
+        self.model = Model(TINY)
+
+    def test_the_loss_is_the_mean_cross_entropy_of_the_action_tokens(self):
+        terms = []
+        for example in EXAMPLES[:3]:
+            hidden, _ = self.model(*inputs(example.tokens))
+            chances = self.model.policy(hidden)[0].log_softmax(dim=-1)
+            terms += [-chances[at - 1, INDEX[example.tokens[at]]]
+                      for at in range(example.start, len(example.tokens))]
+        assert_close(policy_loss(self.model, collate(EXAMPLES[:3])), torch.stack(terms).mean())
+
+    def test_a_state_token_reaches_the_loss_only_as_context(self):
+        """Without blocks a position reads its own token alone, so a changed state digit could
+        move the loss only by being a target."""
+        model = Model(replace(TINY, layers=0))
+        example = EXAMPLES[0]
+        loss = policy_loss(model, collate([example])).item()
+        digits = [at for at, token in enumerate(example.tokens) if token.isdigit()]
+        in_state, in_action = digits[0], digits[-1]
+        self.assertLess(in_state, example.start - 1)
+        self.assertGreaterEqual(in_action, example.start)
+        changed = policy_loss(model, collate([with_another_digit(example, in_state)])).item()
+        self.assertAlmostEqual(changed, loss, delta=2e-6)
+        changed = policy_loss(model, collate([with_another_digit(example, in_action)])).item()
+        self.assertGreater(abs(changed - loss), 1e-3)
+
+    def test_padding_never_changes_an_example_s_loss(self):
+        short, long = EXAMPLES[0], EXAMPLES[2]
+        batch = collate([short, long])
+        padding = batch.tokens[0, len(short.tokens):].tolist()
+        self.assertEqual(padding, [INDEX["[PAD]"]] * (len(long.tokens) - len(short.tokens)))
+        alone = [policy_loss(self.model, collate([example])) for example in (short, long)]
+        sizes = [len(example.tokens) - example.start for example in (short, long)]
+        expected = (sizes[0] * alone[0] + sizes[1] * alone[1]) / sum(sizes)
+        assert_close(policy_loss(self.model, batch), expected)
+
+    def test_an_untrained_policy_starts_near_the_uniform_loss(self):
+        loss = policy_loss(self.model, collate(EXAMPLES)).item()
+        self.assertAlmostEqual(loss, math.log(len(VOCAB)), delta=0.1)
