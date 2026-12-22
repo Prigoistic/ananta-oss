@@ -331,3 +331,26 @@ Next steps:
 - Build the lemma-aware baseline (B2) before any C5 claim on tiers A–C.
 - Replay the items in Lean once K2 lands (B3).
 - Add harder variants and the multiplier-degree holdout (B4).
+
+### 22 December 2026 · K2 and K3: Lean statements independent of the kernel
+
+**Change.** Every Lean theorem statement and lemma name now comes from `src/rls/lean_statement.py` (PR #8, stacked on #5). That module reads the raw request and imports only the standard library. Proofs are still rendered from the kernel's parse, so Lean checks a proof built from the kernel's view against a statement built without it. A request with no Lean statement is rejected before Lean runs. The tamper controls grow from one coefficient bump to six classes.
+
+| Check | Result |
+| --- | --- |
+| Full RLS suite with Lean at the branch tip, Python 3.11, standard library only | 83 tests OK, none skipped, 554 s [one run]; `--selfcheck` PASSED |
+| Two injected kernel bugs (`terms_of` drops the last term; `encode` flips the sign), each making the kernel PROVE 4 requests, one a forged lemma | Old replay: Lean accepts 3 of 4 under each bug. New replay: 0 of 4 [reproduced side by side] |
+| Six tamper classes over 23 requests: drop a term, add a term, change an exponent, swap two variables, scale by −3/2, claim 0 < P | 128/128 tampered blocks fail inside Lean; 23/23 honest blocks pass; Python returns UNKNOWN on all 105 request tampers |
+| Planted bugs in `lean_statement.py` | 5/5 caught by its tests (kernel import, unsorted canonical JSON, zero terms kept, duplicate variables, id check removed) |
+| CI-equivalent run per commit | 70, 79 and 83 tests OK, Lean tests skipped as on CI |
+
+**Review findings.**
+- **Our errata misdescribed the old code.** `lean.py` already rendered goal and lemma polynomials from the raw JSON. The kernel dependence was elsewhere:
+  - lemma theorems were named by the claimed id, which only the kernel checked;
+  - one renderer wrote both statement and proof;
+  - nothing independent validated the request.
+
+  Errata `rls.md` §C now says so.
+- **Header and proof still share one generated Lean file.** The proof renderer emits only fixed tactic names, integers and `v{i}`. Lean 4.38.0-rc2 ships `con-leche`, whose `--module --compare` mode checked statements between a challenge and a solution in a prototype. It accepted the honest pair, refused a changed coefficient, and refused a challenge on the untrusted path, at about 31 s per batch [one run]. It is not integrated.
+
+**Decision.** K2 and K3 are done pending review of PR #8. Merge order: #3, #6, #5, #8, #7, then #4. B3 (Lean replay of every RLS-Hard item) is unblocked.
