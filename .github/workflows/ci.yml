@@ -27,8 +27,8 @@ jobs:
           python-version: "3.12"
       - name: Install the pinned numerical stack
         run: python -m pip install -r src/baselines/requirements.txt
-      - name: Check the classical baselines against the kernel
-        run: python -m unittest tests.test_baselines -v
+      - name: Check the classical baselines and the benchmark report
+        run: python -m unittest tests.test_baselines tests.test_sos_bench -v
 
   test:
     runs-on: ubuntu-latest
