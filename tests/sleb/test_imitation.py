@@ -27,7 +27,7 @@ class RoundTrip(unittest.TestCase):
                 claim = statement(item.problem)
                 arity, goal = len(claim.variables), claim.target
                 actions = path(item.evidence["tree"], arity, self.library)
-                outcomes = replay(goal, arity, actions, self.library)
+                outcomes = replay(claim, actions, self.library)
                 self.assertEqual(len(outcomes), len(actions))
                 self.assertTrue(all(isinstance(o, Step) and not o.dead for o in outcomes))
                 diagnostic = None

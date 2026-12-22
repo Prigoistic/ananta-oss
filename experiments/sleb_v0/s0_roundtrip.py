@@ -3,9 +3,10 @@
     python experiments/sleb_v0/s0_roundtrip.py --out experiments/sleb_v0/s0_roundtrip.json
 
 Exits 1 if any certificate fails. It also measures what S1 and S2 are sized from: token lengths
-of states and actions, the time `apply` and the final kernel check take, and how many training
-items repeat an evaluation item. A state after the first action shows that action's diagnostic,
-residual included, so its length is the most a state along a path can need.
+of states and actions, the time `extend` takes on an open step and on a closing step (which
+includes the kernel's check of the whole path), the time of a separate final kernel check, and
+how many training items repeat an evaluation item. A state after the first action shows that
+action's diagnostic, residual included, so its length is the most a state along a path can need.
 """
 
 import argparse
@@ -22,7 +23,7 @@ from ananta.domains import sos
 from ananta.rls import VERSION, check_request
 from ananta.rls.statement import statement
 from ananta.sleb import imitation, tokens
-from ananta.sleb.actions import Step, apply, diagnose, evidence
+from ananta.sleb.actions import Step, diagnose, evidence, extend
 from ananta.sleb.library import standard
 
 EVALUATION_SEEDS = (0, 1, 2)
@@ -35,16 +36,21 @@ def _spread(values) -> dict:
 
 
 def round_trip(item, library) -> dict:
-    """One certificate through path, apply, tokens and the kernel, with its measurements."""
+    """One certificate through path, extend, tokens and the kernel, with its measurements."""
     claim = statement(item.problem)
     arity, goal = len(claim.variables), claim.target
     actions = imitation.path(item.evidence["tree"], arity, library)
     row = {"family": item.family, "id": item.id, "path": len(actions), "states": [],
-           "actions": [], "apply_ms": [], "places": [], "terms": [], "failure": None}
+           "actions": [], "open_ms": [], "closing_ms": [], "places": [], "terms": [],
+           "failure": None}
     steps, diagnostic = [], None
     for action in actions:
-        state = tokens.encode_state(library, goal, arity, diagnostic)
-        encoded = tokens.encode_action(action, arity)
+        try:
+            state = tokens.encode_state(library, goal, arity, diagnostic)
+            encoded = tokens.encode_action(action, arity)
+        except tokens.Overflow as exc:
+            row["failure"] = f"tokens overflow: {exc}"
+            return row
         if tokens.decode_action(encoded, arity) != action:
             row["failure"] = "action tokens do not round-trip"
             return row
@@ -55,13 +61,17 @@ def round_trip(item, library) -> dict:
         row["terms"].append(max(term for _, term, _ in lanes))
         row["places"].append(max(place for _, _, place in lanes))
         started = time.perf_counter()
-        outcome = apply(goal, arity, action, library)
-        row["apply_ms"].append(1000 * (time.perf_counter() - started))
+        outcome = extend(claim, steps, action, library)
+        elapsed = 1000 * (time.perf_counter() - started)
         if not isinstance(outcome, Step) or outcome.dead:
-            row["failure"] = f"apply gave {diagnose(outcome).code}"
+            row["failure"] = f"extend gave {diagnose(outcome).code}"
             return row
+        row["closing_ms" if outcome.closed else "open_ms"].append(elapsed)
         steps.append(outcome)
         goal, diagnostic = outcome.rest, diagnose(outcome)
+    if not steps[-1].closed:
+        row["failure"] = "the path does not close"
+        return row
     started = time.perf_counter()
     result = check_request({"version": VERSION, "problem": item.problem,
                             "evidence": evidence(steps, library)})
@@ -110,7 +120,8 @@ def main():
         "context": {"tokens": tokens.CONTEXT, "action_room": tokens.ACTION_ROOM,
                     "library_tokens": library_tokens, "vocabulary": len(tokens.VOCAB)},
         "families": families,
-        "apply_ms": _spread(ms for r in rows for ms in r["apply_ms"]),
+        "open_step_ms": _spread(ms for r in rows for ms in r["open_ms"]),
+        "closing_step_ms": _spread(ms for r in rows for ms in r["closing_ms"]),
         "kernel_check_ms": _spread(r["kernel_ms"] for r in passed),
         "max_term_index": max(t for r in rows for t in r["terms"]),
         "max_digit_place": max(p for r in rows for p in r["places"]),
@@ -121,7 +132,6 @@ def main():
     print(json.dumps({"items": len(rows), "round_trips": len(passed),
                       "failures": len(report["failures"])}))
     sys.exit(1 if report["failures"] else 0)
-
 
 
 if __name__ == "__main__":

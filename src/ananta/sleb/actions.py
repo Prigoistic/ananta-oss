@@ -1,7 +1,8 @@
 """The v0 action language on one open goal, and the assembly of a finished path into a proof.
 
-Every action maps onto kernel rules, so `evidence` builds an ordinary RLS `proof` request, and
-the kernel's verdict on that request is the only verdict that counts.
+Every action maps onto kernel rules. The kernel's own parser and rules read each step's node,
+and a path closes only when the kernel proves the proof it assembles into, so the kernel's
+verdict is the only one that counts.
 """
 
 import random
@@ -18,17 +19,18 @@ from ananta.domains.algebra import (
     sq,
     squares_node,
 )
+from ananta.rls import VERSION, check_request
 from ananta.rls.polynomial import (
     Budget,
     LimitExceeded,
     Polynomial,
     add,
     compose,
-    constant,
     evaluate,
     scale,
-    square,
 )
+from ananta.rls.proof import Rejected, Scope, parse
+from ananta.rls.statement import Statement
 
 from .library import Library, divide, graded
 
@@ -67,7 +69,8 @@ Action = Use | UseCancel | Divide
 @dataclass(frozen=True)
 class Step:
     """An applied action. `node` proves a part of the goal; the goal is part + rest when `join`
-    is "add" and part * rest when it is "mul". Nothing left means the goal is closed."""
+    is "add" and part * rest when it is "mul". Nothing left closes the path, which `extend`
+    allows only when the kernel proves the whole path."""
 
     node: dict
     join: str
@@ -103,43 +106,78 @@ def probes(arity: int) -> tuple[tuple[Fraction, ...], ...]:
                  for _ in range(PROBES))
 
 
-def apply(goal: Polynomial, arity: int, action: Action, library: Library) -> Step | Invalid:
-    """Apply one action to a nonzero goal over `arity` variables, in exact arithmetic."""
+def extend(claim: Statement, steps, action: Action, library: Library) -> Step | Invalid:
+    """The outcome of `action` on what `steps` leave of `claim`, in exact arithmetic.
+
+    A step whose node the kernel cannot read or afford on its own is Invalid("limit"). A step
+    that closes the goal stands only if the kernel proves the whole path; when the path breaks
+    a whole-proof limit (one budget, its node count, its depth) the step is Invalid("limit").
+    """
+    goal = steps[-1].rest if steps else claim.target
     if not goal:
         raise ValueError("a closed goal takes no actions")
+    outcome = _apply(Statement(claim.variables, goal), action, library)
+    if isinstance(outcome, Step) and outcome.closed and not _proves(claim, [*steps, outcome],
+                                                                    library):
+        return Invalid("limit")
+    return outcome
+
+
+def replay(claim: Statement, actions, library: Library) -> list[Step | Invalid]:
+    """Extend a path from `claim` action by action, stopping after an invalid, dead or closing
+    outcome."""
+    outcomes: list[Step | Invalid] = []
+    for action in actions:
+        outcome = extend(claim, outcomes, action, library)
+        outcomes.append(outcome)
+        if isinstance(outcome, Invalid) or outcome.dead or outcome.closed:
+            break
+    return outcomes
+
+
+def _apply(goal: Statement, action: Action, library: Library) -> Step | Invalid:
     try:
         if isinstance(action, Divide):
-            return _divide(goal, arity, action, Budget())
-        return _use(goal, arity, action, library, Budget())
+            return _divide(goal, action, library)
+        return _use(goal, action, library)
     except LimitExceeded:
         return Invalid("limit")
+
+
+def _conclude(node: dict, goal: Statement, library: Library) -> Polynomial:
+    """What the kernel's own parser and rules conclude from `node` alone, on one fresh budget,
+    with the library's lemma statements taken as given."""
+    _, tree = parse(goal, [], node)
+    return tree.conclude(Scope(len(goal.variables), library.claims, Budget()), "tree").poly
 
 
 def _fits(polys, arity: int) -> bool:
     return all(len(power) == arity for poly in polys for power in poly)
 
 
-def _use(goal, arity, action, library, budget):
+def _use(goal, action, library):
+    arity = len(goal.variables)
     if not 0 <= action.slot < len(library.entries):
         return Invalid("unknown_lemma")
     lemma = library.entries[action.slot]
     if len(action.maps) != len(lemma.variables) or not _fits(action.maps, arity):
         return Invalid("bad_map")
-    cited = lemma_node(lemma.id, dict(zip(lemma.variables, action.maps, strict=True)))
-    if isinstance(action, Use):
-        part, node = compose(lemma.target, list(action.maps), arity, budget), cited
-    else:
+    node = lemma_node(lemma.id, dict(zip(lemma.variables, action.maps, strict=True)))
+    if isinstance(action, UseCancel):
         if lemma.base is None:
             return Invalid("not_multiplied")
-        multiplier = _multiplier(action.maps, arity)
-        if not _strict(multiplier):
-            return Invalid("not_strict")
-        part = compose(lemma.base, list(action.maps), arity, budget)
-        node = cancel_node(multiplier, cited, part)
-    return _step(node, "add", add(goal, scale(part, Fraction(-1))), arity, {action.slot})
+        quotient = compose(lemma.base, list(action.maps), arity, Budget())
+        node = cancel_node(_multiplier(action.maps, arity), node, quotient)
+    try:
+        part = _conclude(node, goal, library)
+    except Rejected as exc:
+        if exc.rule != "proof.multiplier_not_strict":
+            raise
+        return Invalid("not_strict")
+    return _step(node, "add", add(goal.target, scale(part, Fraction(-1))), arity, {action.slot})
 
 
-def _multiplier(maps, arity: int) -> dict | None:
+def _multiplier(maps, arity: int) -> dict:
     """Weighted squares for the maps' sum of squares: exact LDL of its Gram matrix, with the
     constant monomial last so that a positive final pivot makes the conclusion strict."""
     zero = (0,) * arity
@@ -151,26 +189,16 @@ def _multiplier(maps, arity: int) -> dict | None:
     return squares_node(basis, gram)
 
 
-def _strict(node: dict | None) -> bool:
-    if node is None:
-        return False
-    if node["rule"] == "const":
-        return Fraction(*node["value"]) > 0
-    return node["rule"] == "add" and any(map(_strict, node["of"]))
-
-
-def _divide(goal, arity, action, budget):
+def _divide(goal, action, library):
+    arity = len(goal.variables)
     if not action.squares or not all(action.squares):
         return Invalid("no_squares")
     if not _fits(action.squares, arity):
         return Invalid("bad_map")
-    factor = constant(Fraction(1), arity)
-    for poly in action.squares:
-        factor = add(factor, square(poly, budget))
-    quotient = divide(goal, factor, budget)
+    node = add_node(const_node(1), *map(sq, action.squares))
+    quotient = divide(goal.target, _conclude(node, goal, library), Budget())
     if quotient is None:
         return Invalid("not_divisible")
-    node = add_node(const_node(1), *map(sq, action.squares))
     return _step(node, "mul", quotient, arity, set())
 
 
@@ -179,24 +207,24 @@ def _step(node, join, rest, arity, slots) -> Step:
     return Step(node, join, rest, dead, frozenset(slots))
 
 
+def _proves(claim: Statement, steps: list[Step], library: Library) -> bool:
+    """Whether the kernel proves `claim` by the path. The kernel's rules already concluded every
+    step's node, so a whole-proof limit is the only refusal left; any other is a bug here."""
+    result = check_request({"version": VERSION, "problem": claim.record(),
+                            "evidence": evidence(steps, library)})
+    if result["status"] == "RESOURCE_LIMIT":
+        return False
+    if result["verdict"] != "PROVED":
+        raise RuntimeError(f"the kernel refused a path whose steps it concluded: {result}")
+    return True
+
+
 def diagnose(outcome: Step | Invalid) -> Diagnostic:
     if isinstance(outcome, Invalid):
         return Diagnostic(outcome.code)
     if outcome.closed:
         return Diagnostic("closed")
     return Diagnostic("dead" if outcome.dead else "residual", outcome.rest)
-
-
-def replay(goal: Polynomial, arity: int, actions, library: Library) -> list[Step | Invalid]:
-    """Apply actions in order, stopping after an invalid, dead or closing outcome."""
-    outcomes: list[Step | Invalid] = []
-    for action in actions:
-        outcome = apply(goal, arity, action, library)
-        outcomes.append(outcome)
-        if isinstance(outcome, Invalid) or outcome.dead or outcome.closed:
-            break
-        goal = outcome.rest
-    return outcomes
 
 
 def evidence(steps: list[Step], library: Library) -> dict:

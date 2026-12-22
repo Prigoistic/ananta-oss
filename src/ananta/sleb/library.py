@@ -12,7 +12,7 @@ from ananta.rls.polynomial import (
     Polynomial,
     accumulate,
 )
-from ananta.rls.statement import statement
+from ananta.rls.statement import Statement, statement
 
 MAX_SLOTS = 12
 
@@ -87,6 +87,10 @@ class Entry:
     def id(self) -> str:
         return self.record["id"]
 
+    @property
+    def claim(self) -> Statement:
+        return Statement(self.variables, self.target)
+
 
 def entry(record: dict) -> Entry:
     claim = statement(record["statement"])
@@ -110,6 +114,11 @@ class Library:
             if lemma.id in earlier or not lemma.cites <= earlier:
                 raise ValueError(f"lemma {lemma.id[:12]} repeats or cites a later lemma")
             earlier.add(lemma.id)
+
+    @property
+    def claims(self) -> dict[str, Statement]:
+        """Each lemma's statement by id, as the kernel's rules take lemmas."""
+        return {lemma.id: lemma.claim for lemma in self.entries}
 
     def slot(self, identifier: str) -> int:
         for index, lemma in enumerate(self.entries):
