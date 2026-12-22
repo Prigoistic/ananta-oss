@@ -1,0 +1,96 @@
+# Ananta directions
+
+The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
+piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
+
+Last updated: 2026-12-22 (all four errata in; PR #3 open). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
+repo, **[verified]** checked against a primary source, **[planned]** not started.
+
+## Standing decisions
+
+| Decision | Date | Effect |
+|---|---|---|
+| Small models trained from scratch on the M4 Mac; no pretrained LM proposer | 2026-12-22 | Credit for any gain belongs to the loop, not to an existing LLM |
+| Rent GPUs only once models exceed 50M parameters | 2026-12-22 | Local runs stay ≤50M; flag any plan that crosses it |
+| No conference target; work in parallel tracks | 2026-12 | Quality gates, not deadlines, decide progress |
+| No existing LLM supplies proposals, labels or verdicts in experiments | 2026-12 | Exact checkers are the only source of labels |
+
+## 1. Current account
+
+| Component | State | Evidence | Branch / PR |
+|---|---|---|---|
+| HMTT lossless pipeline (`HMTT/`) | P0 done | 47 tests; `decode(encode(s)) == s` on 300 generated cases [measured] | `fix/hmtt-lossless`, PR #3 |
+| RLS v2 kernel (`src/rls/`) | Done | 28 tests; pilot replay 7,756/7,756 [measured] | `feat/rls-exact-kernel` (pending) |
+| Lean replay (`src/rls/lean.py`) | Done, not yet independent | Lean accepted 503/503 kernel-proved requests, rejected 63/63 tampered statements, allowed axioms only [measured, one run]. Statement generation still imports kernel code (see K2) | `feat/rls-exact-kernel` (pending) |
+| Ontology record store (`src/rls/ontology.py`) | Done | 22 tests incl. a real Lean admission; 9/9 mutants caught [measured] | `feat/rls-exact-kernel` (pending) |
+| Gram/PSD evidence in the kernel | In progress | — | — |
+| RLS-Hard benchmark + classical baselines | In progress | — | `feat/rls-hard-benchmark` (pending) |
+| Paper errata (`docs/research/errata/`) | Done, all four papers | See §2 | `docs/research-design` (pending) |
+| SLEB model, search, learning loop | Not started | Waits on the Phase 2 gate | — |
+| HMTT v2 (digits, 16k vocab, structured channel) | Not started | — | — |
+| Lyapunov domain | Not started | — | — |
+
+## 2. Paper fixes
+
+Each errata file lists every error in paper order with the quoted original, an independent check,
+the current literature, paste-ready corrected text and a severity, then the claims to withdraw, the
+claims reframed as hypotheses, and what the paper can honestly claim today with a replacement
+abstract.
+
+| Paper | Entries | Critical | Headline problems | Errata |
+|---|---|---|---|---|
+| SLEB | 56 | 18 invalidate a claim | §6.3 gradient wrong (correct: E_p[∇E] − Cov_p(E, ∇E), checked to 1.3e-10); objective unbounded below; partition function diverges over an infinite language; verifier term has zero gradient, and the learnable penalty can be driven to −45.67, so "immune to reward hacking" is false; Appendix B negatives are the lowest-energy points; PDE sign (blows up to 3.6e+43); §7 numbers and "46/50" withdrawn | [sleb](docs/research/errata/sleb.md) |
+| HMTT | 55 | 9 | Eq. (1) false for any lossless tokenizer; Table 1 doesn't match the named tokenizers' real output; GPT-4o uses o200k, The Pile is 825 GiB, HumanEval has no training split; Table 3 values impossible from single runs; TFS correlation rests on one point; 28 of 44 references need changes | [hmtt](docs/research/errata/hmtt.md) |
+| RLS | 41 + bibliography | 5 | Novelty overstated (verifier reward + lemma library already combined by Polu 2022, LEGO-Prover, STP, Seed-Prover); no formal language or schema; "perfect reward" and "incorruptible" contradict §6.3; autoformalized axioms admitted on a consistency check; 30 of 34 references defective | [rls](docs/research/errata/rls.md) |
+| Overview | 59 | 7 | All results simulated; GPT-4 baselines misreported (GSM8K 92.0% not 70%; MATH 42.5% not 28%); MATH and DeepMind Mathematics conflated; "1053 problems" matches neither; repo leaks test splits into training data | [overview](docs/research/errata/ananta-overview.md) |
+
+Common fix for every bibliography: regenerate each entry from arXiv or Crossref BibTeX.
+
+## 3. What we are testing beyond the papers
+
+Each line is a claim with the result that would refute it. All comparisons run at matched total
+compute, on held-out families, with ≥3 seeds and curves over checker budgets 1…1024.
+
+| ID | Direction | Refuted if | Status |
+|---|---|---|---|
+| C1 | Typed diagnostics + rule-scoped actions + status-aware labels beat expert iteration with an exact output filter | CI on the difference includes 0 at every budget | [planned] Phase 4 |
+| C2 | The gain comes from the diagnostics' content | Wrong or shuffled diagnostics keep the gain | [planned] Phase 4 |
+| C3 | Verification refines representations, not only inference-time repair | Inference-only repair matches, or ablating the probe subspace changes nothing | [planned] Phase 4 |
+| C4 | A checked, recursive lemma library helps on held-out families | Per-lemma removal at matched budget changes nothing | [planned] Phase 5 |
+| C5 | Learned search beats SDP + exact rounding on the hard tier | Classical baselines match it at equal wall-clock | [planned] Phase 3 |
+| D1 | Energy trained by multi-positive InfoNCE on checked siblings, scoring before verification; UNKNOWN never a negative | Pairwise logistic or no energy does as well | [planned] Phase 3 |
+| D2 | Continuous refinement → rational rounding → exact check | Plain descent on the exact residual does as well | [planned] Phase 6 |
+| D3 | Residual and hindsight curriculum keeps expert iteration from plateauing | Solve rate flat after round 2 | [planned] Phase 3 |
+| D4 | Sleep phase (consolidation, retrain or averaging, dreaming) | Ablation shows no held-out gain | [planned] Phase 5 |
+| H1 | Single-digit numbers + digit-position embeddings beat whole-number tokens | Bits per byte and task accuracy no better | [planned] HMTT E1 |
+| H2 | Region routing beats plain regex BPE (HMTT's core thesis) | No win at matched bytes and FLOPs | [planned] HMTT E3 |
+| H3 | 8k–32k vocabulary is enough for a ≤30M model | Larger vocab wins on bits per byte | [planned] HMTT E2 |
+| K1 | Gram evidence with an exact PSD check removes the 256-bit wall | 21×21 certificates still return UNKNOWN | In progress |
+| K2 | Lean statements generated by code that shares nothing with the Python kernel (independent second check) | A kernel encoding bug passes both checkers | [planned] |
+| K3 | Tamper controls cover statement drift beyond one coefficient: dropped terms, swapped variables, changed degree, flipped inequality | A tamper class passes Lean | [planned] |
+| K4 | Ontology log anchored outside the file; THEOREM/REFUTED conflicts raise an alarm | A truncated or reordered log loads silently | [planned] |
+| B1 | RLS-Hard has tiers where classical baselines fail at M4 budgets | Baselines solve every tier quickly | In progress, Phase 2 gate |
+| L1 | Lyapunov certificates reuse the same loop unchanged | Domain-specific changes are needed | [planned] Phase 6 |
+
+## 4. Next gates
+
+1. **Phase 1:** Gram evidence and the ontology store pass their tests, and Python/Lean agreement
+   stays at 100%.
+2. **Phase 2:** baseline curves show where classical methods fail. If they fail nowhere at M4
+   scale, rework the benchmark before any learning starts.
+3. **Phase 3:** the first SLEB model (≤30M) beats both baselines on some held-out tier, with 3
+   seeds.
+
+## 5. Branches and pull requests
+
+Conventional Commits for every commit and PR title. One topic branch per logical change, cut from
+`origin/master`, each in its own worktree under `../ananta-worktrees/`. PRs merge only after the
+lead approves.
+
+| Branch | Worktree | Contents | PR |
+|---|---|---|---|
+| `fix/hmtt-lossless` | `ananta-worktrees/hmtt-lossless` | `ruff.toml`; lossless HMTT pipeline | #3 |
+| `feat/rls-exact-kernel` | — | RLS v2, Lean replay, Gram evidence, ontology store, pilot replay, CI | pending Gram work |
+| `feat/rls-hard-benchmark` | — | Generators, splits, classical baselines; stacked on the kernel branch | pending |
+| `docs/research-design` | — | Digests, surveys, errata, design, journal, this file | pending |
