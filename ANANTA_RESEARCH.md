@@ -291,3 +291,43 @@ M4 throughput, measured under load from parallel Lean builds: about 19.9k tokens
 **Fixes found while assembling the branch.** The package root re-exported the ontology store, which imports the Lean runner, so `python -m src.rls.lean` executed `lean.py` twice. Importing `src.rls` now loads only the kernel. With `lake` installed but no Mathlib build, the Lean tests started cloning Mathlib and then failed; `lake_path()` now raises a clear error naming `lake exe cache get`, and a test covers it. The Lean suite built its pilot requests by importing the NumPy-based pilot, so with Lean but no NumPy its main agreement class never ran; the 250 witnesses now come from a fixture, and the requests built from it are identical.
 
 **Decision.** The pilot scripts are committed byte-identical to the SHA-256 recorded on 19 December, so their lint findings stay until the next rerun records new hashes. The kernel is PR #5 and the HMTT lexing fixes are PR #6. Next: independent Lean statement generation (K2) and wider tamper classes (K3), then the hard benchmark on top of the kernel branch.
+
+### 22 December 2026 · RLS-Hard Phase 2: classical baselines
+
+**Change.** RLS-Hard exists (PR #7, stacked on #5). It has three parts:
+- 13 seeded families in tiers A–E whose ground truth the kernel checks;
+- four classical baselines that the kernel re-judges;
+- a harness that runs each attempt in a worker killed at the cap.
+
+The runs used seeds 0–2, 8 items per family, a 20 s cap and `OMP_NUM_THREADS=1`, on Python 3.12 with the pinned stack. The M4 was shared with other jobs (load average 10–25).
+
+| Check | Result |
+| --- | --- |
+| Solved by any baseline at the cap, mean over 3 seeds | A 0.12, B 0.06, C 0.44, D 0.60, E 1.00. At 0.1 s: A 0.12, B 0.04, C 0.26, D 0.58, E 1.00 |
+| Families the baselines fail | A.affine 0/24; A.proj 0/18 at heights 1–3; each B family 1–2/24; C.robinson_proj 0/14 at heights 2–3; C.robinson_affine 0/24; D.rational_weights 7/24 (0/12 with 3 variables); D.real_zeros 12/24 |
+| Families that are too easy | E.false_shift 24/24, down to δ = 10⁻⁵; D.near_boundary 24/24, with ε = ε*/2 solved through the k = 1 multiplier; C.planted_sparse 24/24 |
+| Soundness | 0 wrong verdicts in 1,536 attempts. The kernel reproduces the recorded result for all 312 items, including 24/24 broken trees rejected with the named rule |
+| Reproducibility | Seeds regenerate byte-identical. An independent recount of the curves matches `results.json`, which regenerates byte-identical from the runs |
+| Time | No solve took over 1.7 s. 148 attempts were killed at the cap, and 54 of the 179 unsolved items had a baseline cut off |
+
+**Review findings.** I checked the agent's report before committing it.
+- **No baseline uses lemmas.** Every A, B and C.robinson item is a base-form lemma applied with a substitution, which the kernel's `lemma` rule checks in one step.
+  - The top-degree form of every A.affine, B.product and C.robinson_affine item factors over Q into the substitution's own linear forms: 72 of 72, at most 14 ms each with sympy.
+  - A classical solver could factor, recover the substitution, and prove the base form by SDP. It would likely solve those families.
+  - So these tiers are hard for lemma-free SDP; they are not yet shown hard for classical methods.
+- **The A.affine proof has a narrower scope than reported.** The agent's proof that no uniform multiplier solves A.affine is correct, but it needs a kernel direction. It covers the 18 items with 3 or more variables, not the 6 with two.
+- **"More time would not change the picture" is only partly supported.** It holds for the solves (none over 1.7 s), but not for the 148 attempts killed at the cap.
+- **The multiplier probe was overstated.**
+  - Its general-multiplier margins run from −5·10⁻¹⁰ to −4·10⁻⁴, not "about −10⁻⁷".
+  - Facial reduction reaches +0.75 only on the untransformed Motzkin and Choi–Lam items, not on Robinson.
+  - Its documented command could not run and named the wrong `--per-family`. Both are fixed, and the current generator rebuilds its 21 items.
+- **The harness had no test.** Three aggregation tests now cover it, and each of three planted bugs makes them fail.
+
+**Decision.** The Phase 2 gate passes provisionally. The baselines fail on:
+- the rational-weight and real-zero traps, where rounding rather than lemma recovery is the obstacle;
+- projective images at heights ≥ 2, which the factorization test does not cover.
+
+Next steps:
+- Build the lemma-aware baseline (B2) before any C5 claim on tiers A–C.
+- Replay the items in Lean once K2 lands (B3).
+- Add harder variants and the multiplier-degree holdout (B4).
