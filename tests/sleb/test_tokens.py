@@ -1,0 +1,153 @@
+"""SLEB tokens: the vocabulary, the polynomial grammar, actions, states and the channel."""
+
+import random
+import unittest
+from fractions import Fraction
+
+from ananta.sleb.actions import Diagnostic, Divide, Use, UseCancel
+from ananta.sleb.library import standard
+from ananta.sleb.tokens import (
+    CONTEXT,
+    DIAGNOSTIC_ROOM,
+    GOAL_VARIABLES,
+    KINDS,
+    VOCAB,
+    Channel,
+    Malformed,
+    Overflow,
+    channel,
+    decode_action,
+    decode_poly,
+    encode_action,
+    encode_poly,
+    encode_state,
+)
+
+X = ("x0", "x1")
+
+
+def random_poly(rng, arity):
+    poly = {}
+    for _ in range(rng.randint(0, 12)):
+        power = tuple(rng.randint(0, 6) for _ in range(arity))
+        numerator = rng.choice((rng.randint(-9, 9), rng.randint(-10**30, 10**30)))
+        poly[power] = Fraction(numerator, rng.choice((1, 1, 2, 7, 10**12)))
+    return {power: c for power, c in poly.items() if c}
+
+
+def kinds(tokens):
+    return [KINDS[kind] for kind, _, _ in channel(tokens)]
+
+
+class Vocabulary(unittest.TestCase):
+    def test_the_vocabulary_is_small_and_has_no_repeats(self):
+        self.assertLessEqual(len(VOCAB), 64)
+        self.assertEqual(len(set(VOCAB)), len(VOCAB))
+
+    def test_every_token_has_a_kind_and_others_are_refused(self):
+        for token in VOCAB:
+            Channel().push(token)
+        with self.assertRaises(ValueError):
+            Channel().push("x8")
+
+
+class Polynomials(unittest.TestCase):
+    def test_terms_run_high_degree_first_with_digits_least_significant_first(self):
+        poly = {(2, 1): Fraction(3, 2), (0, 0): Fraction(-10), (1, 0): Fraction(12)}
+        self.assertEqual(encode_poly(poly, X),
+                         ["3", "/", "2", "x0", "^", "2", "x1", "+", "2", "1", "x0", "-", "0", "1"])
+        self.assertEqual(encode_poly({}, X), ["0"])
+
+    def test_decode_inverts_encode(self):
+        rng = random.Random(0)
+        for _ in range(500):
+            names = GOAL_VARIABLES[:rng.randint(1, 8)]
+            poly = random_poly(rng, len(names))
+            self.assertEqual(decode_poly(encode_poly(poly, names), names), poly)
+
+    def test_decode_adds_like_terms_in_any_order(self):
+        self.assertEqual(decode_poly(["1", "x1", "x0", "+", "2", "x0", "x1"], X),
+                         {(1, 1): Fraction(3)})
+        self.assertEqual(decode_poly(["1", "x0", "-", "1", "x0"], X), {})
+
+    def test_decode_refuses_what_no_polynomial_spells(self):
+        for tokens in ([], ["1", "/", "0"], ["1"] * 78, ["1", "x0", "^", "5", "6"],
+                       ["1", "x0", "x1"], ["x0"], ["1", "+"]):
+            with self.subTest(tokens=tokens), self.assertRaises(Malformed):
+                decode_poly(tokens, X[:1])
+
+
+class Actions(unittest.TestCase):
+    def test_actions_round_trip(self):
+        line = {(1, 0, 0): Fraction(2), (0, 0, 0): Fraction(-1, 3)}
+        quadratic = {(0, 2, 0): Fraction(1), (1, 0, 1): Fraction(-5)}
+        for action in (Use(3, (line, quadratic)), UseCancel(0, (line, quadratic, {})),
+                       Divide((line,))):
+            with self.subTest(action=type(action).__name__):
+                self.assertEqual(decode_action(encode_action(action, 3), 3), action)
+
+    def test_generated_garbage_is_malformed(self):
+        for tokens in (["use", "L1", "1", "x0"], ["use", "1", "x0", "[END]"],
+                       ["divide", "1", "x5", "[END]"], ["use", "L1", "1", "[END]", "[END]"],
+                       ["closed", "[END]"], ["use", "L1", "1", ",", "[END]"]):
+            with self.subTest(tokens=tokens), self.assertRaises(Malformed):
+                decode_action(tokens, 2)
+
+
+class States(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.library = standard()
+
+    def test_layout_lists_the_library_then_goal_diagnostic_and_action_marker(self):
+        goal = {(2, 0): Fraction(1), (0, 0): Fraction(1)}
+        tokens = encode_state(self.library, goal, 2)
+        self.assertEqual(tokens[0], "[LIB]")
+        self.assertEqual(tokens[-3:], ["[DIAG]", "none", "[ACT]"])
+        start = tokens.index("[GOAL]")
+        self.assertEqual(tokens[start + 1:start + 4], ["x0", "x1", ":"])
+        self.assertEqual(decode_poly(tokens[start + 4:-3], X), goal)
+        self.assertEqual(sum(t.startswith("L") for t in tokens), len(self.library.entries))
+
+    def test_a_long_residual_keeps_its_highest_degree_terms(self):
+        residual = {(i, j): Fraction(i + 7 * j + 1) for i in range(20) for j in range(20)}
+        diagnostic = Diagnostic("residual", residual)
+        tokens = encode_state(self.library, {(0, 0): Fraction(1)}, 2, diagnostic)
+        shown = tokens[tokens.index("residual") + 1:-1]
+        self.assertEqual(shown[-1], "[TRUNC]")
+        self.assertLessEqual(len(shown), DIAGNOSTIC_ROOM)
+        kept = decode_poly(shown[:-1], X)
+        lowest_kept = min(sum(power) for power in kept)
+        self.assertTrue(all(sum(power) <= lowest_kept for power in residual.keys() - kept))
+        self.assertTrue(all(residual[power] == c for power, c in kept.items()))
+
+    def test_a_state_that_cannot_fit_overflows(self):
+        huge = {(i, j): Fraction(10**9) for i in range(40) for j in range(40)}
+        with self.assertRaises(Overflow):
+            encode_state(self.library, huge, 2)
+        self.assertGreater(len(encode_poly(huge, X)), CONTEXT)
+
+
+class Channels(unittest.TestCase):
+    def test_kinds_terms_and_places_on_an_action(self):
+        tokens = ["[ACT]", "use", "L1", "2", "1", "x0", "^", "2", "-", "3", "/", "4", ",", "1",
+                  "[END]"]
+        self.assertEqual(channel(tokens), [
+            (0, 0, 0), (3, 0, 0), (1, 0, 0), (6, 0, 0), (6, 0, 1), (9, 0, 0), (10, 0, 0),
+            (8, 0, 0), (5, 1, 0), (6, 1, 0), (10, 1, 0), (7, 1, 0), (0, 0, 0), (6, 0, 0),
+            (0, 0, 0)])
+
+    def test_declared_variables_differ_from_monomial_variables(self):
+        tokens = encode_state(standard(), {(1, 0): Fraction(-1)}, 2)
+        goal = tokens.index("[GOAL]")
+        self.assertEqual(kinds(tokens[goal:goal + 7]),
+                         ["structure", "declared", "declared", "structure", "separator",
+                          "numerator", "variable"])
+
+    def test_the_channel_is_causal(self):
+        goal = {(1, 0): Fraction(-12), (0, 2): Fraction(3, 4)}
+        tokens = encode_state(standard(), goal, 2, Diagnostic("residual", goal))
+        tokens += encode_action(Divide((goal,)), 2)
+        full = channel(tokens)
+        for cut in range(0, len(tokens), 7):
+            self.assertEqual(channel(tokens[:cut]), full[:cut])
