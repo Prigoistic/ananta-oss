@@ -149,6 +149,20 @@ class Backbone(unittest.TestCase):
         assert_close(hidden.mean(dim=-1), torch.zeros(hidden.shape[:2]))
         assert_close(hidden.var(dim=-1, unbiased=False), torch.ones(hidden.shape[:2]), atol=1e-2)
 
+    def test_the_config_sets_the_heads_the_context_and_the_budget_buckets(self):
+        tokens, lanes = inputs(EXAMPLES[0].tokens[:16])
+        hidden = {}
+        for heads in (2, 4):
+            torch.manual_seed(0)
+            hidden[heads], _ = Model(replace(TINY, heads=heads))(tokens, lanes)
+        self.assertGreater((hidden[2] - hidden[4]).abs().max().item(), 1e-3)
+        small = Model(replace(TINY, context=16, budgets=3))
+        small.value(small(tokens, lanes)[0], torch.tensor([2]))
+        with self.assertRaises(IndexError):
+            small(*inputs(EXAMPLES[0].tokens[:17]))
+        with self.assertRaises(IndexError):
+            small.value(hidden[2], torch.tensor([3]))
+
     def test_the_default_model_has_about_fifteen_million_parameters(self):
         count = sum(parameter.numel() for parameter in Model(Config()).parameters())
         self.assertTrue(14_000_000 <= count <= 16_500_000, count)
@@ -268,6 +282,7 @@ class Sampling(unittest.TestCase):
         model = Recorded(TINY)
         state = EXAMPLES[1].state
         samples = proposer(model, generator=seeded(0))(state, 5)
+        self.assertGreater(max(map(len, samples)), 8)
         used = [logits.reshape(-1, len(VOCAB)).expand(5, -1).log_softmax(dim=-1)
                 for logits, _ in model.calls]
         for row, sample in enumerate(samples):
