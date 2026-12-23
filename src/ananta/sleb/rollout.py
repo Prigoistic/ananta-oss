@@ -24,7 +24,7 @@ from .tokens import ACTION_ROOM, INDEX, Malformed, Overflow, decode_action, enco
 _CLAIM_SAMPLES = 64
 _LATER_SAMPLES = 8
 _DEPTH = 4
-_SAMPLES_PER_CHECK = 4
+_TAKEN_PER_CHECK = 4
 
 Propose = Callable[[list[str], int], list[list[str]]]
 
@@ -34,13 +34,15 @@ class Attempt:
     """What a search found and what it spent.
 
     `steps` is the path the kernel proved, empty when the claim was not solved. `checks` counts
-    the proposals judged, and `samples` and `tokens` everything the proposer returned, tried or
-    not. `codes` counts the judged proposals by diagnostic code and, under "overflow", the states
-    too long for the context, which cost no check.
+    the proposals judged, and `taken` the samples the search took from its states, each judged
+    or found to repeat a judged one. `samples` and `tokens` count everything the proposer
+    returned, taken or not. `codes` counts the judged proposals by diagnostic code and, under
+    "overflow", the states too long for the context, which cost no check.
     """
 
     steps: tuple[Step, ...]
     checks: int
+    taken: int
     samples: int
     tokens: int
     codes: dict[str, int]
@@ -66,12 +68,14 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
 
     `propose(state, count)` returns `count` samples for a state's tokens, each a run of
     vocabulary tokens that ends at its only [END] or has ACTION_ROOM tokens and none. Samples may
-    repeat, and one that spells no action is judged as "syntax". A proposer that returns anything
-    else raises ValueError.
+    repeat, and one that spells no action is judged as "syntax". ValueError is raised for
+    another number of samples than `count`, for a sample of tokens that is no such run, and for a
+    token outside the vocabulary.
 
-    The search ends when a step closes the claim, when `budget` checks are spent, or once
-    `4 * budget` samples have been drawn: the sample taken at that draw is the last one tried. A
-    state too long for the context ends its rollout and is counted once, under "overflow".
+    The search ends when a step closes the claim, when `budget` checks are spent, or once it has
+    taken `4 * budget` samples, which is what ends a search of endless repeats. Samples drawn
+    and never taken count toward neither limit. A state too long for the context ends its
+    rollout and is counted once, under "overflow".
     """
     if budget < 0:
         raise ValueError(f"a budget counts checks, so it cannot be {budget}")
@@ -89,9 +93,9 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
             count("overflow")
             return None
 
-    checks = samples = tokens = 0
+    checks = taken = samples = tokens = 0
     root = node = reach(())
-    while node and checks < budget and samples < _SAMPLES_PER_CHECK * budget:
+    while node and checks < budget and taken < _TAKEN_PER_CHECK * budget:
         if not node.queue:
             most = _LATER_SAMPLES if node.steps else _CLAIM_SAMPLES
             batch = _draw(propose, node.state, min(budget - checks, most))
@@ -99,6 +103,7 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
             tokens += sum(map(len, batch))
             node.queue.extend(batch)
         sample = node.queue.popleft()
+        taken += 1
         if sample not in node.judged:
             outcome = _judge(claim, node.steps, sample, library)
             checks += 1
@@ -106,11 +111,23 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
             count(code)
             steps = (*node.steps, outcome)
             if code == "closed":
-                return Attempt(steps, checks, samples, tokens, codes)
+                return Attempt(steps, checks, taken, samples, tokens, codes)
             live = code == "residual" and len(steps) < _DEPTH
             node.judged[sample] = reach(steps) if live else None
         node = node.judged[sample] or root
-    return Attempt((), checks, samples, tokens, codes)
+    return Attempt((), checks, taken, samples, tokens, codes)
+
+
+def within(budget: int, checks: int, taken: int) -> bool:
+    """Whether a search at `budget` judges the sample that a search at a larger budget judged as
+    its check number `checks` and took as its sample number `taken`.
+
+    A budget decides where a search stops, not which samples it takes or in what order, as long
+    as the samples dealt after the same steps do not depend on the sizes of the batches. So for
+    samples drawn independently from a distribution over each state, a search at `budget` solves
+    as often as a larger one solves with `within(budget, attempt.checks, attempt.taken)`.
+    """
+    return checks <= budget and taken <= _TAKEN_PER_CHECK * budget
 
 
 def _draw(propose: Propose, state: list[str], count: int) -> list[tuple[str, ...]]:
