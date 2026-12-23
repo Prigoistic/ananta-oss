@@ -1,17 +1,31 @@
-"""A small causal transformer that reads SLEB tokens with their channel.
+"""A small causal transformer that reads SLEB tokens with their channel and proposes actions.
 
 The policy head is tied to the token embedding. The energy, value and auxiliary heads have
 their final shapes and stay untrained until search uses them. This is the only SLEB module
 that imports PyTorch.
 """
 
+import itertools
+from collections.abc import Callable
+from copy import deepcopy
 from dataclasses import dataclass
 
 import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
-from .tokens import CONTEXT, DIAGNOSTICS, INDEX, KINDS, MAX_PLACE, MAX_TERM, VOCAB, channel
+from .tokens import (
+    ACTION_ROOM,
+    CONTEXT,
+    DIAGNOSTICS,
+    INDEX,
+    KINDS,
+    MAX_PLACE,
+    MAX_TERM,
+    VOCAB,
+    Channel,
+    channel,
+)
 
 SIZES = 8
 IGNORE = -100
@@ -151,3 +165,51 @@ def policy_loss(model: Model, batch: Batch) -> Tensor:
     hidden, _ = model(batch.tokens.to(device), batch.lanes.to(device))
     return F.cross_entropy(model.policy(hidden).flatten(0, 1), batch.targets.to(device).flatten(),
                            ignore_index=IGNORE)
+
+
+def proposer(model: Model, temperature: float = 1.0, generator: torch.Generator | None = None
+             ) -> Callable[[list[str], int], list[list[str]]]:
+    """A `propose(state, count)` that draws `count` actions for a state's tokens from the policy
+    at `temperature`, over the whole vocabulary. An action ends at its [END], or after
+    ACTION_ROOM tokens without one. A seeded `generator` fixes the draws.
+
+    Sampling builds no gradients and leaves the model in the mode it found it in."""
+    def propose(state: list[str], count: int) -> list[list[str]]:
+        training = model.training
+        model.eval()
+        try:
+            with torch.no_grad():
+                return _sample(model, state, count, temperature, generator)
+        finally:
+            model.train(training)
+
+    return propose
+
+
+def _sample(model, state, count, temperature, generator):
+    """The state runs once as a single row, and the samples grow side by side in that row: each
+    new token reads the state's cache and its own sample's earlier tokens, never another
+    sample's, at the position it has in its own sample."""
+    device = next(model.parameters()).device
+    reader = Channel()
+    lanes = torch.tensor([[reader.push(token) for token in state]], device=device)
+    hidden, past = model(torch.tensor([[INDEX[token] for token in state]], device=device), lanes)
+    hidden = hidden[:, -1:].expand(-1, count, -1)
+    readers = [deepcopy(reader) for _ in range(count)]
+    visible = torch.ones(count, len(state), dtype=torch.bool, device=device)
+    own = torch.eye(count, dtype=torch.bool, device=device)
+    samples: list[list[str]] = [[] for _ in range(count)]
+    for position in itertools.count(len(state)):
+        chances = torch.softmax(model.policy(hidden)[0] / temperature, dim=-1).cpu()
+        drawn = torch.multinomial(chances, 1, generator=generator)
+        words = [VOCAB[index] for index in drawn[:, 0].tolist()]
+        for sample, word in zip(samples, words, strict=True):
+            if sample[-1:] != ["[END]"]:
+                sample.append(word)
+        if all(sample[-1] == "[END]" or len(sample) == ACTION_ROOM for sample in samples):
+            return samples
+        lanes = torch.tensor([[reader.push(word) for reader, word in
+                               zip(readers, words, strict=True)]], device=device)
+        visible = torch.cat((visible, own), dim=1)
+        hidden, past = model._run(drawn.T.to(device), lanes,
+                                  torch.full((count,), position, device=device), visible, past)

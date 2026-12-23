@@ -1,4 +1,5 @@
-"""The SLEB model: a causal backbone with a cache, its heads, and the loss on action tokens."""
+"""The SLEB model: a causal backbone with a cache, its heads, the loss on action tokens, and
+the sampler that proposes actions."""
 
 import math
 import unittest
@@ -13,12 +14,14 @@ from ananta.rls.statement import statement
 from ananta.sleb.actions import Action
 from ananta.sleb.imitation import path
 from ananta.sleb.library import standard
-from ananta.sleb.model import Config, Model, collate, policy_loss
+from ananta.sleb.model import Config, Model, collate, policy_loss, proposer
 from ananta.sleb.tokens import (
+    ACTION_ROOM,
     DIAGNOSTICS,
     INDEX,
     VOCAB,
     channel,
+    decode_action,
     encode_action,
     encode_state,
 )
@@ -67,6 +70,23 @@ def inputs(*rows):
     """Rows of equal length as the model reads them: token ids [B, T] and lanes [B, T, 3]."""
     return (torch.tensor([[INDEX[token] for token in row] for row in rows]),
             torch.tensor([channel(row) for row in rows]))
+
+
+def seeded(seed) -> torch.Generator:
+    return torch.Generator().manual_seed(seed)
+
+
+class Recorded(Model):
+    """A model that keeps what its policy head gave, call by call, and the mode it was in."""
+
+    def __init__(self, config):
+        super().__init__(config)
+        self.calls = []
+
+    def policy(self, hidden):
+        logits = super().policy(hidden)
+        self.calls.append((logits, self.training))
+        return logits
 
 
 def with_another_digit(example, at) -> Example:
@@ -205,3 +225,89 @@ class Loss(unittest.TestCase):
     def test_an_untrained_policy_starts_near_the_uniform_loss(self):
         loss = policy_loss(self.model, collate(EXAMPLES)).item()
         self.assertAlmostEqual(loss, math.log(len(VOCAB)), delta=0.1)
+
+
+class Sampling(unittest.TestCase):
+    def setUp(self):
+        torch.manual_seed(0)
+
+    def test_a_tiny_model_overfits_four_examples_and_proposes_their_actions(self):
+        model = Model(TINY)
+        batch = collate(EXAMPLES)
+        optimizer = torch.optim.Adam(model.parameters(), lr=3e-3)
+        for _ in range(300):
+            loss = policy_loss(model, batch)
+            if loss.item() < 0.01:
+                break
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
+        self.assertLess(loss.item(), 0.01)
+        propose = proposer(model, temperature=0.01, generator=seeded(0))
+        for example in EXAMPLES:
+            for sample in propose(example.state, 3):
+                self.assertEqual(sample, example.spelling)
+                self.assertEqual(decode_action(sample, example.arity), example.action)
+
+    def test_a_seeded_generator_fixes_the_samples(self):
+        model = Model(TINY)
+
+        def draw(seed):
+            return proposer(model, generator=seeded(seed))(EXAMPLES[0].state, 6)
+
+        self.assertEqual(draw(0), draw(0))
+        self.assertNotEqual(draw(0), draw(1))
+
+    def test_each_sampled_token_had_the_probability_one_full_forward_gives_it(self):
+        model = Recorded(TINY)
+        state = EXAMPLES[1].state
+        samples = proposer(model, generator=seeded(0))(state, 5)
+        used = [logits.reshape(-1, len(VOCAB)).expand(5, -1).log_softmax(dim=-1)
+                for logits, _ in model.calls]
+        for row, sample in enumerate(samples):
+            picked = [INDEX[token] for token in sample]
+            steps = range(len(sample))
+            hidden, _ = model(*inputs([*state, *sample]))
+            full = model.policy(hidden)[0, len(state) - 1:-1].log_softmax(dim=-1)
+            assert_close(torch.stack([used[step][row, picked[step]] for step in steps]),
+                         full[steps, picked])
+
+    def test_a_low_temperature_follows_the_most_likely_token_of_a_full_forward(self):
+        model = Model(TINY)
+        state = EXAMPLES[1].state
+        likeliest: list[str] = []
+        while len(likeliest) < ACTION_ROOM and likeliest[-1:] != ["[END]"]:
+            hidden, _ = model(*inputs([*state, *likeliest]))
+            likeliest.append(VOCAB[model.policy(hidden)[0, -1].argmax().item()])
+        samples = proposer(model, temperature=1e-6, generator=seeded(0))(state, 3)
+        self.assertEqual(samples, [likeliest] * 3)
+
+    def test_every_sample_ends_at_its_only_end_or_fills_the_action_room(self):
+        samples = proposer(Model(TINY), generator=seeded(0))(EXAMPLES[0].state, 32)
+        self.assertEqual(len(samples), 32)
+        for sample in samples:
+            self.assertLessEqual(set(sample), set(VOCAB))
+            if "[END]" in sample:
+                self.assertEqual(sample.index("[END]"), len(sample) - 1)
+                self.assertLessEqual(len(sample), ACTION_ROOM)
+            else:
+                self.assertEqual(len(sample), ACTION_ROOM)
+        self.assertTrue(any("[END]" not in sample for sample in samples))
+        self.assertTrue(any(len(sample) < ACTION_ROOM for sample in samples))
+
+    def test_sampling_keeps_no_gradients_and_leaves_the_model_s_mode_as_it_was(self):
+        model = Recorded(TINY)
+        propose = proposer(model)
+        for training in (True, False):
+            with self.subTest(training=training):
+                model.train(training)
+                model.calls.clear()
+                propose(EXAMPLES[0].state, 2)
+                self.assertIs(model.training, training)
+                self.assertTrue(model.calls)
+                self.assertFalse(any(was_training or logits.requires_grad
+                                     for logits, was_training in model.calls))
+        model.train()
+        with self.assertRaises((KeyError, ValueError)):
+            propose(["not a token"], 2)
+        self.assertTrue(model.training)
