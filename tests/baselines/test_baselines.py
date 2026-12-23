@@ -14,14 +14,14 @@ def poly(*terms):
     return {tuple(p): Fraction(c) for p, c in terms}
 
 
-MOTZKIN = sos.dehomogenized("motzkin")
+MOTZKIN = sos.dehomogenized(sos.FORMS["motzkin"])
 X, Y = var(0, 2), var(1, 2)
 SKEW = [linear([2, 0, -4, 3], 3), linear([0, Fraction(1, 2), 1, -1], 3)]
 PLANE = [linear([1, 1, -1], 2), linear([2, -1, 0], 2)]
 
 
 def image(form, substitution, arity):
-    return compose(sos.dehomogenized(form), substitution, arity)
+    return compose(sos.dehomogenized(sos.FORMS[form]), substitution, arity)
 
 
 def cited(evidence):
@@ -29,7 +29,7 @@ def cited(evidence):
 
 
 def records(form):
-    return {sos.multiplied_lemma(form).id, sos.affine_lemma(form).id}
+    return {sos.BASES[form].multiplied.id, sos.BASES[form].affine.id}
 
 
 def planted():
