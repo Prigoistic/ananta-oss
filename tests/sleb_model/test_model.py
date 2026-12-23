@@ -144,6 +144,11 @@ class Backbone(unittest.TestCase):
                 other, _ = self.model(tokens, changed)
                 self.assertGreater((other[0, 5] - hidden[0, 5]).abs().max().item(), 1e-3)
 
+    def test_hidden_states_leave_the_backbone_normalized(self):
+        hidden, _ = self.model(*inputs(EXAMPLES[0].tokens))
+        assert_close(hidden.mean(dim=-1), torch.zeros(hidden.shape[:2]))
+        assert_close(hidden.var(dim=-1, unbiased=False), torch.ones(hidden.shape[:2]), atol=1e-2)
+
     def test_the_default_model_has_about_fifteen_million_parameters(self):
         count = sum(parameter.numel() for parameter in Model(Config()).parameters())
         self.assertTrue(14_000_000 <= count <= 16_500_000, count)
@@ -257,6 +262,7 @@ class Sampling(unittest.TestCase):
 
         self.assertEqual(draw(0), draw(0))
         self.assertNotEqual(draw(0), draw(1))
+        self.assertGreater(len(set(map(tuple, draw(0)))), 1)
 
     def test_each_sampled_token_had_the_probability_one_full_forward_gives_it(self):
         model = Recorded(TINY)
