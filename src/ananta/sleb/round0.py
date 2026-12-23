@@ -36,6 +36,7 @@ class Settings:
     seed: int = 0
     tokens: int = 75_000_000
     batch_tokens: int = 6_144
+    pad_multiple: int = 64
     chunk_items: int = 256
     learning_rate: float = 3e-4
     final_rate: float = 3e-5
@@ -50,14 +51,28 @@ class Settings:
     other_items_at_end: int = 50
     checkpoint_every: int = 2_500_000
 
+    def __post_init__(self):
+        if self.config.context % self.pad_multiple:
+            raise ValueError(f"batches are padded to a multiple of {self.pad_multiple} tokens, "
+                             f"which must divide the context of {self.config.context}")
 
-def batches(examples, limit: int, rng: random.Random) -> list[list]:
-    """Examples grouped by length so that a padded batch holds at most `limit` tokens, in random
-    batch order. An example longer than `limit` is a batch of its own."""
+
+def padded(length: int, multiple: int) -> int:
+    """`length` rounded up to a multiple of `multiple`."""
+    return -(-length // multiple) * multiple
+
+
+def batches(examples, limit: int, multiple: int, rng: random.Random) -> list[list]:
+    """Examples grouped by length so that a batch, with its rows padded to a multiple of
+    `multiple` tokens, holds at most `limit` tokens, in random batch order. An example longer
+    than `limit` is a batch of its own.
+
+    The multiple keeps the batch shapes few: PyTorch's MPS backend holds on to several megabytes
+    for every batch shape it has trained on."""
     groups: list[list] = []
     group: list = []
     for example in sorted(examples, key=lambda example: len(example.tokens)):
-        if group and (len(group) + 1) * len(example.tokens) > limit:
+        if group and (len(group) + 1) * padded(len(example.tokens), multiple) > limit:
             groups.append(group)
             group = []
         group.append(example)
@@ -129,12 +144,13 @@ class Trainer:
         started = time.perf_counter()
         losses, before = [], self.tokens
         self.model.train()
-        for group in batches(examples, settings.batch_tokens, order):
+        for group in batches(examples, settings.batch_tokens, settings.pad_multiple, order):
             if self.done:
                 break
             for parameters in self.optimizer.param_groups:
                 parameters["lr"] = rate(settings, self.step, self.tokens)
-            loss = policy_loss(self.model, collate(group))
+            longest = max(len(example.tokens) for example in group)
+            loss = policy_loss(self.model, collate(group, padded(longest, settings.pad_multiple)))
             self.optimizer.zero_grad(set_to_none=True)
             loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), settings.clip)

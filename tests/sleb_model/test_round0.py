@@ -17,7 +17,18 @@ from ananta.sleb import data, imitation, rollout, scored
 from ananta.sleb.actions import replay
 from ananta.sleb.library import standard
 from ananta.sleb.model import Config
-from ananta.sleb.round0 import Settings, Trainer, batches, rate, rates, run, search, wilson
+from ananta.sleb.round0 import (
+    Settings,
+    Trainer,
+    batches,
+    padded,
+    rate,
+    rates,
+    run,
+    search,
+    wilson,
+)
+from ananta.sleb.tokens import CONTEXT
 
 TINY = Settings(config=Config(width=32, layers=1, heads=2), tokens=60_000, batch_tokens=4_096,
                 chunk_items=16, warmup_steps=5, budget=4, validation_seeds=(2000,),
@@ -33,21 +44,39 @@ class Batches(unittest.TestCase):
     def test_every_example_lands_in_one_batch_within_the_padded_limit(self):
         rng = random.Random(0)
         examples = [of_length(rng.randint(40, 900)) for _ in range(200)]
-        groups = batches(examples, 2_000, random.Random(1))
+        groups = batches(examples, 2_000, 64, random.Random(1))
         self.assertEqual(sorted(map(id, examples)), sorted(id(e) for g in groups for e in g))
         for group in groups:
-            self.assertLessEqual(len(group) * max(len(e.tokens) for e in group), 2_000)
+            longest = max(len(e.tokens) for e in group)
+            self.assertLessEqual(len(group) * (longest + -longest % 64), 2_000)
         self.assertGreater(max(map(len, groups)), 8)
 
+    def test_a_length_is_padded_up_to_the_next_multiple(self):
+        self.assertEqual([padded(length, 64) for length in (1, 63, 64, 65, 2_048)],
+                         [64, 64, 64, 128, 2_048])
+        self.assertEqual(padded(700, 1), 700)
+
+    def test_lengths_on_a_grid_leave_few_batch_shapes(self):
+        rng = random.Random(0)
+        examples = [of_length(rng.randint(300, CONTEXT)) for _ in range(3_000)]
+
+        def shapes(multiple):
+            return {(len(group), padded(max(len(e.tokens) for e in group), multiple))
+                    for group in batches(examples, 6_144, multiple, random.Random(1))}
+
+        self.assertLess(len(shapes(64)), 50)
+        self.assertGreater(len(shapes(1)), 500)
+
     def test_an_example_over_the_limit_is_a_batch_of_its_own(self):
-        groups = batches([of_length(50), of_length(5_000), of_length(60)], 2_000, random.Random(0))
+        groups = batches([of_length(50), of_length(5_000), of_length(60)], 2_000, 64,
+                         random.Random(0))
         self.assertIn([5_000], [[len(e.tokens) for e in group] for group in groups])
 
     def test_batch_order_follows_the_generator(self):
         examples = [of_length(length) for length in range(100, 1_100, 10)]
-        first = batches(examples, 2_000, random.Random(3))
-        self.assertEqual(first, batches(examples, 2_000, random.Random(3)))
-        self.assertNotEqual(first, batches(examples, 2_000, random.Random(4)))
+        first = batches(examples, 2_000, 64, random.Random(3))
+        self.assertEqual(first, batches(examples, 2_000, 64, random.Random(3)))
+        self.assertNotEqual(first, batches(examples, 2_000, 64, random.Random(4)))
 
 
 class Schedule(unittest.TestCase):
@@ -126,6 +155,20 @@ class Resume(unittest.TestCase):
             next(trainer.model.parameters()).fill_(float("nan"))
         with self.assertRaisesRegex(RuntimeError, "loss is nan at step 0"):
             trainer.train(data.chunk(0, 0, 4))
+
+    def test_the_model_reads_lengths_on_the_grid_and_only_example_tokens_count(self):
+        trainer = Trainer(TINY, "cpu")
+        read = []
+        trainer.model.register_forward_pre_hook(lambda _, given: read.append(given[0].shape[1]))
+        examples = data.chunk(0, 0, 8)
+        trainer.train(examples)
+        self.assertEqual(len(read), trainer.step)
+        self.assertEqual({length % TINY.pad_multiple for length in read}, {0})
+        self.assertEqual(trainer.tokens, sum(len(example.tokens) for example in examples))
+
+    def test_a_grid_that_does_not_divide_the_context_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "divide"):
+            replace(TINY, pad_multiple=100)
 
     def test_training_stops_inside_a_chunk_once_the_budget_is_spent(self):
         trainer = Trainer(replace(TINY, tokens=3_000), "cpu")

@@ -144,10 +144,12 @@ class Model(nn.Module):
                          self.sign_head(hidden).squeeze(-1))
 
 
-def collate(examples) -> Batch:
+def collate(examples, length: int | None = None) -> Batch:
     """A batch of examples, each with `tokens`, a state then its action through [END], and
-    `start`, the index of the action's first token."""
-    length = max(len(example.tokens) for example in examples)
+    `start`, the index of the action's first token. Rows are padded to `length` tokens, or to
+    the longest example when none is given."""
+    if length is None:
+        length = max(len(example.tokens) for example in examples)
     tokens = torch.full((len(examples), length), INDEX["[PAD]"])
     lanes = torch.zeros(len(examples), length, 3, dtype=torch.long)
     targets = torch.full((len(examples), length), IGNORE)

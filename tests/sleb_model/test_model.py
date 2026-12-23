@@ -241,6 +241,13 @@ class Loss(unittest.TestCase):
         expected = (sizes[0] * alone[0] + sizes[1] * alone[1]) / sum(sizes)
         assert_close(policy_loss(self.model, batch), expected)
 
+    def test_a_batch_padded_to_a_given_length_keeps_its_loss(self):
+        longest = max(len(example.tokens) for example in EXAMPLES[:3])
+        batch = collate(EXAMPLES[:3], longest + 40)
+        self.assertEqual(batch.tokens.shape, (3, longest + 40))
+        self.assertEqual(batch.tokens[:, longest:].unique().tolist(), [INDEX["[PAD]"]])
+        assert_close(policy_loss(self.model, batch), policy_loss(self.model, collate(EXAMPLES[:3])))
+
     def test_an_untrained_policy_starts_near_the_uniform_loss(self):
         loss = policy_loss(self.model, collate(EXAMPLES)).item()
         self.assertAlmostEqual(loss, math.log(len(VOCAB)), delta=0.1)
