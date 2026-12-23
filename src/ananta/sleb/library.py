@@ -115,6 +115,12 @@ class Library:
                 raise ValueError(f"lemma {lemma.id[:12]} repeats or cites a later lemma")
             earlier.add(lemma.id)
 
+    @classmethod
+    def from_bases(cls, bases) -> "Library":
+        """The lemma pairs of `bases` in order, each multiplied then affine."""
+        return cls(tuple(entry(lemma.record()) for base in bases
+                         for lemma in (base.multiplied, base.affine)))
+
     @property
     def claims(self) -> dict[str, Statement]:
         """Each lemma's statement by id, as the kernel's rules take lemmas."""
@@ -137,5 +143,4 @@ class Library:
 
 def standard() -> Library:
     """The evaluation library: Motzkin, Choi-Lam and Robinson, each multiplied then affine."""
-    return Library(tuple(entry(lemma.record()) for base in sos.BASES.values()
-                         for lemma in (base.multiplied, base.affine)))
+    return Library.from_bases(sos.BASES.values())
