@@ -101,12 +101,15 @@ def wilson(solved: int, total: int) -> list[float]:
 
 
 def rates(rows: list[dict], budget: int) -> dict:
-    """Solve rate within each checker budget up to `budget`, from searches run at `budget`."""
+    """Solve rate at each checker budget up to `budget`, read from searches run at `budget`: a
+    smaller search finds a solve just when the larger one found it within the smaller one's
+    checks and samples (`rollout.within`)."""
     table = {}
-    for within in (b for b in scored.BUDGETS if b <= budget):
-        solved = sum(row["solved"] and row["checks"] <= within for row in rows)
-        table[str(within)] = {"solved": solved, "of": len(rows), "rate": solved / len(rows),
-                              "interval": wilson(solved, len(rows))}
+    for smaller in (b for b in scored.BUDGETS if b <= budget):
+        solved = sum(row["solved"] and rollout.within(smaller, row["checks"], row["taken"])
+                     for row in rows)
+        table[str(smaller)] = {"solved": solved, "of": len(rows), "rate": solved / len(rows),
+                               "interval": wilson(solved, len(rows))}
     return table
 
 
@@ -202,8 +205,9 @@ def search(model: Model, items: list[sos.Item], settings: Settings, seed: int) -
                 raise RuntimeError(f"the kernel refused a path the search called solved: {judged}")
         rows.append({"family": item.family, "id": item.id, "knobs": item.knobs,
                      "gated": scored.gated(item), "solved": attempt.solved,
-                     "checks": attempt.checks, "samples": attempt.samples,
-                     "sampled_tokens": attempt.tokens, "codes": dict(attempt.codes)})
+                     "checks": attempt.checks, "taken": attempt.taken,
+                     "samples": attempt.samples, "sampled_tokens": attempt.tokens,
+                     "codes": dict(attempt.codes)})
     return rows
 
 
@@ -213,6 +217,7 @@ def summary(rows: list[dict], budget: int) -> dict:
         codes.update(row["codes"])
     return {"rates": rates(rows, budget), "codes": dict(sorted(codes.items())),
             "checks": sum(row["checks"] for row in rows),
+            "taken": sum(row["taken"] for row in rows),
             "samples": sum(row["samples"] for row in rows),
             "sampled_tokens": sum(row["sampled_tokens"] for row in rows)}
 

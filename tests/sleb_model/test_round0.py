@@ -91,12 +91,15 @@ class Schedule(unittest.TestCase):
 
 
 class Rates(unittest.TestCase):
-    def test_a_solve_counts_at_every_budget_that_covers_its_checks(self):
-        rows = [{"solved": True, "checks": 1}, {"solved": True, "checks": 5},
-                {"solved": True, "checks": 64}, {"solved": False, "checks": 64}]
+    def test_a_solve_counts_at_every_budget_whose_search_would_have_found_it(self):
+        rows = [{"solved": True, "checks": 1, "taken": 1},
+                {"solved": True, "checks": 5, "taken": 9},
+                {"solved": True, "checks": 3, "taken": 17},
+                {"solved": True, "checks": 64, "taken": 64},
+                {"solved": False, "checks": 2, "taken": 8}]
         table = rates(rows, 64)
-        self.assertEqual([table[b]["solved"] for b in ("1", "4", "16", "64")], [1, 1, 2, 3])
-        self.assertEqual(table["64"]["rate"], 0.75)
+        self.assertEqual([table[b]["solved"] for b in ("1", "4", "16", "64")], [1, 1, 3, 4])
+        self.assertEqual(table["64"]["rate"], 0.8)
         self.assertEqual(list(rates(rows, 4)), ["1", "4"])
 
     def test_the_interval_is_wilsons(self):
@@ -184,13 +187,13 @@ class Scoring(unittest.TestCase):
         one, other = sos.generate(0, 8, ["A.affine"])[:2]
         claim = statement(one.problem)
         path = imitation.path(one.evidence["tree"], len(claim.variables), library)
-        proved = rollout.Attempt(steps=tuple(replay(claim, path, library)), checks=1, samples=2,
-                                 tokens=20, codes={"closed": 1})
+        proved = rollout.Attempt(steps=tuple(replay(claim, path, library)), checks=1, taken=1,
+                                 samples=2, tokens=20, codes={"closed": 1})
         trainer = Trainer(TINY, "cpu")
         with mock.patch.object(rollout, "solve", return_value=proved):
             row, = search(trainer.model, [one], TINY, seed=0)
-            self.assertEqual((row["solved"], row["checks"], row["samples"], row["sampled_tokens"]),
-                             (True, 1, 2, 20))
+            self.assertEqual((row["solved"], row["checks"], row["taken"], row["samples"],
+                              row["sampled_tokens"]), (True, 1, 1, 2, 20))
             with self.assertRaisesRegex(RuntimeError, "refused"):
                 search(trainer.model, [other], TINY, seed=0)
 
@@ -228,10 +231,11 @@ class TinyRun(unittest.TestCase):
             self.assertEqual(family["checks"],
                              sum(n for code, n in family["codes"].items() if code != "overflow"))
             mine = [row for row in last if row["family"] == name]
-            self.assertEqual((family["samples"], family["sampled_tokens"]),
-                             (sum(row["samples"] for row in mine),
-                              sum(row["sampled_tokens"] for row in mine)))
+            for count in ("taken", "samples", "sampled_tokens"):
+                self.assertEqual(family[count], sum(row[count] for row in mine))
             self.assertGreaterEqual(family["sampled_tokens"], family["samples"])
+            self.assertGreaterEqual(family["samples"], family["taken"])
+            self.assertGreaterEqual(family["taken"], family["checks"])
 
 
 if __name__ == "__main__":
