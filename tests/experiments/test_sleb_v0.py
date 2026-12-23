@@ -7,7 +7,7 @@ from pathlib import Path
 
 from ananta.domains import sos
 from ananta.rls.statement import statement
-from ananta.sleb import control, scored
+from ananta.sleb import control, rollout, scored
 
 RESULTS = Path(__file__).parents[2] / "experiments" / "sleb_v0"
 
@@ -38,6 +38,23 @@ class BlindControl(unittest.TestCase):
         self.assertLessEqual(set(goals), {goal for goal, _ in ranking})
         self.assertAlmostEqual(sum(goal in likeliest for goal in goals) / len(goals),
                                float(sum(chance for _, chance in ranking[:64])), delta=0.008)
+
+
+class Round0(unittest.TestCase):
+    def test_the_committed_stop_rule_follows_from_the_committed_searches(self):
+        record = json.loads((RESULTS / "s1_round0.json").read_text())
+        rows = [json.loads(line) for line in
+                (RESULTS / "s1_searches.jsonl").read_text().splitlines()]
+        gate = {item.id for item in scored.validation_items()["A.affine"] if scored.gated(item)}
+        read = [row for row in rows if row["final"] and row["id"] in gate]
+        self.assertEqual({row["id"] for row in read}, gate)
+        self.assertEqual(len(read), len(gate))
+        solved = {budget: sum(row["solved"] and rollout.within(budget, row["checks"], row["taken"])
+                              for row in read) for budget in scored.BUDGETS}
+        self.assertEqual(solved, {1: 0, 4: 0, 16: 1, 64: 6})
+        rule = record["stop_rule"]
+        self.assertEqual((rule["solved"], rule["of"], rule["threshold"], rule["passes"]),
+                         (solved[64], len(gate), scored.THRESHOLD, False))
 
 
 if __name__ == "__main__":

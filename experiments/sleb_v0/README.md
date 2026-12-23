@@ -117,3 +117,67 @@ took about 0.65 of the time one budget takes.
 alone, in the CI `kernel` job. Fifteen planted bugs each make at least one test fail. Among them
 are a missing whole-path check, a limit counted as proved, a kernel refusal reported as
 `not_strict`, a decoder that reads past the action's room, and a decoder that reads any spelling.
+
+## S1: round-0 imitation, and the stop rule
+
+**Question.** Can a small model trained from scratch read a lemma application off a goal
+polynomial? The [S1 plan](../../docs/design/2026-12-23-phase3-s1-plan.md) fixed the run, the scored
+items and the rule before any training: policy-only search at checker budget 64 must solve more than
+10% of the 145 held-in A.affine items of height 2, which takes 15.
+
+**Run.** One run, seed 0, from commit `7b3abef` on an M4 with 16 GB, with no restart.
+
+```bash
+PYTHONPATH=src python experiments/sleb_v0/s1_round0.py --out experiments/sleb_v0/out/s1
+```
+
+**Result** [measured, one seed; [`s1_round0.json`](s1_round0.json), every search in
+[`s1_searches.jsonl`](s1_searches.jsonl)]: **6 of 145 solved, 4.1% (95% interval 1.9% to 8.7%).
+S1 fails, and Phase 3 stops here.** The [fixed list of guesses](blind_control.json) that never sees
+the goal solves 4.
+
+| Budget | S1 on the gate | Fixed list of guesses |
+|---|---|---|
+| 1 | 0 | 0 |
+| 4 | 0 | 0 |
+| 16 | 1 | 1 |
+| 64 | **6 of 145** | 4 of 145 |
+
+| Family at the end, budget 64 | Solved |
+|---|---|
+| A.affine, all sizes | 7 of 147 |
+| A.proj | 0 of 50 |
+| B.sum | 1 of 50 |
+| B.product | 4 of 50 |
+| B.substitution | 8 of 50, all with 2 variables |
+
+- **Training.** 75.0M tokens in 13,896 steps, at 5,995 tokens per second while training. The loss
+  fell from 3.23 to 0.48, and from 0.50 to 0.48 over the last third. The interim checks on the
+  first 48 gate items solved 0, 0, 0, 0, 1, 2, 0, 3, 2 and 3.
+- **How attempts fail.** On the gate, 88% of the judged steps leave a residual that is negative at a
+  probe point. 2% are `syntax`, so the model has learned to spell actions but not which to spell.
+
+**What the policy reads** [measured, exploratory: written after the result was known;
+[`s1_errors.py`](s1_errors.py), [`s1_errors.json`](s1_errors.json)]. The cost of the canonical
+action on the 145 gate items, in nats, with each item's own goal and with another item's:
+
+| Part of the action | Own goal | Another goal | Expected solves if this part were free |
+|---|---|---|---|
+| Move | 0.33 | 0.33 | |
+| Which lemma | 1.10 | 1.10 | 10% |
+| Linear parts of both maps | 3.92 | 9.39 | 58% |
+| Offsets of both maps | 2.91 | 3.83 | 32% |
+| Whole action | 8.26 | 14.65 | 4.1% as it is |
+
+- **The lemma is a blind choice.** 1.10 nats is ln 3, the cost of a uniform pick among the
+  library's three affine lemmas, and the goal does not change it.
+- **The offsets are close to one.** They cost 1.50 and 1.41 nats. Uniform over the five values of
+  height 2 costs 1.61.
+- **The linear parts are partly read.** The right goal saves 5.5 nats, yet they stay the largest
+  cost. Of 9,280 samples, 0.8% have the right lemma and both linear parts, up to symmetry.
+- **The training distribution is little easier.** Fresh A.affine draws from chunks the run never
+  reached would be solved at 4% to 19% by size and kind of lemma, heights 1 and 2 together. So the
+  gate failed mostly because the task was not learned, and less because the gate differs from it.
+
+**Limits.** One training seed. The last column assumes a part's cost can be removed without
+changing the rest. The run does not say whether many more tokens would have been enough.
