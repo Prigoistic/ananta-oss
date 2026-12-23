@@ -117,11 +117,9 @@ class Separation(unittest.TestCase):
                 data, "chunk", side_effect=data.chunk) as chunk:
             run(replace(TINY, tokens=1_000), Path(folder), "cpu")
         validation = scored.validation_items(TINY.validation_seeds, TINY.validation_per_family)
-        kept = scored.evaluation_keys() | {data.problem_key(item.problem)
-                                           for items in validation.values() for item in items}
         self.assertTrue(chunk.call_args_list)
         for call in chunk.call_args_list:
-            self.assertEqual(call.args[3], kept)
+            self.assertEqual(call.args[3], scored.withheld(validation))
 
 
 class Resume(unittest.TestCase):

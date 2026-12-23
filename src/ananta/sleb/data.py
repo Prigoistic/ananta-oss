@@ -7,6 +7,7 @@ import random
 from dataclasses import dataclass
 
 from ananta.domains import sos
+from ananta.rls.polynomial import Polynomial
 from ananta.rls.statement import statement
 
 from . import imitation, synthetic, tokens
@@ -28,24 +29,30 @@ class Example:
     start: int
 
 
-def problem_key(problem: dict) -> str:
-    """The key of the problem a record states. Records of one problem share it: however they
-    write the polynomial, whatever they call its variables and in whatever order, and whether
-    or not they list variables the polynomial does not use."""
-    target = statement(problem).target
-    used = [place for place in range(len(problem["variables"]))
-            if any(power[place] for power in target)]
+def goal_key(goal: Polynomial) -> str:
+    """The key of the problem that `goal` is nonnegative. Goals of one problem share it: whatever
+    the order of their variables, and whether or not they have variables that the polynomial
+    does not use."""
+    used = [place for place in range(len(next(iter(goal), ())))
+            if any(power[place] for power in goal)]
     terms = min(sorted((tuple(power[place] for place in order), value.numerator, value.denominator)
-                       for power, value in target.items())
+                       for power, value in goal.items())
                 for order in itertools.permutations(used))
     return hashlib.sha256(json.dumps(terms).encode()).hexdigest()
+
+
+def problem_key(problem: dict) -> str:
+    """The key of the problem a record states: its polynomial's `goal_key`, however the record
+    writes the polynomial and whatever it calls the variables."""
+    return goal_key(statement(problem).target)
 
 
 def chunk(seed: int, index: int, items: int,
           exclude: frozenset[str] = frozenset()) -> list[Example]:
     """The examples of `items` training items, one example per action of an item's path. A pure
     function of its arguments that touches no shared state, so threads may call it at once. No
-    item states a problem whose key is in `exclude`."""
+    example shows a goal whose key is in `exclude`: not an item's problem, and not what a step
+    of its path leaves."""
     return [example for number in range(items)
             for example in _item(random.Random(f"ananta.sleb.data:{seed}:{index}:{number}"),
                                  exclude)]
@@ -70,8 +77,6 @@ def _draw(rng, family, knobs, exclude) -> list[Example]:
     names = dict.fromkeys(knobs.get("bases") or [knobs["base"]])
     bases = {name: _base(rng, [sos.BASES[name]]) for name in names}
     problem, evidence, _ = sos.build(family, rng, knobs, bases)
-    if problem_key(problem) in exclude:
-        raise sos.Reject("a problem kept for scoring")
     library = _library(rng, bases.values())
     claim = statement(problem)
     arity = len(claim.variables)
@@ -81,6 +86,8 @@ def _draw(rng, family, knobs, exclude) -> list[Example]:
         raise sos.Reject(f"a path that ends {diagnose(outcomes[-1]).code}")
     examples, goal, diagnostic = [], claim.target, None
     for action, outcome in zip(actions, outcomes, strict=True):
+        if goal_key(goal) in exclude:
+            raise sos.Reject("a goal kept for scoring")
         state = tokens.encode_state(library, goal, arity, diagnostic)
         spelled = tokens.encode_action(action, arity)
         examples.append(Example(family, (*state, *spelled), len(state)))

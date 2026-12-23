@@ -3,7 +3,10 @@
 import unittest
 
 from ananta.domains import sos
-from ananta.sleb import data, scored
+from ananta.rls.statement import statement
+from ananta.sleb import data, imitation, scored
+from ananta.sleb.actions import replay
+from ananta.sleb.library import standard
 
 
 class Evaluation(unittest.TestCase):
@@ -13,6 +16,40 @@ class Evaluation(unittest.TestCase):
         for seed in (0, 1, 2):
             for item in sos.generate(seed, 8, ["A.affine", "C.robinson_proj"]):
                 self.assertIn(data.problem_key(item.problem), keys)
+
+
+class Goals(unittest.TestCase):
+    def test_a_one_step_item_has_its_problem_for_its_only_goal(self):
+        item = sos.generate(0, 1, ["A.affine"])[0]
+        self.assertEqual(scored.goals(item), {data.problem_key(item.problem)})
+
+    def test_a_longer_item_also_has_what_each_step_but_the_last_leaves(self):
+        library = standard()
+        lengths = set()
+        for item in sos.generate(0, 8, ["B.product", "B.sum"]):
+            claim = statement(item.problem)
+            path = imitation.path(item.evidence["tree"], len(claim.variables), library)
+            left = [step.rest for step in replay(claim, path, library)]
+            lengths.add(len(path))
+            with self.subTest(item=item.id):
+                self.assertFalse(left[-1])
+                self.assertEqual(scored.goals(item), {data.problem_key(item.problem),
+                                                      *map(data.goal_key, left[:-1])})
+                self.assertEqual(len(scored.goals(item)), len(path))
+        self.assertEqual(lengths, {2, 3})
+
+    def test_an_item_the_action_language_does_not_reach_has_its_problem_only(self):
+        item = next(item for item in scored.evaluation_items()
+                    if item.family not in imitation.FAMILIES)
+        self.assertEqual(scored.goals(item), {data.problem_key(item.problem)})
+
+    def test_training_withholds_every_goal_of_every_scored_item(self):
+        validation = scored.validation_items((2000,), 8)
+        items = [*scored.evaluation_items(),
+                 *(item for family in validation.values() for item in family)]
+        withheld = scored.withheld(validation)
+        self.assertEqual(withheld, frozenset().union(*map(scored.goals, items)))
+        self.assertGreater(len(withheld), len({data.problem_key(item.problem) for item in items}))
 
 
 class Validation(unittest.TestCase):

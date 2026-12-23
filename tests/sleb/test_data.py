@@ -71,8 +71,13 @@ def items(examples) -> list[list[data.Example]]:
     return grouped
 
 
+def goal(example) -> str:
+    """The key of the goal that an example's state shows."""
+    return data.problem_key(read(example)[1].record())
+
+
 def key(item) -> str:
-    return data.problem_key(read(item[0])[1].record())
+    return goal(item[0])
 
 
 def stated(variables, terms) -> dict:
@@ -410,6 +415,13 @@ class Separation(unittest.TestCase):
             (power, value), *rest = terms
             changed = stated(names, [(power, value + 1 or 2), *rest])
             self.assertNotEqual(data.problem_key(changed), key)
+
+    def test_an_excluded_goal_appears_at_no_step_of_any_item(self):
+        first = data.chunk(1, 0, 30)
+        later = frozenset(goal(example) for item in items(first) for example in item[1:])
+        self.assertTrue(later)
+        again = data.chunk(1, 0, 30, later)
+        self.assertFalse(later & set(map(goal, again)))
 
     def test_a_problem_excluded_in_disguise_never_appears(self):
         claims = [read(item[0])[1] for item in items(data.chunk(1, 0, 30))]

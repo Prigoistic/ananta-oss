@@ -234,8 +234,7 @@ def run(settings: Settings, out: Path, device: str) -> dict:
         trainer.load(checkpoint)
     validation = scored.validation_items(settings.validation_seeds,
                                          settings.validation_per_family)
-    exclude = scored.evaluation_keys() | {data.problem_key(item.problem)
-                                          for items in validation.values() for item in items}
+    exclude = scored.withheld(validation)
     during = [item for item in validation["A.affine"]
               if scored.gated(item)][:settings.gate_items_during]
 

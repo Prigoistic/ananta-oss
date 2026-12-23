@@ -1,4 +1,4 @@
-"""The problems that are scored, which no training example may state.
+"""The items that are scored, whose goals no training example may show.
 
 Evaluation items are the committed benchmark's, and only S3 scores them. Validation items are
 held-in items of fresh seeds. The S1 stop rule reads the validation items that `gated` picks, at
@@ -8,8 +8,11 @@ the largest of `BUDGETS`, against `THRESHOLD`.
 from functools import cache
 
 from ananta.domains import sos
+from ananta.rls.statement import statement
 
-from . import data
+from . import data, imitation
+from .actions import replay
+from .library import standard
 
 EVALUATION_SEEDS = (0, 1, 2)
 EVALUATION_PER_FAMILY = 8
@@ -20,10 +23,16 @@ THRESHOLD = 0.10
 
 
 @cache
+def evaluation_items() -> tuple[sos.Item, ...]:
+    """The committed benchmark items, in every family."""
+    return tuple(item for seed in EVALUATION_SEEDS
+                 for item in sos.generate(seed, EVALUATION_PER_FAMILY))
+
+
+@cache
 def evaluation_keys() -> frozenset[str]:
-    """The problems of the committed benchmark items, in every family."""
-    return frozenset(data.problem_key(item.problem) for seed in EVALUATION_SEEDS
-                     for item in sos.generate(seed, EVALUATION_PER_FAMILY))
+    """The problems of the committed benchmark items."""
+    return frozenset(data.problem_key(item.problem) for item in evaluation_items())
 
 
 def validation_items(seeds: tuple[int, ...] = VALIDATION_SEEDS,
@@ -39,6 +48,26 @@ def validation_items(seeds: tuple[int, ...] = VALIDATION_SEEDS,
                 seen.add(key)
                 items[item.family].append(item)
     return items
+
+
+def goals(item: sos.Item) -> frozenset[str]:
+    """The key of every goal on the way through `item`'s certificate: its problem and, where the
+    action language reaches its family, what each step but the last leaves."""
+    claim = statement(item.problem)
+    keys = {data.goal_key(claim.target)}
+    if item.family in imitation.FAMILIES:
+        library = standard()
+        path = imitation.path(item.evidence["tree"], len(claim.variables), library)
+        keys.update(data.goal_key(step.rest) for step in replay(claim, path[:-1], library))
+    return frozenset(keys)
+
+
+def withheld(validation: dict[str, list[sos.Item]]) -> frozenset[str]:
+    """What training may not show: every goal of every scored item, the benchmark's and
+    `validation`'s. A later state of a training item is a problem of its own, and it was often
+    a scored one: the image that a product or a sum leaves is an A.affine problem."""
+    scored_items = [*evaluation_items(), *(item for items in validation.values() for item in items)]
+    return frozenset().union(*map(goals, scored_items))
 
 
 def gated(item: sos.Item) -> bool:
