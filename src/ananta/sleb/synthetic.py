@@ -14,10 +14,16 @@ _COEFFICIENTS = (-2, -1, 1, 2)
 
 def base(rng: random.Random) -> sos.Base:
     """A sum of two or three squares of cubic binomials in u, v, w, with nonzero integer
-    coefficients from -2 to 2. (u^2 + v^2 + w^2) times it is the sum of the squares of every
-    binomial times every variable, which gives its Gram matrix over the quartic monomials."""
-    binomials = [{m: Fraction(rng.choice(_COEFFICIENTS)) for m in rng.sample(_CUBICS, 2)}
-                 for _ in range(rng.choice((2, 3)))]
+    coefficients from -2 to 2, that uses all three variables: a form without one would leave a
+    map of every lemma application free, and its goals without one label. (u^2 + v^2 + w^2)
+    times the form is the sum of the squares of every binomial times every variable, which gives
+    its Gram matrix over the quartic monomials."""
+    while True:
+        binomials = [{m: Fraction(rng.choice(_COEFFICIENTS)) for m in rng.sample(_CUBICS, 2)}
+                     for _ in range(rng.choice((2, 3)))]
+        form = add(*(mul(q, q) for q in binomials))
+        if all(any(power[place] for power in form) for place in range(3)):
+            break
     gram = [[Fraction(0)] * len(_QUARTICS) for _ in _QUARTICS]
     for binomial in binomials:
         for i in range(3):
@@ -25,4 +31,4 @@ def base(rng: random.Random) -> sos.Base:
             for left, a in quartic.items():
                 for right, b in quartic.items():
                     gram[_SLOT[left]][_SLOT[right]] += a * b
-    return sos.Base.from_gram(add(*(mul(q, q) for q in binomials)), _QUARTICS, gram)
+    return sos.Base.from_gram(form, _QUARTICS, gram)

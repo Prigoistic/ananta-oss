@@ -47,6 +47,13 @@ class Synthetic(unittest.TestCase):
             self.assertLessEqual(sum(abs(c) for c in form.values()), 48)
         self.assertGreater(max(map(len, forms)), 6)
 
+    def test_every_form_uses_all_three_of_its_variables(self):
+        rng = random.Random(3)
+        for _ in range(1_000):
+            form = synthetic.base(rng).form
+            self.assertEqual([any(power[place] for power in form) for place in range(3)],
+                             [True, True, True])
+
     def test_synthetic_bases_build_kernel_proved_items_in_every_train_family(self):
         rng = random.Random(2)
         for family in TRAIN_FAMILIES:
