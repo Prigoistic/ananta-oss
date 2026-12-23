@@ -10,14 +10,15 @@ from ananta.domains import sos
 from ananta.domains.algebra import problem
 from ananta.rls import VERSION, check_request
 from ananta.rls.statement import statement
-from ananta.sleb.actions import Diagnostic, Use, evidence
+from ananta.sleb.actions import Diagnostic, Use, diagnose, evidence, replay
 from ananta.sleb.imitation import path
 from ananta.sleb.library import standard
-from ananta.sleb.rollout import Attempt, solve
+from ananta.sleb.rollout import Attempt, solve, within
 from ananta.sleb.tokens import (
     ACTION_ROOM,
     CONTEXT,
     VOCAB,
+    decode_action,
     encode_action,
     encode_poly,
     encode_state,
@@ -109,6 +110,23 @@ def decks():
     return found
 
 
+@cache
+def routes():
+    """Claims, each with a route through it: the state before each step, and the action taken
+    there, as tokens. Each route closes its claim, but for constant(5), which no four steps
+    close."""
+    found = []
+    for claim, actions in (*((constant(value), [ONE] * min(value, 4)) for value in range(1, 6)),
+                           *(spelled(items(family)[index]) for family, index in
+                             (("A.affine", 2), ("B.product", 0), ("B.sum", 4), ("B.sum", 6)))):
+        arity = len(claim.variables)
+        steps = replay(claim, [decode_action(action, arity) for action in actions], LIBRARY)
+        states = [encode_state(LIBRARY, claim.target, arity),
+                  *(encode_state(LIBRARY, step.rest, arity, diagnose(step)) for step in steps[:-1])]
+        found.append((claim, list(zip(map(tuple, states), actions, strict=True))))
+    return found
+
+
 def claim_of_length(length):
     """A claim over x0 and x1, positive everywhere, whose first state takes `length` tokens."""
     room = length - len(encode_state(LIBRARY, {}, 2)) + 1
@@ -127,6 +145,11 @@ def verdict(record, attempt):
     return check_request(request)["verdict"]
 
 
+def guard(dealt):
+    if dealt > 4000:
+        raise AssertionError("the search drew far more samples than any in these tests may")
+
+
 class Script:
     """A proposer that deals scripted samples in turn, over and over, and keeps each request.
 
@@ -140,8 +163,7 @@ class Script:
         self.dealt = []
 
     def __call__(self, state, count):
-        if len(self.dealt) > 1000:
-            raise AssertionError("the search drew far more samples than any cap in these tests")
+        guard(len(self.dealt))
         self.asked.append((state, count))
         deck = self.first if state[-2] == "none" else self.later
         batch = [next(deck) for _ in range(count)]
@@ -153,6 +175,28 @@ class Script:
         return [count for _, count in self.asked]
 
 
+class Policy:
+    """A proposer whose samples at a state do not depend on the sizes of its batches.
+
+    Each state of the route has a stream of its own. A sample from it is the action the route
+    takes there, with probability `right`, and otherwise one of `kinds` samples of garbage.
+    Garbage ends a rollout, so a search meets the route's states and no other, each after one
+    run of steps.
+    """
+
+    def __init__(self, route, seed, right, kinds):
+        self.streams = {state: (action, random.Random(f"{seed} at step {depth}"))
+                        for depth, (state, action) in enumerate(route)}
+        self.right, self.kinds, self.dealt = right, kinds, 0
+
+    def __call__(self, state, count):
+        guard(self.dealt)
+        self.dealt += count
+        action, rng = self.streams[tuple(state)]
+        return [action if rng.random() < self.right else [*str(rng.randrange(self.kinds)), "[END]"]
+                for _ in range(count)]
+
+
 class Solving(unittest.TestCase):
     def test_the_certificates_action_solves_an_affine_item_in_one_check(self):
         item = items("A.affine")[0]
@@ -161,7 +205,7 @@ class Solving(unittest.TestCase):
             with self.subTest(budget=budget):
                 attempt = solve(Script([certificate]), claim, LIBRARY, budget)
                 self.assertTrue(attempt.solved)
-                self.assertEqual(attempt, Attempt(attempt.steps, 1, budget,
+                self.assertEqual(attempt, Attempt(attempt.steps, 1, 1, budget,
                                                   budget * len(certificate), {"closed": 1}))
                 self.assertEqual(len(attempt.steps), 1)
                 self.assertEqual(verdict(item.problem, attempt), "PROVED")
@@ -171,8 +215,8 @@ class Solving(unittest.TestCase):
         claim, (divide, use) = spelled(item)
         script = Script([divide], later=[use])
         attempt = solve(script, claim, LIBRARY, 64)
-        self.assertEqual((attempt.checks, attempt.samples, attempt.codes),
-                         (2, 72, {"residual": 1, "closed": 1}))
+        self.assertEqual((attempt.checks, attempt.taken, attempt.samples, attempt.codes),
+                         (2, 2, 72, {"residual": 1, "closed": 1}))
         self.assertEqual(attempt.tokens, 64 * len(divide) + 8 * len(use))
         self.assertEqual(len(attempt.steps), 2)
         self.assertEqual(verdict(item.problem, attempt), "PROVED")
@@ -201,8 +245,8 @@ class Solving(unittest.TestCase):
         script = Script([divide], later=[other_lemma(use), use])
         attempt = solve(script, claim, LIBRARY, 8)
         self.assertTrue(attempt.solved)
-        self.assertEqual((attempt.checks, attempt.codes),
-                         (3, {"residual": 1, "dead": 1, "closed": 1}))
+        self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
+                         (3, 4, {"residual": 1, "dead": 1, "closed": 1}))
         self.assertEqual(script.counts, [8, 7])
 
 
@@ -212,12 +256,12 @@ class Spending(unittest.TestCase):
         wrong = other_lemma(certificate)
         attempt = solve(Script([wrong, wrong, wrong, certificate]), claim, LIBRARY, 4)
         self.assertTrue(attempt.solved)
-        self.assertEqual((attempt.checks, attempt.samples, attempt.codes),
-                         (2, 4, {"dead": 1, "closed": 1}))
+        self.assertEqual((attempt.checks, attempt.taken, attempt.samples, attempt.codes),
+                         (2, 4, 4, {"dead": 1, "closed": 1}))
 
     def test_a_repeat_of_garbage_costs_no_check(self):
         attempt = solve(Script([["[END]"]]), constant(1), LIBRARY, 4)
-        self.assertEqual(attempt, Attempt((), 1, 16, 16, {"syntax": 1}))
+        self.assertEqual(attempt, Attempt((), 1, 16, 16, 16, {"syntax": 1}))
 
     def test_the_same_tokens_at_one_state_reached_by_other_steps_are_judged_again(self):
         script = Script(itertools.islice(ones(), 2), later=[next(deads())])
@@ -235,27 +279,36 @@ class Spending(unittest.TestCase):
     def test_garbage_spends_the_budget_as_syntax(self):
         claim, _ = spelled(items("A.affine")[0])
         attempt = solve(Script(garbage()), claim, LIBRARY, 16)
-        self.assertEqual(attempt, Attempt((), 16, 16, 38, {"syntax": 16}))
+        self.assertEqual(attempt, Attempt((), 16, 16, 16, 38, {"syntax": 16}))
         self.assertFalse(attempt.solved)
 
     def test_distinct_wrong_actions_spend_the_budget_and_no_more(self):
         for budget in (1, 4, 16, 64):
             with self.subTest(budget=budget):
                 attempt = solve(Script(deads()), constant(1), LIBRARY, budget)
-                self.assertEqual((attempt.steps, attempt.checks, attempt.samples, attempt.codes),
-                                 ((), budget, budget, {"dead": budget}))
+                self.assertEqual(attempt, Attempt((), budget, budget, budget, attempt.tokens,
+                                                  {"dead": budget}))
+
+    def test_a_proposer_that_never_repeats_spends_its_whole_budget(self):
+        for budget in (16, 64, 256):
+            with self.subTest(budget=budget):
+                attempt = solve(Script(ones()), constant(1000), LIBRARY, budget)
+                self.assertEqual((attempt.steps, attempt.checks, attempt.taken, attempt.codes),
+                                 ((), budget, budget, {"residual": budget}))
 
     def test_every_sample_returned_is_counted_with_its_tokens_used_or_not(self):
         claim, (certificate,) = spelled(items("A.affine")[0])
         script = Script([["[END]"], certificate, ["1"] * ACTION_ROOM])
         attempt = solve(script, claim, LIBRARY, 64)
-        self.assertEqual((attempt.checks, attempt.codes), (2, {"syntax": 1, "closed": 1}))
+        self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
+                         (2, 2, {"syntax": 1, "closed": 1}))
         self.assertEqual((attempt.samples, attempt.tokens),
                          (64, 22 + 21 * len(certificate) + 21 * ACTION_ROOM))
 
     def test_the_claim_is_asked_for_up_to_64_samples_and_a_later_state_for_up_to_8(self):
-        for budget, counts in ((1, [1]), (4, [4, 3, 2, 1]), (16, [16] + [8] * 6),
-                               (64, [64] + [8] * 24), (100, [64] + [8] * 42)):
+        tail = [7, 6, 5, 3, 2, 1]
+        for budget, counts in ((1, [1]), (4, [4, 3, 2, 1]), (16, [16] + [8] * 6 + tail),
+                               (64, [64] + [8] * 42 + tail), (100, [64] + [8] * 69 + tail)):
             with self.subTest(budget=budget):
                 script = Script(ones())
                 attempt = solve(script, constant(1000), LIBRARY, budget)
@@ -271,25 +324,27 @@ class Stopping(unittest.TestCase):
             with self.subTest(budget=budget):
                 script = Script([other_lemma(certificate)])
                 attempt = solve(script, claim, LIBRARY, budget)
-                self.assertEqual((attempt.steps, attempt.checks, attempt.codes),
-                                 ((), 1, {"dead": 1}))
+                self.assertEqual((attempt.steps, attempt.checks, attempt.taken, attempt.codes),
+                                 ((), 1, 4 * budget, {"dead": 1}))
                 self.assertEqual(script.counts, counts)
                 self.assertEqual(attempt.samples, sum(counts))
 
-    def test_at_the_sample_cap_the_sample_just_taken_is_judged_and_the_queue_is_left(self):
+    def test_the_last_sample_the_cap_allows_is_judged_and_none_is_drawn_after_it(self):
         claim, (certificate,) = spelled(items("A.affine")[0])
         wrong = other_lemma(certificate)
-        taken = solve(Script([*[wrong] * 13, certificate, wrong, wrong]), claim, LIBRARY, 4)
-        self.assertEqual((taken.solved, taken.checks, taken.samples), (True, 2, 16))
-        queued = solve(Script([*[wrong] * 14, certificate, certificate]), claim, LIBRARY, 4)
-        self.assertEqual((queued.solved, queued.checks, queued.samples), (False, 1, 16))
+        last = solve(Script([*[wrong] * 15, certificate]), claim, LIBRARY, 4)
+        self.assertEqual((last.solved, last.checks, last.taken, last.samples), (True, 2, 16, 16))
+        late = solve(Script([*[wrong] * 16, certificate]), claim, LIBRARY, 4)
+        self.assertEqual((late.solved, late.checks, late.taken, late.samples), (False, 1, 16, 16))
 
     def test_at_the_sample_cap_a_rollout_stops_between_its_steps(self):
-        script = Script(ones())
-        attempt = solve(script, constant(1000), LIBRARY, 12)
-        self.assertEqual(script.counts, [12, 8, 8, 8, 7, 6])
-        self.assertEqual((attempt.checks, attempt.samples, attempt.codes),
-                         (7, 49, {"residual": 7}))
+        """The first of `deads` takes 9: it leaves 20 at 11, then at 2, then dead, so a rollout
+        is three samples and the sixteenth is taken at the claim."""
+        script = Script([next(deads())])
+        attempt = solve(script, constant(20), LIBRARY, 4)
+        self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
+                         (3, 16, {"residual": 2, "dead": 1}))
+        self.assertEqual(script.counts, [4, 3, 2, 1, 1, 1, 1, 1, 1, 1])
 
     def test_a_dead_residual_ends_its_rollout(self):
         claim, (certificate,) = spelled(items("A.affine")[0])
@@ -312,28 +367,30 @@ class Stopping(unittest.TestCase):
         self.assertEqual((len(four.steps), four.checks, four.codes),
                          (4, 4, {"residual": 3, "closed": 1}))
         five = solve(Script([ONE]), constant(5), LIBRARY, 8)
-        self.assertEqual((five.steps, five.checks, five.codes), ((), 4, {"residual": 4}))
+        self.assertEqual((five.steps, five.checks, five.taken, five.codes),
+                         ((), 4, 32, {"residual": 4}))
 
 
 class Overflowing(unittest.TestCase):
     def test_a_claim_too_long_for_the_context_is_counted_and_costs_nothing(self):
         script = Script([ONE])
         attempt = solve(script, claim_of_length(CONTEXT - ACTION_ROOM + 1), LIBRARY, 4)
-        self.assertEqual(attempt, Attempt((), 0, 0, 0, {"overflow": 1}))
+        self.assertEqual(attempt, Attempt((), 0, 0, 0, 0, {"overflow": 1}))
         self.assertEqual(script.asked, [])
 
     def test_a_later_state_with_no_room_ends_its_rollout_and_is_counted_once(self):
         claim = claim_of_length(CONTEXT - ACTION_ROOM)
         script = Script([ONE])
         attempt = solve(script, claim, LIBRARY, 4)
-        self.assertEqual(attempt, Attempt((), 1, 16, 16 * len(ONE),
+        self.assertEqual(attempt, Attempt((), 1, 16, 16, 16 * len(ONE),
                                           {"residual": 1, "overflow": 1}))
         self.assertEqual([state for state, _ in script.asked],
                          [encode_state(LIBRARY, claim.target, 2)] * 5)
 
     def test_each_later_state_with_no_room_is_counted(self):
         attempt = solve(Script(ones()), claim_of_length(CONTEXT - ACTION_ROOM), LIBRARY, 4)
-        self.assertEqual(attempt, Attempt((), 4, 4, 4 * len(ONE), {"residual": 4, "overflow": 4}))
+        self.assertEqual(attempt, Attempt((), 4, 4, 4, 4 * len(ONE),
+                                          {"residual": 4, "overflow": 4}))
 
 
 class Dealing(unittest.TestCase):
@@ -343,12 +400,14 @@ class Dealing(unittest.TestCase):
         """Fail unless the attempt, and the requests the script kept, hold to the contract."""
         first = encode_state(LIBRARY, claim.target, len(claim.variables))
         self.assertLessEqual(attempt.checks, budget, "the budget is exceeded")
+        self.assertLessEqual(attempt.taken, 4 * budget, "the sample cap is exceeded")
+        self.assertTrue(attempt.checks <= attempt.taken <= attempt.samples,
+                        "a check is not a sample taken, or a sample taken was not drawn")
         self.assertEqual(sum(attempt.codes.values()) - attempt.codes.get("overflow", 0),
                          attempt.checks, "the codes do not count the checks")
         self.assertEqual((attempt.samples, attempt.tokens),
                          (sum(script.counts), sum(map(len, script.dealt))),
                          "the samples or the tokens returned are miscounted")
-        self.assertLess(sum(script.counts[:-1]), 4 * budget, "a draw began past the sample cap")
         for state, count in script.asked:
             self.assertIn(count, range(1, min(budget, 64 if state == first else 8) + 1),
                           "a state asked for nothing, or for more than it may")
@@ -358,7 +417,7 @@ class Dealing(unittest.TestCase):
             self.assertEqual(verdict(claim.record(), attempt), "PROVED")
         else:
             self.assertNotIn("closed", attempt.codes)
-            self.assertTrue(attempt.checks == budget or attempt.samples >= 4 * budget,
+            self.assertTrue(attempt.checks == budget or attempt.taken == 4 * budget,
                             "the search stopped with checks and samples to spare")
 
     def test_the_budget_holds_the_counts_add_up_and_the_kernel_proves_every_solve(self):
@@ -384,6 +443,35 @@ class Dealing(unittest.TestCase):
                 attempt = solve(script, constant(1), LIBRARY, budget)
                 self.audit(attempt, script, constant(1), budget)
                 self.assertEqual(attempt.checks, budget)
+
+
+class Cutting(unittest.TestCase):
+    """What a search at a smaller budget would have done, read off one at a larger budget."""
+
+    def test_within_is_the_budget_in_checks_and_four_times_it_in_samples_taken(self):
+        for budget, checks, taken in ((1, 1, 1), (2, 2, 8), (64, 1, 256)):
+            self.assertTrue(within(budget, checks, taken), (budget, checks, taken))
+        for budget, checks, taken in ((1, 2, 2), (2, 3, 8), (2, 2, 9), (64, 65, 65)):
+            self.assertFalse(within(budget, checks, taken), (budget, checks, taken))
+
+    def test_a_search_at_a_smaller_budget_solves_just_when_a_larger_one_solved_within_it(self):
+        seen = set()
+        for seed in range(250):
+            rng = random.Random(seed)
+            claim, route = rng.choice(routes())
+            dealing = (route, seed, rng.choice((0.1, 0.3, 0.6)), rng.choice((1, 2, 8, 64)))
+            full = solve(Policy(*dealing), claim, LIBRARY, 64)
+            for budget in (1, 2, 4, 16):
+                cut = full.solved and within(budget, full.checks, full.taken)
+                with self.subTest(seed=seed, budget=budget):
+                    run = solve(Policy(*dealing), claim, LIBRARY, budget)
+                    self.assertEqual(run.solved, cut)
+                    if cut:
+                        self.assertEqual((run.steps, run.checks, run.taken),
+                                         (full.steps, full.checks, full.taken))
+                seen.add("unsolved" if not full.solved else "within" if cut else
+                         "past the budget" if full.checks > budget else "past the sample cap")
+        self.assertEqual(seen, {"unsolved", "within", "past the budget", "past the sample cap"})
 
 
 class Contract(unittest.TestCase):
@@ -441,5 +529,5 @@ class Contract(unittest.TestCase):
         with self.assertRaises(ValueError):
             solve(Script([self.certificate]), self.claim, LIBRARY, -1)
         script = Script([self.certificate])
-        self.assertEqual(solve(script, self.claim, LIBRARY, 0), Attempt((), 0, 0, 0, {}))
+        self.assertEqual(solve(script, self.claim, LIBRARY, 0), Attempt((), 0, 0, 0, 0, {}))
         self.assertEqual(script.asked, [])
