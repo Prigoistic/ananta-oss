@@ -8,6 +8,7 @@ from functools import partial
 from itertools import pairwise
 
 import torch
+from torch import nn
 
 from ananta.domains import sos
 from ananta.rls.statement import statement
@@ -28,6 +29,9 @@ from ananta.sleb.tokens import (
 
 TINY = Config(width=64, layers=2, heads=2)
 LIBRARY = standard()
+ENCODER_NAMES = {"layers.": "blocks.", "self_attn.in_proj_weight": "qkv.weight",
+                 "self_attn.in_proj_bias": "qkv.bias", "self_attn.out_proj.": "out.",
+                 "linear1.": "mlp.0.", "linear2.": "mlp.2."}
 assert_close = partial(torch.testing.assert_close, rtol=0, atol=1e-5)
 
 
@@ -70,6 +74,24 @@ def inputs(*rows):
     """Rows of equal length as the model reads them: token ids [B, T] and lanes [B, T, 3]."""
     return (torch.tensor([[INDEX[token] for token in row] for row in rows]),
             torch.tensor([channel(row) for row in rows]))
+
+
+def pytorch_encoder(model, config) -> nn.TransformerEncoder:
+    """PyTorch's own pre-norm encoder with a GELU feed-forward four times as wide and a final
+    norm, holding the model's weights."""
+    layer = nn.TransformerEncoderLayer(config.width, config.heads, 4 * config.width, dropout=0.0,
+                                       activation="gelu", batch_first=True, norm_first=True)
+    encoder = nn.TransformerEncoder(layer, config.layers, norm=nn.LayerNorm(config.width),
+                                    enable_nested_tensor=False)
+    weights = model.state_dict()
+    renamed = {}
+    for name in encoder.state_dict():
+        ours = name
+        for theirs, mine in ENCODER_NAMES.items():
+            ours = ours.replace(theirs, mine)
+        renamed[name] = weights[ours]
+    encoder.load_state_dict(renamed)
+    return encoder
 
 
 def seeded(seed) -> torch.Generator:
@@ -129,39 +151,46 @@ class Backbone(unittest.TestCase):
                 with self.subTest(rows=rows, pieces=len(cuts) + 1):
                     assert_close(self.in_pieces(tokens, lanes, cuts), whole)
 
-    def test_a_repeated_token_is_told_apart_by_its_position(self):
-        hidden, _ = self.model(*inputs(["[PAD]"] * 8))
-        steps = (hidden[0, 1:] - hidden[0, :-1]).abs().max(dim=-1).values
-        self.assertGreater(steps.min().item(), 1e-3)
+    def test_the_backbone_is_pytorch_s_pre_norm_gelu_encoder_on_the_same_weights(self):
+        config = replace(TINY, heads=4)
+        model = Model(config)
+        tokens, lanes = inputs(*(example.tokens[:48] for example in EXAMPLES[:2]))
+        tables = model.state_dict()
+        embedded = (tables["token.weight"][tokens] + tables["kind.weight"][lanes[..., 0]]
+                    + tables["term.weight"][lanes[..., 1]] + tables["place.weight"][lanes[..., 2]]
+                    + tables["position.weight"][:48])
+        causal = nn.Transformer.generate_square_subsequent_mask(48)
+        expected = pytorch_encoder(model, config)(embedded, mask=causal)
+        assert_close(model(tokens, lanes)[0], expected)
 
-    def test_each_lane_of_the_channel_reaches_the_hidden_state(self):
-        tokens, lanes = inputs(EXAMPLES[0].tokens[:16])
+    def test_a_token_its_lanes_and_its_position_weigh_about_the_same_before_training(self):
+        tokens, lanes = inputs(["[PAD]"] * 8)
         hidden, _ = self.model(tokens, lanes)
-        for lane in range(3):
-            with self.subTest(lane=lane):
-                changed = lanes.clone()
-                changed[0, 5, lane] += 1
-                other, _ = self.model(tokens, changed)
-                self.assertGreater((other[0, 5] - hidden[0, 5]).abs().max().item(), 1e-3)
 
-    def test_hidden_states_leave_the_backbone_normalized(self):
-        hidden, _ = self.model(*inputs(EXAMPLES[0].tokens))
-        assert_close(hidden.mean(dim=-1), torch.zeros(hidden.shape[:2]))
-        assert_close(hidden.var(dim=-1, unbiased=False), torch.ones(hidden.shape[:2]), atol=1e-2)
+        def moved(tokens, lanes):
+            return (self.model(tokens, lanes)[0][0, 5] - hidden[0, 5]).norm().item()
 
-    def test_the_config_sets_the_heads_the_context_and_the_budget_buckets(self):
+        another = tokens.clone()
+        another[0, 5] += 1
+        by_token = moved(another, lanes)
+        weights = {"position": (hidden[0, 5] - hidden[0, 4]).norm().item() / by_token}
+        for lane, name in enumerate(("kind", "term", "place")):
+            changed = lanes.clone()
+            changed[0, 5, lane] += 1
+            weights[name] = moved(tokens, changed) / by_token
+        for name, weight in weights.items():
+            with self.subTest(table=name):
+                self.assertTrue(1 / 3 < weight < 3, weight)
+
+    def test_the_config_sets_the_context_and_the_budget_buckets(self):
         tokens, lanes = inputs(EXAMPLES[0].tokens[:16])
-        hidden = {}
-        for heads in (2, 4):
-            torch.manual_seed(0)
-            hidden[heads], _ = Model(replace(TINY, heads=heads))(tokens, lanes)
-        self.assertGreater((hidden[2] - hidden[4]).abs().max().item(), 1e-3)
         small = Model(replace(TINY, context=16, budgets=3))
-        small.value(small(tokens, lanes)[0], torch.tensor([2]))
+        hidden, _ = small(tokens, lanes)
+        small.value(hidden, torch.tensor([2]))
         with self.assertRaises(IndexError):
             small(*inputs(EXAMPLES[0].tokens[:17]))
         with self.assertRaises(IndexError):
-            small.value(hidden[2], torch.tensor([3]))
+            small.value(hidden, torch.tensor([3]))
 
     def test_the_default_model_has_about_fifteen_million_parameters(self):
         count = sum(parameter.numel() for parameter in Model(Config()).parameters())
