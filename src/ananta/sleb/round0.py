@@ -22,15 +22,10 @@ from ananta.domains import sos
 from ananta.rls import VERSION, check_request
 from ananta.rls.statement import statement
 
-from . import data, rollout
+from . import data, rollout, scored
 from .actions import evidence
 from .library import standard
 from .model import Config, Model, collate, policy_loss, proposer
-
-EVALUATION_SEEDS = (0, 1, 2)
-EVALUATION_PER_FAMILY = 8
-BUDGETS = (1, 4, 16, 64)
-THRESHOLD = 0.10
 
 
 @dataclass(frozen=True)
@@ -47,40 +42,13 @@ class Settings:
     warmup_steps: int = 1_000
     weight_decay: float = 0.1
     clip: float = 1.0
-    budget: int = 64
-    validation_seeds: tuple[int, ...] = tuple(range(2000, 2008))
-    validation_per_family: int = 100
+    budget: int = scored.BUDGETS[-1]
+    validation_seeds: tuple[int, ...] = scored.VALIDATION_SEEDS
+    validation_per_family: int = scored.VALIDATION_PER_FAMILY
     validate_every: int = 7_500_000
     gate_items_during: int = 48
     other_items_at_end: int = 50
     checkpoint_every: int = 2_500_000
-
-
-def evaluation_keys() -> frozenset[str]:
-    """The problems of the committed benchmark items, in every family. Only S3 scores them."""
-    return frozenset(data.problem_key(item.problem) for seed in EVALUATION_SEEDS
-                     for item in sos.generate(seed, EVALUATION_PER_FAMILY))
-
-
-def validation_items(settings: Settings, exclude: frozenset[str]) -> dict[str, list[sos.Item]]:
-    """Held-in items by family: the train split of fresh seeds, one item per problem and none
-    whose problem is in `exclude`."""
-    seen = set(exclude)
-    items: dict[str, list[sos.Item]] = {family: [] for family in data.FAMILIES}
-    for seed in settings.validation_seeds:
-        generated = sos.generate(seed, settings.validation_per_family, data.FAMILIES)
-        for item in sos.split(generated)["train"]:
-            key = data.problem_key(item.problem)
-            if key not in seen:
-                seen.add(key)
-                items[item.family].append(item)
-    return items
-
-
-def gated(item: sos.Item) -> bool:
-    """Whether the stop rule reads this item. Height-1 maps are few enough to guess without
-    reading the goal (experiments/sleb_v0/blind_control.py), so they show nothing."""
-    return item.family == "A.affine" and item.knobs["height"] == 2
 
 
 def batches(examples, limit: int, rng: random.Random) -> list[list]:
@@ -120,7 +88,7 @@ def wilson(solved: int, total: int) -> list[float]:
 def rates(rows: list[dict], budget: int) -> dict:
     """Solve rate within each checker budget up to `budget`, from searches run at `budget`."""
     table = {}
-    for within in (b for b in BUDGETS if b <= budget):
+    for within in (b for b in scored.BUDGETS if b <= budget):
         solved = sum(row["solved"] and row["checks"] <= within for row in rows)
         table[str(within)] = {"solved": solved, "of": len(rows), "rate": solved / len(rows),
                               "interval": wilson(solved, len(rows))}
@@ -217,14 +185,10 @@ def search(model: Model, items: list[sos.Item], settings: Settings, seed: int) -
             if judged["verdict"] != "PROVED":
                 raise RuntimeError(f"the kernel refused a path the search called solved: {judged}")
         rows.append({"family": item.family, "id": item.id, "knobs": item.knobs,
-                     "gated": gated(item), "solved": attempt.solved,
+                     "gated": scored.gated(item), "solved": attempt.solved,
                      "checks": attempt.checks, "samples": attempt.samples,
                      "sampled_tokens": attempt.tokens, "codes": dict(attempt.codes)})
     return rows
-
-
-def size(knobs: dict) -> str:
-    return ", ".join(f"{name} {knobs[name]}" for name in ("vars", "height") if name in knobs)
 
 
 def summary(rows: list[dict], budget: int) -> dict:
@@ -247,11 +211,12 @@ def run(settings: Settings, out: Path, device: str) -> dict:
     trainer = Trainer(settings, device)
     if checkpoint.exists():
         trainer.load(checkpoint)
-    evaluation = evaluation_keys()
-    validation = validation_items(settings, evaluation)
-    exclude = evaluation | {data.problem_key(item.problem)
-                            for items in validation.values() for item in items}
-    during = [item for item in validation["A.affine"] if gated(item)][:settings.gate_items_during]
+    validation = scored.validation_items(settings.validation_seeds,
+                                         settings.validation_per_family)
+    exclude = scored.evaluation_keys() | {data.problem_key(item.problem)
+                                          for items in validation.values() for item in items}
+    during = [item for item in validation["A.affine"]
+              if scored.gated(item)][:settings.gate_items_during]
 
     def fetch(index: int):
         return data.chunk(settings.seed, index, settings.chunk_items, exclude)
@@ -286,16 +251,16 @@ def run(settings: Settings, out: Path, device: str) -> dict:
         ahead.cancel()
     trainer.save(checkpoint)
 
-    scored = validation["A.affine"] + [item for family, items in validation.items()
+    at_end = validation["A.affine"] + [item for family, items in validation.items()
                                        if family != "A.affine"
                                        for item in items[:settings.other_items_at_end]]
-    rows = validate(scored, seed=settings.seed, final=True)
+    rows = validate(at_end, seed=settings.seed, final=True)
     final = {}
     for family in data.FAMILIES:
         mine = [row for row in rows if row["family"] == family]
         groups: dict[str, list[dict]] = {}
         for row in mine:
-            groups.setdefault(size(row["knobs"]), []).append(row)
+            groups.setdefault(scored.size(row["knobs"]), []).append(row)
         final[family] = {**summary(mine, settings.budget),
                          "by_size": {name: rates(group, settings.budget)
                                      for name, group in sorted(groups.items())}}
@@ -310,5 +275,6 @@ def run(settings: Settings, out: Path, device: str) -> dict:
         "curve": trainer.curve, "validations": trainer.validations, "final": final,
         "searches": trainer.searches,
         "stop_rule": {"items": "A.affine, height 2", "budget": settings.budget,
-                      "threshold": THRESHOLD, **gate, "passes": gate["rate"] > THRESHOLD},
+                      "threshold": scored.THRESHOLD, **gate,
+                      "passes": gate["rate"] > scored.THRESHOLD},
     }

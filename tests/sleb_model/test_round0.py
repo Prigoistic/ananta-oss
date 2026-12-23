@@ -13,23 +13,11 @@ import torch
 
 from ananta.domains import sos
 from ananta.rls.statement import statement
-from ananta.sleb import data, imitation, rollout
+from ananta.sleb import data, imitation, rollout, scored
 from ananta.sleb.actions import replay
 from ananta.sleb.library import standard
 from ananta.sleb.model import Config
-from ananta.sleb.round0 import (
-    Settings,
-    Trainer,
-    batches,
-    evaluation_keys,
-    gated,
-    rate,
-    rates,
-    run,
-    search,
-    validation_items,
-    wilson,
-)
+from ananta.sleb.round0 import Settings, Trainer, batches, rate, rates, run, search, wilson
 
 TINY = Settings(config=Config(width=32, layers=1, heads=2), tokens=60_000, batch_tokens=4_096,
                 chunk_items=16, warmup_steps=5, budget=4, validation_seeds=(2000,),
@@ -73,14 +61,6 @@ class Schedule(unittest.TestCase):
         self.assertAlmostEqual(rate(settings, 99, 5_000), settings.final_rate)
 
 
-class Gate(unittest.TestCase):
-    def test_the_stop_rule_reads_only_height_two_affine_items(self):
-        chosen = [item for item in sos.generate(0, 8, data.FAMILIES) if gated(item)]
-        self.assertTrue(chosen)
-        self.assertEqual({(item.family, item.knobs["height"]) for item in chosen},
-                         {("A.affine", 2)})
-
-
 class Rates(unittest.TestCase):
     def test_a_solve_counts_at_every_budget_that_covers_its_checks(self):
         rows = [{"solved": True, "checks": 1}, {"solved": True, "checks": 5},
@@ -100,37 +80,16 @@ class Rates(unittest.TestCase):
 
 
 class Separation(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.evaluation = evaluation_keys()
-
-    def test_evaluation_problems_cover_every_family_and_seed(self):
-        for seed in (0, 1, 2):
-            for item in sos.generate(seed, 8):
-                self.assertIn(data.problem_key(item.problem), self.evaluation)
-
-    def test_validation_items_are_held_in_distinct_and_unseen_by_the_evaluation(self):
-        validation = validation_items(TINY, self.evaluation)
-        self.assertEqual(set(validation), set(data.FAMILIES))
-        self.assertTrue(any(gated(item) for item in validation["A.affine"]))
-        items = [item for family in validation.values() for item in family]
-        self.assertEqual(sos.split(items)["train"], items)
-        keys = [data.problem_key(item.problem) for item in items]
-        self.assertEqual(len(keys), len(set(keys)))
-        self.assertFalse(self.evaluation & set(keys))
-        self.assertTrue(self.evaluation & {data.problem_key(item.problem) for item in
-                                           sos.generate(2000, 8, ["A.proj"])},
-                        "no fresh item states an evaluation problem, so this test shows nothing")
-
     def test_a_run_never_trains_on_a_scored_problem(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(
                 data, "chunk", side_effect=data.chunk) as chunk:
             run(replace(TINY, tokens=1_000), Path(folder), "cpu")
-        validation = validation_items(TINY, self.evaluation)
-        scored = self.evaluation | {data.problem_key(item.problem)
-                                    for items in validation.values() for item in items}
+        validation = scored.validation_items(TINY.validation_seeds, TINY.validation_per_family)
+        kept = scored.evaluation_keys() | {data.problem_key(item.problem)
+                                           for items in validation.values() for item in items}
+        self.assertTrue(chunk.call_args_list)
         for call in chunk.call_args_list:
-            self.assertEqual(call.args[3], scored)
+            self.assertEqual(call.args[3], kept)
 
 
 class Resume(unittest.TestCase):
