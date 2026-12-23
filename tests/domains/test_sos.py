@@ -107,6 +107,17 @@ class Bases(unittest.TestCase):
         self.assertEqual(dict(sos.BASES), before)
 
 
+class Independence(unittest.TestCase):
+    def test_an_edit_to_a_returned_item_changes_no_later_item(self):
+        first, = sos.generate(seed=0, per_family=1, families=["A.affine"])
+        kept = copy.deepcopy(first)
+        for lemma in first.evidence["lemmas"]:
+            lemma["statement"]["terms"].clear()
+            lemma["proof"].clear()
+        again, = sos.generate(seed=0, per_family=1, families=["A.affine"])
+        self.assertEqual(again, kept)
+
+
 class Generators(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

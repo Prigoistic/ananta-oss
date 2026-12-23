@@ -125,7 +125,9 @@ class Lemma:
         return lemma_id(self.statement)
 
     def record(self) -> dict:
-        return {"id": self.id, "statement": self.statement, "proof": self.proof}
+        """A record of its own: an edit to it reaches neither the lemma nor another record."""
+        return {"id": self.id, "statement": copy.deepcopy(self.statement),
+                "proof": copy.deepcopy(self.proof)}
 
 
 def dehomogenized(form: Poly) -> Poly:
