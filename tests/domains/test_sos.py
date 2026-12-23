@@ -224,6 +224,11 @@ class Splits(unittest.TestCase):
         self.assertEqual(sos.train_knobs("C.robinson_affine"), [])
         self.assertEqual({knobs["vars"] for knobs in sos.train_knobs("A.affine")}, {2, 3})
 
+    def test_a_train_knob_set_is_the_callers_to_change(self):
+        sos.train_knobs("D.real_zeros")[0]["zeros_at"] = []
+        self.assertNotIn("zeros_at", sos.train_knobs("D.real_zeros")[0])
+        self.assertNotIn("zeros_at", sos.FAMILIES["D.real_zeros"].knobs[0])
+
     def test_manifest_hash_tracks_content(self):
         manifest = sos.manifest(self.items)
         self.assertEqual(manifest, sos.manifest(list(reversed(self.items))))

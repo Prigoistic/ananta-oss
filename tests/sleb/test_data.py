@@ -1,22 +1,29 @@
 """Round-0 training data: every example is checked against what its own tokens show."""
 
+import os
 import random
+import subprocess
+import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from functools import cache
+from itertools import product
+from pathlib import Path
 from unittest import mock
 
 from ananta.domains import sos
 from ananta.domains.algebra import add_node, cancel_node, const_node, lemma_node, mul_node, sq
 from ananta.rls import check_request
 from ananta.rls.polynomial import add
-from ananta.rls.statement import Statement
+from ananta.rls.statement import Statement, statement
 from ananta.sleb import actions, data, imitation, tokens
-from ananta.sleb.actions import Divide, Step, UseCancel, diagnose, extend
+from ananta.sleb.actions import Divide, Step, Use, UseCancel, diagnose, extend
 from ananta.sleb.library import Library, entry
 
 TRAIN_FAMILIES = ("A.proj", "A.affine", "B.sum", "B.product", "B.substitution")
+SHAPES = {(UseCancel,): "A.proj", (Divide, Use): "B.product", (Use, Use): "B.sum",
+          (Use, Use, Use): "B.sum"}
 
 
 def lemma_ids(*names) -> set[str]:
@@ -68,6 +75,12 @@ def key(item) -> str:
     return data.problem_key(read(item[0])[1].record())
 
 
+def outline(item) -> tuple[str, int, int]:
+    """What an item shows of the family and knob set it was drawn with: its family, its goal's
+    number of variables and its number of steps."""
+    return item[0].family, len(read(item[0])[1].variables), len(item)
+
+
 def cited(item) -> set[int]:
     """The lemma pairs, by position in the library, that an item's actions cite."""
     path = [read(example)[3] for example in item]
@@ -78,6 +91,17 @@ def named(item) -> list[bool]:
     """Whether each lemma pair of an item's library is a named one."""
     entries = read(item[0])[0].entries
     return [multiplied.id in NAMED for multiplied in entries[::2]]
+
+
+def shaped(item) -> str:
+    """The train family whose certificates have the shape of an item's path: its kinds of step,
+    and for a lone use whether its maps are affine."""
+    path = [read(example)[3] for example in item]
+    kinds = tuple(map(type, path))
+    if kinds != (Use,):
+        return SHAPES[kinds]
+    affine = all(sum(power) <= 1 for poly in path[0].maps for power in poly)
+    return "A.affine" if affine else "B.substitution"
 
 
 def certificate(path, library) -> dict:
@@ -100,6 +124,7 @@ class Stream(unittest.TestCase):
     def setUpClass(cls):
         cls.examples = data.chunk(seed=0, index=0, items=60)
         cls.items = items(cls.examples)
+        cls.sample = [*cls.items, *items(data.chunk(seed=0, index=1, items=60))]
 
     def test_a_chunk_holds_every_step_of_as_many_items_as_asked(self):
         self.assertEqual(len(self.items), 60)
@@ -145,6 +170,26 @@ class Stream(unittest.TestCase):
             for multiplied, affine in zip(entries[::2], entries[1::2], strict=True):
                 self.assertEqual(sos.dehomogenized(multiplied.base), affine.target)
 
+    def test_every_example_carries_the_family_its_items_path_has_the_shape_of(self):
+        for item in self.items:
+            self.assertEqual({example.family for example in item}, {shaped(item)})
+
+    def test_each_family_has_goals_of_its_train_sizes_and_of_no_held_out_size(self):
+        for family in TRAIN_FAMILIES:
+            sizes = {len(read(item[0])[1].variables) for item in self.sample
+                     if item[0].family == family}
+            self.assertEqual(sizes, {2} if family == "A.proj" else {2, 3}, family)
+
+    def test_a_sum_repeats_a_lemma_pair_just_where_its_knob_set_repeats_a_name(self):
+        written = {tuple(map(knobs["bases"].index, knobs["bases"]))
+                   for knobs in sos.train_knobs("B.sum")}
+        drawn = set()
+        for item in self.sample:
+            if item[0].family == "B.sum":
+                pairs = [read(example)[3].slot // 2 for example in item]
+                drawn.add(tuple(map(pairs.index, pairs)))
+        self.assertEqual(drawn, written)
+
     def test_no_library_holds_a_robinson_lemma(self):
         for example in self.examples:
             self.assertFalse({lemma.id for lemma in read(example)[0].entries} & ROBINSON)
@@ -152,9 +197,17 @@ class Stream(unittest.TestCase):
     def test_every_family_appears_on_named_and_on_synthetic_bases(self):
         self.assertEqual(data.FAMILIES, TRAIN_FAMILIES)
         for family in TRAIN_FAMILIES:
-            mine = [item for item in self.items if item[0].family == family]
+            mine = [item for item in self.sample if item[0].family == family]
             kinds = {named(item)[pair] for item in mine for pair in cited(item)}
             self.assertEqual(kinds, {True, False}, family)
+
+    def test_a_cited_base_is_a_named_one_about_half_of_the_time(self):
+        """A fair coin leaves these bounds once in 8,000 samples of this size, 128 cited bases,
+        and a coin that lands on named three times in four stays inside them once in 55."""
+        kinds = [named(item)[pair] for item in self.sample for pair in cited(item)]
+        self.assertGreater(len(kinds), 120)
+        self.assertLess(len(kinds) / 3, sum(kinds))
+        self.assertLess(sum(kinds), 2 * len(kinds) / 3)
 
     def test_distractors_are_named_and_synthetic_and_any_pair_may_be_the_cited_one(self):
         spare = {named(item)[pair] for item in self.items
@@ -169,6 +222,24 @@ class Purity(unittest.TestCase):
         self.assertEqual(data.chunk(3, 0, 8), first)
         for other in (data.chunk(3, 1, 8), data.chunk(4, 0, 8)):
             self.assertFalse(set(other) & set(first))
+
+    def test_chunks_at_other_seeds_or_indices_share_no_example(self):
+        drawn_at: dict[data.Example, tuple[int, int]] = {}
+        for place in (*product(range(3), repeat=2), (1, 23), (12, 3)):
+            for example in data.chunk(*place, 2):
+                self.assertEqual(drawn_at.setdefault(example, place), place)
+
+    def test_a_new_process_with_another_hash_seed_draws_the_same_chunk(self):
+        """This process has drawn another chunk first, and the new process has drawn none."""
+        draw = "from ananta.sleb import data; print(data.chunk(2, 0, 12))"
+        data.chunk(2, 1, 2)
+        here = f"{data.chunk(2, 0, 12)}\n"
+        for hash_seed in ("1", "2"):
+            proc = subprocess.run([sys.executable, "-B", "-c", draw], capture_output=True,
+                                  text=True, cwd=Path(__file__).resolve().parents[2],
+                                  env={**os.environ, "PYTHONHASHSEED": hash_seed})
+            self.assertEqual((proc.returncode, proc.stderr), (0, ""))
+            self.assertEqual(proc.stdout, here, hash_seed)
 
     def test_chunk_neither_moves_nor_reads_the_global_generator(self):
         self.addCleanup(random.setstate, random.getstate())
@@ -187,46 +258,83 @@ class Purity(unittest.TestCase):
 
 
 class Redraws(unittest.TestCase):
-    """A fault on an item's first draw. The item is drawn again and no other item changes."""
+    """A fault, once, on the draw that gives a chunk its first item. The item is drawn again and
+    no other item changes."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.plain = items(data.chunk(6, 0, 3))
+        cls.stated = key(cls.plain[0])
 
     def assert_only_the_first_item_is_redrawn(self, module, name, fault):
-        plain = items(data.chunk(6, 0, 3))
         with mock.patch.object(module, name, fault):
             found = items(data.chunk(6, 0, 3))
         self.assertEqual(len(found), 3)
-        self.assertFalse(set(found[0]) & set(plain[0]))
-        self.assertEqual(found[1:], plain[1:])
+        self.assertFalse(set(found[0]) & set(self.plain[0]))
+        self.assertEqual(found[1:], self.plain[1:])
+        return found
 
     def test_a_path_the_kernel_has_no_room_to_prove_gives_no_examples(self):
-        asked = []
+        refused = []
 
         def no_room_once(request):
-            asked.append(request)
-            if len(asked) == 1:
+            if not refused and data.problem_key(request["problem"]) == self.stated:
+                refused.append(request)
                 return {"verdict": "UNKNOWN", "status": "RESOURCE_LIMIT", "rule": "request.limit"}
             return check_request(request)
 
         self.assert_only_the_first_item_is_redrawn(actions, "check_request", no_room_once)
 
     def test_an_action_past_its_room_gives_no_examples(self):
-        spelled, encode_action = [], tokens.encode_action
+        first, encode_action = read(self.plain[0][0])[3], tokens.encode_action
+        refused = []
 
         def overflow_once(action, arity):
-            spelled.append(action)
-            if len(spelled) == 1:
+            if not refused and action == first:
+                refused.append(action)
                 raise tokens.Overflow("the action takes 65 tokens and 64 fit")
             return encode_action(action, arity)
 
         self.assert_only_the_first_item_is_redrawn(tokens, "encode_action", overflow_once)
 
+    def assert_a_shifted_problem_is_redrawn(self, shift):
+        """`sos.build` hands out the first item's certificate with its problem plus `shift`. No
+        item may state that problem."""
+        shifted, build = [], sos.build
+
+        def shifted_once(family, rng, knobs, bases):
+            problem, evidence, expect = build(family, rng, knobs, bases)
+            if not shifted and data.problem_key(problem) == self.stated:
+                claim = statement(problem)
+                constant = {(0,) * len(claim.variables): Fraction(shift)}
+                problem = Statement(claim.variables, add(claim.target, constant)).record()
+                shifted.append(data.problem_key(problem))
+            return problem, evidence, expect
+
+        found = self.assert_only_the_first_item_is_redrawn(sos, "build", shifted_once)
+        self.assertNotIn(shifted[0], set(map(key, found)))
+
+    def test_a_certificate_that_leaves_some_of_its_problem_gives_no_examples(self):
+        self.assert_a_shifted_problem_is_redrawn(1)
+
+    def test_a_certificate_that_takes_more_than_its_problem_gives_no_examples(self):
+        self.assert_a_shifted_problem_is_redrawn(-1)
+
 
 class Separation(unittest.TestCase):
-    def test_excluded_problems_never_appear_and_their_items_keep_their_families(self):
+    def test_excluded_problems_never_appear_and_their_items_keep_family_and_knob_set(self):
         first = items(data.chunk(1, 0, 30))
         keys = frozenset(map(key, first))
         again = items(data.chunk(1, 0, 30, keys))
         self.assertFalse(keys & set(map(key, again)))
-        self.assertEqual([item[0].family for item in again], [item[0].family for item in first])
+        self.assertEqual(list(map(outline, again)), list(map(outline, first)))
+
+    def test_problems_excluded_round_after_round_never_come_back(self):
+        excluded: frozenset[str] = frozenset()
+        for _ in range(3):
+            stated = set(map(key, items(data.chunk(2, 1, 10, excluded))))
+            self.assertFalse(stated & excluded)
+            excluded |= stated
 
     def test_a_key_names_the_statement_however_its_record_is_written(self):
         problem = sos.generate(seed=0, per_family=1, families=["A.affine"])[0].problem
@@ -235,6 +343,8 @@ class Separation(unittest.TestCase):
                      for power, (numerator, denominator) in reversed(problem["terms"])]
         rewritten = {**problem, "terms": [*unreduced, [[9] * arity, [0, 1]]]}
         self.assertEqual(data.problem_key(rewritten), data.problem_key(problem))
-        other = {**problem, "terms": problem["terms"][1:]}
-        self.assertNotEqual(data.problem_key(other), data.problem_key(problem))
+        (power, (numerator, denominator)), *rest = problem["terms"]
+        for terms in (rest, [[power, [2 * numerator, denominator]], *rest]):
+            self.assertNotEqual(data.problem_key({**problem, "terms": terms}),
+                                data.problem_key(problem))
 
