@@ -181,6 +181,8 @@ def _proof(lemmas: list[dict], tree: dict) -> dict:
 
 
 def _checked(poly: Poly) -> Poly:
+    if not poly:
+        raise Reject("a zero target")
     if len(poly) > MAX_TARGET_TERMS:
         raise Reject(f"{len(poly)} target terms")
     return poly

@@ -35,6 +35,22 @@ def cubes() -> sos.Base:
     return sos.Base.from_gram(form, basis, gram)
 
 
+def difference() -> sos.Base:
+    """(u^3 - v^3)^2, which is zero wherever u = v. (u^2 + v^2 + w^2) times it is the sum of the
+    squares of u^3 - v^3 times each variable."""
+    basis = [m for m in monomials(3, 4) if sum(m) == 4]
+    slot = {m: i for i, m in enumerate(basis)}
+    gram = [[Fraction(0)] * len(basis) for _ in basis]
+    for i in range(3):
+        signed = [(tuple(3 * (j == k) + (j == i) for j in range(3)), sign)
+                  for k, sign in ((0, 1), (1, -1))]
+        for left, a in signed:
+            for right, b in signed:
+                gram[slot[left]][slot[right]] += a * b
+    form = {(6, 0, 0): Fraction(1), (3, 3, 0): Fraction(-2), (0, 6, 0): Fraction(1)}
+    return sos.Base.from_gram(form, basis, gram)
+
+
 def built(family, knobs, bases):
     """The first draw of `family` at `knobs` that its builder does not reject."""
     for attempt in range(sos.MAX_DRAWS):
@@ -66,6 +82,20 @@ class Bases(unittest.TestCase):
         for attempt in range(8):
             with self.subTest(attempt=attempt), self.assertRaises(sos.Reject):
                 sos.build("E.false_shift", random.Random(attempt), dict(knobs), given)
+
+    def test_a_draw_that_would_state_the_zero_polynomial_is_rejected(self):
+        """A substitution that draws its two maps equal sends (u^3 - v^3)^2 to zero."""
+        given = dict.fromkeys(sos.BASES, difference())
+        knobs = sos.train_knobs("B.substitution")[0]
+        zeros = 0
+        for seed in range(600):
+            try:
+                problem, _, _ = sos.build("B.substitution", random.Random(seed), dict(knobs), given)
+            except sos.Reject as reject:
+                zeros += "zero" in str(reject)
+            else:
+                self.assertTrue(problem["terms"], seed)
+        self.assertGreater(zeros, 0)
 
     def test_the_stored_bases_cannot_be_added_to(self):
         with self.assertRaises(TypeError):
