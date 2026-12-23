@@ -52,6 +52,8 @@ class Settings:
     checkpoint_every: int = 2_500_000
 
     def __post_init__(self):
+        if self.budget not in scored.BUDGETS:
+            raise ValueError(f"the tables report budgets {scored.BUDGETS}, not {self.budget}")
         if self.config.context % self.pad_multiple:
             raise ValueError(f"batches are padded to a multiple of {self.pad_multiple} tokens, "
                              f"which must divide the context of {self.config.context}")

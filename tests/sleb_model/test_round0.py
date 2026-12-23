@@ -32,7 +32,7 @@ from ananta.sleb.tokens import CONTEXT
 
 TINY = Settings(config=Config(width=32, layers=1, heads=2), tokens=60_000, batch_tokens=4_096,
                 chunk_items=16, warmup_steps=5, budget=4, validation_seeds=(2000,),
-                validation_per_family=8, validate_every=30_000, gate_items_during=2,
+                validation_per_family=24, validate_every=30_000, gate_items_during=2,
                 other_items_at_end=1, checkpoint_every=20_000)
 
 
@@ -166,6 +166,10 @@ class Resume(unittest.TestCase):
         self.assertEqual(len(read), trainer.step)
         self.assertEqual({length % TINY.pad_multiple for length in read}, {0})
         self.assertEqual(trainer.tokens, sum(len(example.tokens) for example in examples))
+
+    def test_a_budget_the_tables_do_not_report_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "budget"):
+            replace(TINY, budget=8)
 
     def test_a_grid_that_does_not_divide_the_context_is_refused(self):
         with self.assertRaisesRegex(ValueError, "divide"):

@@ -1,5 +1,7 @@
 """Round-0 training data: every example is checked against what its own tokens show."""
 
+import itertools
+import math
 import os
 import random
 import subprocess
@@ -87,11 +89,12 @@ def stated(variables, terms) -> dict:
 
 
 def disguised(claim: Statement) -> dict:
-    """The problem of `claim` as another statement: its variables in reverse order, after one
-    more that the polynomial never uses."""
+    """The problem of `claim` as another statement: its variables in reverse order, the first of
+    them negated, after one more that the polynomial never uses."""
     record = claim.record()
     return {**record, "variables": [f"y{place}" for place in range(len(claim.variables) + 1)],
-            "terms": [[[0, *reversed(power)], value] for power, value in record["terms"]]}
+            "terms": [[[0, *reversed(power)], [(-1) ** power[0] * numerator, denominator]]
+                      for power, (numerator, denominator) in record["terms"]]}
 
 
 def outline(item) -> tuple[str, int, int]:
@@ -374,6 +377,48 @@ class Separation(unittest.TestCase):
                          data.problem_key(plain))
         self.assertEqual(data.problem_key(swapped), data.problem_key(plain))
 
+    def test_an_order_that_only_moves_signs_does_not_change_the_key(self):
+        plain = stated(["x0", "x1"], [((2, 0), 1), ((0, 2), -1)])
+        swapped = stated(["x0", "x1"], [((2, 0), -1), ((0, 2), 1)])
+        self.assertEqual(data.problem_key(swapped), data.problem_key(plain))
+
+    def test_a_variable_s_sign_does_not_change_the_key(self):
+        plain = stated(["x0", "x1"], [((3, 0), 1), ((1, 1), 2), ((0, 1), -5), ((0, 0), 3)])
+        flipped = [stated(["x0", "x1"], terms) for terms in (
+            [((3, 0), -1), ((1, 1), -2), ((0, 1), -5), ((0, 0), 3)],
+            [((3, 0), 1), ((1, 1), -2), ((0, 1), 5), ((0, 0), 3)],
+            [((3, 0), -1), ((1, 1), 2), ((0, 1), 5), ((0, 0), 3)])]
+        self.assertEqual({data.problem_key(record) for record in flipped},
+                         {data.problem_key(plain)})
+
+    def test_signs_that_no_change_of_variables_explains_change_the_key(self):
+        """x0 x1, x0 and x1 take three signs from two variables: their product is fixed."""
+        plain = stated(["x0", "x1"], [((1, 1), 1), ((1, 0), 2), ((0, 1), 3), ((2, 2), 1)])
+        others = [stated(["x0", "x1"], terms) for terms in (
+            [((1, 1), -1), ((1, 0), 2), ((0, 1), 3), ((2, 2), 1)],
+            [((1, 1), 1), ((1, 0), 2), ((0, 1), 3), ((2, 2), -1)])]
+        self.assertEqual(len({data.problem_key(record) for record in (plain, *others)}), 3)
+
+    def test_the_key_agrees_with_trying_every_order_and_sign(self):
+        """Two small random polynomials share a key just when some order and signs of the
+        variables turn one into the other."""
+        rng = random.Random(1)
+        orders = list(itertools.permutations(range(3)))
+        signs = list(itertools.product((1, -1), repeat=3))
+        seen = {}
+        for _ in range(1_500):
+            powers = rng.sample([(1, 0, 0), (0, 1, 0), (0, 0, 1), (1, 1, 0), (0, 1, 1), (2, 1, 0)],
+                                3)
+            goal = {power: Fraction(rng.choice((-2, -1, 1, 2))) for power in powers}
+            least = min(sorted((tuple(power[place] for place in order),
+                                value * math.prod(s ** e for s, e in zip(flip, power, strict=True)))
+                               for power, value in goal.items())
+                        for order in orders for flip in signs)
+            key = data.goal_key(goal)
+            self.assertEqual(seen.setdefault(key, least), least)
+        self.assertEqual(len(set(map(tuple, seen.values()))), len(seen))
+        self.assertGreater(len(seen), 50)
+
     def test_a_variable_the_polynomial_never_uses_does_not_change_the_key(self):
         plain = stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 3)])
         padded = [stated(["x0", "x1", "x2"], terms) for terms in (
@@ -386,7 +431,7 @@ class Separation(unittest.TestCase):
     def test_another_polynomial_has_another_key(self):
         plain = stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 3)])
         others = [stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 4)]),
-                  stated(["x0", "x1"], [((2, 1), -1), ((0, 2), 2), ((0, 0), 3)]),
+                  stated(["x0", "x1"], [((2, 1), 1), ((0, 2), -2), ((0, 0), 3)]),
                   stated(["x0", "x1"], [((1, 2), 1), ((0, 2), 2), ((0, 0), 3)]),
                   stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2)]),
                   stated(["x0"], [((3,), 1), ((2,), 2), ((0,), 3)]),
@@ -409,7 +454,7 @@ class Separation(unittest.TestCase):
             for power, value in terms:
                 shuffled = [power[place] for place in order]
                 shuffled.insert(spare, 0)
-                moved.append((shuffled, value))
+                moved.append((shuffled, value * (-1) ** power[order[0]]))
             rng.shuffle(moved)
             self.assertEqual(data.problem_key(stated([*names, "spare"], moved)), key)
             (power, value), *rest = terms

@@ -30,15 +30,39 @@ class Example:
 
 
 def goal_key(goal: Polynomial) -> str:
-    """The key of the problem that `goal` is nonnegative. Goals of one problem share it: whatever
-    the order of their variables, and whether or not they have variables that the polynomial
-    does not use."""
+    """The key of the problem that `goal` is nonnegative everywhere. Goals of one problem share
+    it: whatever the order and the signs of their variables, and whether or not they have
+    variables that the polynomial does not use."""
     used = [place for place in range(len(next(iter(goal), ())))
             if any(power[place] for power in goal)]
-    terms = min(sorted((tuple(power[place] for place in order), value.numerator, value.denominator)
-                       for power, value in goal.items())
-                for order in itertools.permutations(used))
-    return hashlib.sha256(json.dumps(terms).encode()).hexdigest()
+    least, signs = None, None
+    for order in itertools.permutations(used):
+        terms = sorted((tuple(power[place] for place in order), abs(value.numerator),
+                        value.denominator, value < 0) for power, value in goal.items())
+        sizes = [term[:3] for term in terms]
+        if least is None or sizes < least:
+            least, signs = sizes, _least_signs(terms)
+        elif sizes == least:
+            signs = min(signs, _least_signs(terms))
+    return hashlib.sha256(json.dumps([least, signs]).encode()).hexdigest()
+
+
+def _least_signs(terms) -> list[bool]:
+    """Which of the sorted `terms` are negative once the signs of the variables are chosen to
+    make the earliest terms positive. A sign flips the terms where its variable has an odd
+    power, so a term's sign is free unless earlier terms fix it: elimination over GF(2)."""
+    fixed: dict[int, tuple[int, bool]] = {}
+    signs = []
+    for power, _, _, negative in terms:
+        odd = sum((exponent % 2) << place for place, exponent in enumerate(power))
+        while odd and odd.bit_length() in fixed:
+            other, flipped = fixed[odd.bit_length()]
+            odd, negative = odd ^ other, negative ^ flipped
+        if odd:
+            fixed[odd.bit_length()] = (odd, negative)
+            negative = False
+        signs.append(negative)
+    return signs
 
 
 def problem_key(problem: dict) -> str:

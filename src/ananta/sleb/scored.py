@@ -5,6 +5,7 @@ held-in items of fresh seeds. The S1 stop rule reads the validation items that `
 the largest of `BUDGETS`, against `THRESHOLD`.
 """
 
+import itertools
 from functools import cache
 
 from ananta.domains import sos
@@ -16,7 +17,7 @@ from .library import standard
 
 EVALUATION_SEEDS = (0, 1, 2)
 EVALUATION_PER_FAMILY = 8
-VALIDATION_SEEDS = tuple(range(2000, 2008))
+VALIDATION_SEEDS = tuple(range(2000, 2024))
 VALIDATION_PER_FAMILY = 100
 BUDGETS = (1, 4, 16, 64)
 THRESHOLD = 0.10
@@ -35,16 +36,24 @@ def evaluation_keys() -> frozenset[str]:
     return frozenset(data.problem_key(item.problem) for item in evaluation_items())
 
 
+def reserved(key: str) -> bool:
+    """Whether validation may score the goal with this key: true for half of all goals, by their
+    hash. The named lemmas have few goals of the trained sizes, so without a half kept free the
+    scored items would leave training almost none of them."""
+    return int(key[0], 16) < 8
+
+
 def validation_items(seeds: tuple[int, ...] = VALIDATION_SEEDS,
                      per_family: int = VALIDATION_PER_FAMILY) -> dict[str, list[sos.Item]]:
-    """Held-in items by family: the train split of `seeds`, one item per problem and none that
-    states an evaluation problem. The defaults are the registered S1 validation set."""
+    """Held-in items by family: the train split of `seeds`, one item per problem, none that
+    states an evaluation problem, and only items whose every goal is `reserved`. The defaults
+    are the registered S1 validation set."""
     seen = set(evaluation_keys())
     items: dict[str, list[sos.Item]] = {family: [] for family in data.FAMILIES}
     for seed in seeds:
         for item in sos.split(sos.generate(seed, per_family, data.FAMILIES))["train"]:
             key = data.problem_key(item.problem)
-            if key not in seen:
+            if key not in seen and reserved(key) and all(map(reserved, goals(item))):
                 seen.add(key)
                 items[item.family].append(item)
     return items
@@ -52,13 +61,16 @@ def validation_items(seeds: tuple[int, ...] = VALIDATION_SEEDS,
 
 def goals(item: sos.Item) -> frozenset[str]:
     """The key of every goal on the way through `item`'s certificate: its problem and, where the
-    action language reaches its family, what each step but the last leaves."""
+    action language reaches its family, what each step but the last leaves. The parts of a sum
+    may be used in any order, so a sum has what is left after each choice of them."""
     claim = statement(item.problem)
     keys = {data.goal_key(claim.target)}
     if item.family in imitation.FAMILIES:
         library = standard()
         path = imitation.path(item.evidence["tree"], len(claim.variables), library)
-        keys.update(data.goal_key(step.rest) for step in replay(claim, path[:-1], library))
+        orders = itertools.permutations(path) if item.family == "B.sum" else [path]
+        keys.update(data.goal_key(step.rest) for order in orders
+                    for step in replay(claim, order[:-1], library))
     return frozenset(keys)
 
 
