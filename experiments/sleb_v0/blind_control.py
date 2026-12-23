@@ -56,7 +56,8 @@ def ranking(arity: int, height: int) -> list[tuple[tuple, Fraction]]:
     total = sum(orbits.values())
     goals: dict[tuple, Fraction] = defaultdict(Fraction)
     for (form, maps), weight in orbits.items():
-        image = compose(sos.dehomogenized(form), [linear(list(row), arity) for row in maps], arity)
+        flat = sos.dehomogenized(sos.FORMS[form])
+        image = compose(flat, [linear(list(row), arity) for row in maps], arity)
         goals[key(image)] += weight / total
     return sorted(goals.items(), key=lambda entry: (-entry[1], entry[0]))
 
