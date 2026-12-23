@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-23 (PRs #3–#10 consolidated with the repository restructure into #11; Phase 3 approved; S0 done and independently reviewed, PR #12; B3 paused). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-24 (S1 ran and failed its stop rule, PR #20: Phase 3 stops until design §4–§5 are rethought; PRs #11 and #12 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -27,7 +27,7 @@ repo, **[verified]** checked against a primary source, **[planned]** not started
 | Gram/PSD evidence in the kernel | Done | 15 tests incl. 300 random PSD and 300 indefinite matrices with re-checked witnesses; the 21×21 SDP certificate (287-bit LDLᵀ squares, UNKNOWN as flat `sos`) is PROVED as `gram` in ~12 ms and replays in Lean in ~64 s [measured] | `feat/rls-exact-kernel`, PR #5 |
 | RLS-Hard benchmark + classical baselines | Phase 2 measured | 13 families in tiers A–E, 3 seeds; four classical baselines together solve A 0.12, B 0.06, C 0.44, D 0.60, E 1.00 at a 20 s cap; 0 wrong verdicts in 1,536 attempts; all 312 items' ground truth re-checked by the kernel [measured]. The lemma-aware B2 (PR #9) solves A.affine and B.product 24/24 with the training lemmas, and C.robinson_affine 24/24 only with Robinson's; all six baselines still fail B.sum (2/24), B.substitution (1/24) and projective images at heights 2–3 (A.proj 0/12, C.robinson_proj 0/14) [measured]. Not yet replayed in Lean (B3) | `feat/rls-hard-benchmark`, PR #7 (stacked on #5); `feat/lemma-baseline`, PR #9 |
 | Paper errata (`docs/research/errata/`) | Done, all four papers | See §2 | `docs/research-design`, PR #4 |
-| SLEB model, search, learning loop | Phase 3 approved 2026-12-22. S0 done and independently reviewed (PR #12): action language, library and tokens (`src/ananta/sleb/`); S1 next | S0: 728/728 generator certificates round-trip through actions and tokens to kernel proofs; two independent reviews' eight defects are fixed: a closing step stands only when the kernel proves the whole path, and each action has one spelling; first states ≤ 1,839 of 2,048 tokens; 20 of 80 A.proj training items repeat an evaluation item [measured]. [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md): a ≈14M model with policy, energy, value and auxiliary heads; EI+filter control at matched inference tokens; gate on C.robinson_proj (heights 2–3) or B.sum (4 variables) | `feat/sleb-s0`, PR #12 |
+| SLEB model, search, learning loop | Phase 3 approved 2026-12-22. S0 done and independently reviewed (PR #12): action language, library and tokens (`src/ananta/sleb/`); **S1 failed its stop rule on 2026-12-24 (PR #20): the design's representation and model are to be rethought** | S1: after 75M tokens of imitation, 6 of 145 gate items solved at budget 64 (4.1%, interval 1.9–8.7%) against more than 10% required; a fixed list of guesses solves 4. The policy picks the lemma at chance and barely reads the maps' offsets [measured, one seed, [record](experiments/sleb_v0/README.md)]. S0: 728/728 generator certificates round-trip through actions and tokens to kernel proofs; two independent reviews' eight defects are fixed: a closing step stands only when the kernel proves the whole path, and each action has one spelling; first states ≤ 1,839 of 2,048 tokens; 20 of 80 A.proj training items repeat an evaluation item [measured]. [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md): a ≈14M model with policy, energy, value and auxiliary heads; EI+filter control at matched inference tokens; gate on C.robinson_proj (heights 2–3) or B.sum (4 variables) | `feat/sleb-s0`, PR #12; `feat/sleb-s1`, PR #20 |
 | HMTT lexing fixes (`$5 and $10`, language-aware comments, multi-char operators) | Done | 121 tests on Python 3.11 in the CI job's setup; 72 fail on the old code; 0 differences against reference implementations over 200,000 random inputs; code lexing 9.5 s → 0.19 s on 1.34 MB [measured] | `fix/hmtt-lexing`, PR #6 (stacked on #3) |
 | HMTT v2 (digits, 16k vocab, structured channel) | Not started | — | — |
 | Lyapunov domain | Not started | — | — |
@@ -89,7 +89,10 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
    those are hard only for lemma-free solvers. The families that stay hard for all six baselines
    are B.sum, B.substitution and projective images at heights 2–3.
 3. **Phase 3:** the first SLEB model (≤30M) beats both baselines on some held-out tier, with 3
-   seeds.
+   seeds. **Stopped at S1 (PR #20).** Before any search work, design §4–§5 need a new answer to
+   what S1 showed: the policy does not match the goal to a lemma, and writes the maps without
+   working them out. Open question: representation, action format or amount of training. A new plan
+   with its own rule comes first, and needs the lead's approval.
 
 ## 5. Branches and pull requests
 
@@ -104,5 +107,6 @@ in the history of #11.
 
 | Branch | Base | Worktree | Contents | PR |
 |---|---|---|---|---|
+| `feat/sleb-s1` | `feat/sleb-s0` | `ananta-worktrees/sleb-s1` | Phase 3 S1: training stream, blind control, search, model, training loop, the registered run and its result | #20 |
 | `feat/sleb-s0` | `refactor/repo-structure` | `ananta-worktrees/sleb-s0` | Phase 3 S0: action language, library, tokens, certificate paths and the S0 run | #12 |
 | `refactor/repo-structure` | `master` | `ananta-worktrees/repo-restructure` | PRs #3–#10; one installable `ananta` package; tests per package; one CI workflow plus Lean replay; README and reference docs rewritten; LoRA pipeline and HMTT v1 material archived | #11 |

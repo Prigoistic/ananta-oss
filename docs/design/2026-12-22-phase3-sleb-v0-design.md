@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | Approved by the project lead on 2026-12-22. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
+| Status | Approved by the project lead on 2026-12-22. **Stopped at S1 on 2026-12-24** ([result](../../experiments/sleb_v0/README.md)): §4–§5 are to be rethought. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
 | Parent | [End-to-end design](2026-12-22-ananta-end-to-end-design.md) §6, §7, §10–§12 |
 | Inputs | RLS-Hard Phase 2 results (`experiments/rls_hard/README.md`, PR #7); B2 lemma-aware baseline (`experiments/rls_hard/lemma_baseline/README.md`, PR #9) |
 
@@ -90,14 +90,14 @@ A parallel structured channel gives each token its type, term index and digit po
 - **Numbers** are written least significant digit first. A digit's place value is then its offset in its number, so the channel is known for generated tokens too.
 - **Lengths** [measured in S0, seeds 0–2 and 1000–1009, 104 items per family; [result](../../experiments/sleb_v0/README.md)]:
   - The six lemma statements take 25–80 tokens each, and the library takes 361.
-  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
+  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 26 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
   - A later state that also shows its residual under `[DIAG]` can hit the cap: 24 of B.sum's 130 later states were cut. That residual is already the goal, so S2 decides what `[DIAG]` shows.
 - **Layout.** `[LIB] lemmas [GOAL] p [DIAG] last diagnostic [ACT] action`, with a 2,048-token context.
 - **Long residuals.** A residual over 512 tokens is cut to its top-degree part, with a truncation marker.
 
 ## 5. Model
 
-- **Backbone.** A decoder-only transformer with d = 384, 8 layers and 6 heads: about 14M parameters, under the 30M cap. It uses PyTorch MPS in fp32 (end-to-end §11).
+- **Backbone.** A decoder-only transformer with d = 384, 8 layers and 6 heads: about 15M parameters with its position and channel embeddings, under the 30M cap. It uses PyTorch MPS in fp32 (end-to-end §11).
 - **Heads.** Each is small and reads the backbone's hidden states.
   - **Policy:** a tied LM head over action tokens.
   - **Energy:** E(s, a) from the hidden state at the action's end token. It is computed before the action is checked and sees only diagnostics already received.
@@ -116,7 +116,7 @@ The search is best-first over open goals, with a checker budget B in {1, 4, 16, 
 
 - **Data separation.**
   - Training items come from fresh generator seeds (1000 and up), restricted to `train`-split families and knobs.
-  - Any item whose content id appears in the evaluation seeds 0–2 is dropped.
+  - Any item whose problem statement equals that of an item used for scoring is dropped: the evaluation seeds 0–2 and the held-in validation items. The [S1 plan](2026-12-23-phase3-s1-plan.md) made this stricter than a content id, which also hashes the evidence.
   - Held-out families and knobs are never trained on.
 - **Lemma diversity.** Two base forms (Motzkin, Choi–Lam) are too few to learn "recover the map for the lemma in context". Training also uses synthetic lemmas: random nonnegative ternary sextics with a checked Gram certificate. Each comes in both shapes the base forms have, homogeneous with the multiplier u² + v² + w² and dehomogenized, so `use` and `use_cancel` both see new lemmas. They are composed with random maps of the shapes the families use. Robinson is never used. Distractor lemmas fill the library so that choosing a lemma is part of the task.
 - **Round 0.** Imitation on generator certificates, converted to action sequences. Equivalent maps under the lemma's symmetries are all positives.
@@ -149,6 +149,7 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
   - parameter count, training tokens and rounds;
   - search problems per round;
   - evaluation budget.
+- **Goal-blind control.** Small items can be solved by guessing: a policy that ignores the goal is expected to solve 34% of held-in A.affine at budget 64 ([computed](../../experiments/sleb_v0/blind_control.py)). So every solve rate is reported beside the best goal-blind rate at the same budget, and a tier counts as won only above it.
 - **Reported cost.** Training FLOPs (≈ 6·N·D), inference tokens and checker calls.
 - **Statistics.** Paired bootstrap over items with 10,000 resamples, over 3 training seeds. No arm is chosen on a cheap proxy.
 
@@ -156,19 +157,19 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
 
 | Step | Estimate |
 |---|---|
-| Training | At about 14M parameters, roughly 15–20k tok/s, from the measured 19.9k at 11M. That is about 60M tokens/hour |
-| Round 0 | About 40k items × about 500 tokens: 20M tokens per epoch, roughly 20 min per epoch |
+| Training | Measured for S1 at 14.2M parameters in fp32, load average 5–7: 7.4k tok/s at 8 × 768 tokens, 4.5–5.0k at 8 × 1,024 and 3.1–4.0k at 4 × 2,048. Half precision gives no gain. That is 15–25M tokens/hour on these contexts, a third of the 60M first assumed from 19.9k tok/s at 11M |
+| Round 0 | 75M tokens of fresh examples, each about 800 tokens: about 94k examples and 3–4 hours ([S1 plan](2026-12-23-phase3-s1-plan.md) §6) |
 | One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. S0 measured single-threaded costs on v0 certificates. An open step takes 0.75–4.0 ms at the median, depending on machine load; timed back to back on the same steps, it costs what the step code did before the S0 review. A closing step adds the kernel's check of the whole path: 7.9 ms at the median and at most 76 ms at a load average near 21. A wrong `divide` can spend the whole product budget: x0¹² in 8 variables takes 5.2 s before it is refused |
-| One arm, one seed | A few hours; 2 learned arms × 3 seeds fit within about two days of M4 time |
+| One arm, one seed | Not re-estimated yet. Round 0 alone takes 3–4 hours at the measured rate, so the first figure (a few hours per arm, two days for 2 arms × 3 seeds) is too low. S2's plan re-estimates it from S1's run |
 
-The estimates are inferred from end-to-end §11 and are not yet measured. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
+Training throughput and step costs are measured. The search-round and per-arm figures are still inferred. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
 
 ## 11. Milestones
 
 | ID | Deliverable | Refuted / stop if |
 |---|---|---|
 | S0 | Serializer and action language (`extend`). Generator certificates round-trip to action sequences and back to proofs the kernel PROVES, on every train family | Any certificate fails the round trip |
-| S1 | Model and heads; round-0 imitation; policy-only sampling on held-in validation items (fresh seeds, train-split knobs) | After round 0, policy-only sampling at budget 64 solves ≤ 10% of held-in A.affine validation items, so the representation cannot read maps. Stop and rethink §4–§5 before any search work |
+| S1 | Model and heads; round-0 imitation; policy-only sampling on held-in validation items (fresh seeds, train-split knobs) | After round 0, policy-only sampling at budget 64 solves ≤ 10% of held-in A.affine validation items of height 2, so the representation cannot read maps. (Height 1 is left out because a policy that ignores the goal passes there by luck: [S1 plan](2026-12-23-phase3-s1-plan.md) §1.) Stop and rethink §4–§5 before any search work |
 | S2 | Search with energy, value and diagnostics; expert-iteration rounds; the control arm | — |
 | S3 | Evaluation: 3 seeds, curves, the gate answer recorded in the journal and the planner | — |
 | B5 | Symbolic map solver as a classical arm, for every tier SLEB wins | It solves the tier at equal wall-clock (then C5 is not claimed there) |
