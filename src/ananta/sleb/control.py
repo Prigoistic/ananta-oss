@@ -1,9 +1,13 @@
-"""The best goal-blind policy on held-in A.affine items: what guessing solves without reading.
+"""The goal-blind control on held-in A.affine items: what a fixed list of guesses solves.
 
-One check proves at most one goal. So a policy that knows an item's variable count and height, but
-not its goal, does best by proposing the goals the generator makes most often. `ranking` gives
-every goal's exact chance, and `table` counts the items that policy solves within each budget. A
-solve rate near this control says nothing about reading maps off the goal.
+One check proves at most one goal. So for an item of a known variable count and height, the best
+list of proposals written down without seeing the goal proves the goals the generator makes most
+often. `ranking` gives every goal's exact chance, and `table` counts the items that list solves
+within each budget. A solve rate near this control says nothing about reading maps off the goal.
+
+The control does not bound a blind policy that remembers what the checker answered: whether a step
+leaves a dead residual says something about the goal too. The S1 policy draws each sample from the
+state alone, so it cannot carry an answer from one sample to the next.
 """
 
 import itertools

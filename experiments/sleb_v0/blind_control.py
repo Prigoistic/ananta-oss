@@ -1,4 +1,4 @@
-"""What the best policy that ignores the goal solves on the S1 validation items.
+"""What the best list of guesses, fixed without seeing the goal, solves on the S1 items.
 
     PYTHONPATH=src python experiments/sleb_v0/blind_control.py --out blind_control.json
 
