@@ -2,12 +2,17 @@
 
 import random
 import unittest
+from itertools import combinations, combinations_with_replacement, product
+from operator import add, sub
 
 from ananta.domains import sos
+from ananta.domains.algebra import monomials, mul
 from ananta.rls import check_proof
 from ananta.sleb import synthetic
 
 TRAIN_FAMILIES = ("A.proj", "A.affine", "B.sum", "B.product", "B.substitution")
+CUBICS = [m for m in monomials(3, 3) if sum(m) == 3]
+SEXTICS = [m for m in monomials(3, 6) if sum(m) == 6]
 
 
 def built(family, knobs, bases):
@@ -18,6 +23,18 @@ def built(family, knobs, bases):
         except sos.Reject:
             continue
     raise AssertionError(f"{family} rejected every draw")
+
+
+def row(form) -> tuple[int, ...]:
+    """A ternary sextic's coefficients, one per sextic monomial in a fixed order."""
+    return tuple(int(form.get(m, 0)) for m in SEXTICS)
+
+
+def binomial_squares() -> set[tuple[int, ...]]:
+    """The square of every cubic binomial in u, v, w with nonzero coefficients from -2 to 2."""
+    return {row(mul(binomial, binomial)) for pair in combinations(CUBICS, 2)
+            for coefficients in product((-2, -1, 1, 2), repeat=2)
+            for binomial in [dict(zip(pair, coefficients, strict=True))]}
 
 
 class Synthetic(unittest.TestCase):
@@ -53,6 +70,27 @@ class Synthetic(unittest.TestCase):
             form = synthetic.base(rng).form
             self.assertEqual([any(power[place] for power in form) for place in range(3)],
                              [True, True, True])
+
+    def test_a_form_is_two_or_three_squares_of_binomials_with_nonzero_coefficients_up_to_two(self):
+        squares = binomial_squares()
+        pairs = {tuple(map(add, one, other))
+                 for one, other in combinations_with_replacement(squares, 2)}
+        rng = random.Random(3)
+        counts = set()
+        for _ in range(200):
+            form = row(synthetic.base(rng).form)
+            if form in pairs:
+                counts.add(2)
+            else:
+                self.assertTrue(any(tuple(map(sub, form, square)) in pairs for square in squares),
+                                form)
+                counts.add(3)
+        self.assertEqual(counts, {2, 3})
+
+    def test_cross_terms_show_coefficient_products_of_both_signs_and_every_size(self):
+        rng = random.Random(4)
+        seen = {c for _ in range(100) for c in synthetic.base(rng).form.values()}
+        self.assertLessEqual({-8, -4, -2, 2, 4, 8}, seen)
 
     def test_synthetic_bases_build_kernel_proved_items_in_every_train_family(self):
         rng = random.Random(2)
