@@ -182,11 +182,13 @@ class Scoring(unittest.TestCase):
         one, other = sos.generate(0, 8, ["A.affine"])[:2]
         claim = statement(one.problem)
         path = imitation.path(one.evidence["tree"], len(claim.variables), library)
-        proved = rollout.Attempt(steps=tuple(replay(claim, path, library)), checks=1, samples=1,
+        proved = rollout.Attempt(steps=tuple(replay(claim, path, library)), checks=1, samples=2,
                                  tokens=20, codes={"closed": 1})
         trainer = Trainer(TINY, "cpu")
         with mock.patch.object(rollout, "solve", return_value=proved):
-            self.assertTrue(search(trainer.model, [one], TINY, seed=0)[0]["solved"])
+            row, = search(trainer.model, [one], TINY, seed=0)
+            self.assertEqual((row["solved"], row["checks"], row["samples"], row["sampled_tokens"]),
+                             (True, 1, 2, 20))
             with self.assertRaisesRegex(RuntimeError, "refused"):
                 search(trainer.model, [other], TINY, seed=0)
 
@@ -213,16 +215,21 @@ class TinyRun(unittest.TestCase):
                          (record["tokens"], record["steps"], record["final"], record["searches"]))
         self.assertEqual(sum("loss" in entry for entry in progress), record["chunks"])
         last = [row for row in record["searches"] if row["final"]]
-        self.assertEqual({row["tokens"] for row in last}, {record["tokens"]})
+        self.assertEqual({row["trained_tokens"] for row in last}, {record["tokens"]})
         self.assertEqual(len({row["id"] for row in last}), len(last))
         self.assertEqual(sum(row["gated"] for row in last), rule["of"])
         self.assertEqual(sum(row["gated"] and row["solved"] for row in last), rule["solved"])
         during = [row for row in record["searches"] if not row["final"]]
         self.assertEqual(len(during), len(record["validations"]) * TINY.gate_items_during)
         self.assertTrue(all(row["gated"] for row in during))
-        for family in record["final"].values():
+        for name, family in record["final"].items():
             self.assertEqual(family["checks"],
                              sum(n for code, n in family["codes"].items() if code != "overflow"))
+            mine = [row for row in last if row["family"] == name]
+            self.assertEqual((family["samples"], family["sampled_tokens"]),
+                             (sum(row["samples"] for row in mine),
+                              sum(row["sampled_tokens"] for row in mine)))
+            self.assertGreaterEqual(family["sampled_tokens"], family["samples"])
 
 
 if __name__ == "__main__":

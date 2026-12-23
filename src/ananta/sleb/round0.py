@@ -219,7 +219,7 @@ def search(model: Model, items: list[sos.Item], settings: Settings, seed: int) -
         rows.append({"family": item.family, "id": item.id, "knobs": item.knobs,
                      "gated": gated(item), "solved": attempt.solved,
                      "checks": attempt.checks, "samples": attempt.samples,
-                     "tokens": attempt.tokens, "codes": dict(attempt.codes)})
+                     "sampled_tokens": attempt.tokens, "codes": dict(attempt.codes)})
     return rows
 
 
@@ -234,7 +234,7 @@ def summary(rows: list[dict], budget: int) -> dict:
     return {"rates": rates(rows, budget), "codes": dict(sorted(codes.items())),
             "checks": sum(row["checks"] for row in rows),
             "samples": sum(row["samples"] for row in rows),
-            "sampled_tokens": sum(row["tokens"] for row in rows)}
+            "sampled_tokens": sum(row["sampled_tokens"] for row in rows)}
 
 
 def run(settings: Settings, out: Path, device: str) -> dict:
@@ -262,7 +262,7 @@ def run(settings: Settings, out: Path, device: str) -> dict:
 
     def validate(items: list[sos.Item], seed: int, final: bool) -> list[dict]:
         rows = search(trainer.model, items, settings, seed)
-        trainer.searches.extend({"tokens": trainer.tokens, "final": final, **row}
+        trainer.searches.extend({"trained_tokens": trainer.tokens, "final": final, **row}
                                 for row in rows)
         return rows
 
