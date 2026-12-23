@@ -9,7 +9,7 @@ from ananta.sleb import data, scored
 class Evaluation(unittest.TestCase):
     def test_evaluation_problems_are_the_benchmark_s_in_every_family_and_seed(self):
         keys = scored.evaluation_keys()
-        self.assertEqual(len(keys), 300)
+        self.assertEqual(len(keys), 295)
         for seed in (0, 1, 2):
             for item in sos.generate(seed, 8, ["A.affine", "C.robinson_proj"]):
                 self.assertIn(data.problem_key(item.problem), keys)

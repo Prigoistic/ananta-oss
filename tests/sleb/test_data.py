@@ -11,7 +11,7 @@ from ananta.domains import sos
 from ananta.domains.algebra import add_node, cancel_node, const_node, lemma_node, mul_node, sq
 from ananta.rls import check_request
 from ananta.rls.polynomial import add
-from ananta.rls.statement import Statement
+from ananta.rls.statement import KIND, Statement
 from ananta.sleb import actions, data, imitation, tokens
 from ananta.sleb.actions import Divide, Step, UseCancel, diagnose, extend
 from ananta.sleb.library import Library, entry
@@ -66,6 +66,20 @@ def items(examples) -> list[list[data.Example]]:
 
 def key(item) -> str:
     return data.problem_key(read(item[0])[1].record())
+
+
+def stated(variables, terms) -> dict:
+    """A problem record from (power, integer coefficient) pairs."""
+    return {"kind": KIND, "variables": list(variables),
+            "terms": [[list(power), [value, 1]] for power, value in terms]}
+
+
+def disguised(claim: Statement) -> dict:
+    """The problem of `claim` as another statement: its variables in reverse order, after one
+    more that the polynomial never uses."""
+    record = claim.record()
+    return {**record, "variables": [f"y{place}" for place in range(len(claim.variables) + 1)],
+            "terms": [[[0, *reversed(power)], value] for power, value in record["terms"]]}
 
 
 def cited(item) -> set[int]:
@@ -237,4 +251,60 @@ class Separation(unittest.TestCase):
         self.assertEqual(data.problem_key(rewritten), data.problem_key(problem))
         other = {**problem, "terms": problem["terms"][1:]}
         self.assertNotEqual(data.problem_key(other), data.problem_key(problem))
+
+    def test_a_key_does_not_read_what_the_variables_are_called_or_their_order(self):
+        plain = stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 3)])
+        swapped = stated(["x0", "x1"], [((1, 2), 1), ((2, 0), 2), ((0, 0), 3)])
+        self.assertEqual(data.problem_key({**plain, "variables": ["u", "t"]}),
+                         data.problem_key(plain))
+        self.assertEqual(data.problem_key(swapped), data.problem_key(plain))
+
+    def test_a_variable_the_polynomial_never_uses_does_not_change_the_key(self):
+        plain = stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 3)])
+        padded = [stated(["x0", "x1", "x2"], terms) for terms in (
+            [((2, 1, 0), 1), ((0, 2, 0), 2), ((0, 0, 0), 3)],
+            [((0, 2, 1), 1), ((0, 0, 2), 2), ((0, 0, 0), 3)],
+            [((1, 0, 2), 1), ((2, 0, 0), 2), ((0, 0, 0), 3)])]
+        self.assertEqual({data.problem_key(record) for record in padded},
+                         {data.problem_key(plain)})
+
+    def test_another_polynomial_has_another_key(self):
+        plain = stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 3)])
+        others = [stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2), ((0, 0), 4)]),
+                  stated(["x0", "x1"], [((2, 1), -1), ((0, 2), 2), ((0, 0), 3)]),
+                  stated(["x0", "x1"], [((1, 2), 1), ((0, 2), 2), ((0, 0), 3)]),
+                  stated(["x0", "x1"], [((2, 1), 1), ((0, 2), 2)]),
+                  stated(["x0"], [((3,), 1), ((2,), 2), ((0,), 3)]),
+                  stated(["x0", "x1", "x2"], [((2, 1, 0), 1), ((0, 2, 0), 2), ((0, 0, 1), 3)])]
+        keys = {data.problem_key(other) for other in others}
+        self.assertEqual(len(keys), len(others))
+        self.assertNotIn(data.problem_key(plain), keys)
+
+    def test_a_rewritten_random_polynomial_keeps_its_key_and_a_changed_one_does_not(self):
+        rng = random.Random(0)
+        for _ in range(200):
+            arity = rng.randint(1, 4)
+            powers = sorted({tuple(rng.randint(0, 3) for _ in range(arity))
+                             for _ in range(rng.randint(1, 6))})
+            terms = [(power, rng.choice((-3, -2, -1, 1, 2, 3))) for power in powers]
+            names = [f"x{place}" for place in range(arity)]
+            key = data.problem_key(stated(names, terms))
+            order, spare = rng.sample(range(arity), arity), rng.randint(0, arity)
+            moved = []
+            for power, value in terms:
+                shuffled = [power[place] for place in order]
+                shuffled.insert(spare, 0)
+                moved.append((shuffled, value))
+            rng.shuffle(moved)
+            self.assertEqual(data.problem_key(stated([*names, "spare"], moved)), key)
+            (power, value), *rest = terms
+            changed = stated(names, [(power, value + 1 or 2), *rest])
+            self.assertNotEqual(data.problem_key(changed), key)
+
+    def test_a_problem_excluded_in_disguise_never_appears(self):
+        claims = [read(item[0])[1] for item in items(data.chunk(1, 0, 30))]
+        exclude = frozenset(data.problem_key(disguised(claim)) for claim in claims)
+        again = [read(item[0])[1] for item in items(data.chunk(1, 0, 30, exclude))]
+        self.assertFalse({claim.identifier() for claim in claims}
+                         & {claim.identifier() for claim in again})
 

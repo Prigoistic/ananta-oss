@@ -1,5 +1,8 @@
 """Round-0 training data: a stream of imitation examples whose every label the kernel proved."""
 
+import hashlib
+import itertools
+import json
 import random
 from dataclasses import dataclass
 
@@ -26,9 +29,16 @@ class Example:
 
 
 def problem_key(problem: dict) -> str:
-    """The key of a problem statement: one key however a record writes it, and whatever
-    library its item was built with."""
-    return statement(problem).identifier()
+    """The key of the problem a record states. Records of one problem share it: however they
+    write the polynomial, whatever they call its variables and in whatever order, and whether
+    or not they list variables the polynomial does not use."""
+    target = statement(problem).target
+    used = [place for place in range(len(problem["variables"]))
+            if any(power[place] for power in target)]
+    terms = min(sorted((tuple(power[place] for place in order), value.numerator, value.denominator)
+                       for power, value in target.items())
+                for order in itertools.permutations(used))
+    return hashlib.sha256(json.dumps(terms).encode()).hexdigest()
 
 
 def chunk(seed: int, index: int, items: int,
