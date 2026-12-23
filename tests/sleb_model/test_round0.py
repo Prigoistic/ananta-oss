@@ -197,8 +197,6 @@ class TinyRun(unittest.TestCase):
             out = Path(folder)
             record = run(TINY, out, "cpu")
             again = run(TINY, out, "cpu")
-            searches = [json.loads(line)
-                        for line in (out / "searches.jsonl").read_text().splitlines()]
             lines = (out / "progress.jsonl").read_text().splitlines()
             progress = [json.loads(line) for line in lines]
         self.assertGreaterEqual(record["tokens"], TINY.tokens)
@@ -211,11 +209,17 @@ class TinyRun(unittest.TestCase):
         self.assertEqual((rule["solved"], rule["of"]),
                          (sum(g["solved"] for g in gate), sum(g["of"] for g in gate)))
         self.assertEqual(rule["passes"], rule["rate"] > rule["threshold"])
-        self.assertEqual((again["tokens"], again["steps"], again["final"]),
-                         (record["tokens"], record["steps"], record["final"]))
+        self.assertEqual((again["tokens"], again["steps"], again["final"], again["searches"]),
+                         (record["tokens"], record["steps"], record["final"], record["searches"]))
         self.assertEqual(sum("loss" in entry for entry in progress), record["chunks"])
-        self.assertEqual({row["tokens"] for row in searches if not row["gated"]},
-                         {record["tokens"]})
+        last = [row for row in record["searches"] if row["final"]]
+        self.assertEqual({row["tokens"] for row in last}, {record["tokens"]})
+        self.assertEqual(len({row["id"] for row in last}), len(last))
+        self.assertEqual(sum(row["gated"] for row in last), rule["of"])
+        self.assertEqual(sum(row["gated"] and row["solved"] for row in last), rule["solved"])
+        during = [row for row in record["searches"] if not row["final"]]
+        self.assertEqual(len(during), len(record["validations"]) * TINY.gate_items_during)
+        self.assertTrue(all(row["gated"] for row in during))
         for family in record["final"].values():
             self.assertEqual(family["checks"],
                              sum(n for code, n in family["codes"].items() if code != "overflow"))

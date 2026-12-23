@@ -3,8 +3,9 @@
     PYTHONPATH=src python experiments/sleb_v0/s1_round0.py --out experiments/sleb_v0/out/s1
 
 Trains the default model on fresh kernel-checked examples until the token budget is spent,
-resuming from `--out/checkpoint.pt` if it exists, and writes the record to `--out/result.json`.
-Progress goes to `--out/progress.jsonl`. The defaults are the registered run of the S1 plan
+resuming from `--out/checkpoint.pt` if it exists. It writes the record to `--out/result.json`
+and every search behind the record's rates to `--out/searches.jsonl`. Progress goes to
+`--out/progress.jsonl`. The defaults are the registered run of the S1 plan
 (docs/design/2026-12-23-phase3-s1-plan.md, section 6).
 """
 
@@ -28,6 +29,8 @@ def main():
     settings = replace(registered, tokens=args.tokens, validate_every=args.validate_every)
     device = "mps" if torch.backends.mps.is_available() else "cpu"
     record = run(settings, args.out, device)
+    searches = record.pop("searches")
+    (args.out / "searches.jsonl").write_text("".join(json.dumps(row) + "\n" for row in searches))
     (args.out / "result.json").write_text(json.dumps(record, indent=1) + "\n")
     rule = record["stop_rule"]
     print(json.dumps({"tokens": record["tokens"], "tokens_per_second": record["tokens_per_second"],

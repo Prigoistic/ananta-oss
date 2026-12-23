@@ -145,8 +145,10 @@ class Trainer:
         self.tokens = 0
         self.chunk = 0
         self.seconds = 0.0
+        self.waited = 0.0
         self.curve: list[dict] = []
         self.validations: list[dict] = []
+        self.searches: list[dict] = []
 
     @property
     def done(self) -> bool:
@@ -186,8 +188,8 @@ class Trainer:
         torch.save({"settings": asdict(self.settings),
                     "model": self.model.state_dict(), "optimizer": self.optimizer.state_dict(),
                     "step": self.step, "tokens": self.tokens, "chunk": self.chunk,
-                    "seconds": self.seconds, "curve": self.curve,
-                    "validations": self.validations}, partial)
+                    "seconds": self.seconds, "waited": self.waited, "curve": self.curve,
+                    "validations": self.validations, "searches": self.searches}, partial)
         partial.replace(path)
 
     def load(self, path: Path) -> None:
@@ -197,8 +199,8 @@ class Trainer:
         self.model.load_state_dict(saved["model"])
         self.optimizer.load_state_dict(saved["optimizer"])
         self.step, self.tokens, self.chunk = saved["step"], saved["tokens"], saved["chunk"]
-        self.seconds, self.curve = saved["seconds"], saved["curve"]
-        self.validations = saved["validations"]
+        self.seconds, self.waited, self.curve = saved["seconds"], saved["waited"], saved["curve"]
+        self.validations, self.searches = saved["validations"], saved["searches"]
 
 
 def search(model: Model, items: list[sos.Item], settings: Settings, seed: int) -> list[dict]:
@@ -237,8 +239,9 @@ def summary(rows: list[dict], budget: int) -> dict:
 
 def run(settings: Settings, out: Path, device: str) -> dict:
     """Train round 0 under `out`, resuming from its checkpoint if there is one, and return the
-    record: the loss curve, the validations along the way, and the final solve rates. Progress
-    is appended to `out/progress.jsonl` as it happens."""
+    record: the loss curve, the validations along the way, the final solve rates, and under
+    "searches" every search behind them. `out/progress.jsonl` is a log to watch a run by: a
+    resumed run repeats the entries since its checkpoint there."""
     out.mkdir(parents=True, exist_ok=True)
     checkpoint = out / "checkpoint.pt"
     trainer = Trainer(settings, device)
@@ -257,23 +260,24 @@ def run(settings: Settings, out: Path, device: str) -> dict:
         with (out / "progress.jsonl").open("a") as progress:
             progress.write(json.dumps(entry) + "\n")
 
-    def validate(items: list[sos.Item], seed: int) -> list[dict]:
+    def validate(items: list[sos.Item], seed: int, final: bool) -> list[dict]:
         rows = search(trainer.model, items, settings, seed)
-        with (out / "searches.jsonl").open("a") as searches:
-            searches.writelines(json.dumps({"tokens": trainer.tokens, **row}) + "\n"
+        trainer.searches.extend({"tokens": trainer.tokens, "final": final, **row}
                                 for row in rows)
         return rows
 
     with ThreadPoolExecutor(max_workers=1) as stream:
         ahead = stream.submit(fetch, trainer.chunk)
         while not trainer.done:
+            waiting = time.perf_counter()
             examples = ahead.result()
+            trainer.waited += time.perf_counter() - waiting
             ahead = stream.submit(fetch, trainer.chunk + 1)
             before = trainer.tokens
             trainer.train(examples)
             report(trainer.curve[-1])
             if before // settings.validate_every != trainer.tokens // settings.validate_every:
-                rows = validate(during, seed=trainer.tokens)
+                rows = validate(during, seed=trainer.tokens, final=False)
                 trainer.validations.append({"tokens": trainer.tokens,
                                             "gate": rates(rows, settings.budget)})
                 report(trainer.validations[-1])
@@ -285,7 +289,7 @@ def run(settings: Settings, out: Path, device: str) -> dict:
     scored = validation["A.affine"] + [item for family, items in validation.items()
                                        if family != "A.affine"
                                        for item in items[:settings.other_items_at_end]]
-    rows = validate(scored, seed=settings.seed)
+    rows = validate(scored, seed=settings.seed, final=True)
     final = {}
     for family in data.FAMILIES:
         mine = [row for row in rows if row["family"] == family]
@@ -301,9 +305,10 @@ def run(settings: Settings, out: Path, device: str) -> dict:
         "parameters": sum(p.numel() for p in trainer.model.parameters()),
         "device": device, "torch": torch.__version__, "machine": platform.platform(),
         "steps": trainer.step, "tokens": trainer.tokens, "chunks": trainer.chunk,
-        "train_seconds": trainer.seconds,
+        "train_seconds": trainer.seconds, "data_wait_seconds": trainer.waited,
         "tokens_per_second": trainer.tokens / trainer.seconds,
         "curve": trainer.curve, "validations": trainer.validations, "final": final,
+        "searches": trainer.searches,
         "stop_rule": {"items": "A.affine, height 2", "budget": settings.budget,
                       "threshold": THRESHOLD, **gate, "passes": gate["rate"] > THRESHOLD},
     }
