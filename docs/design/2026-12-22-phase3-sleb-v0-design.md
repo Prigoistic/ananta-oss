@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | Approved by the project lead on 2026-12-22. **Stopped at S1 on 2026-12-24** ([result](../../experiments/sleb_v0/README.md)): §4–§5 are to be rethought. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
+| Status | Approved by the project lead on 2026-12-22. **Stopped at S1 on 2026-12-24** ([result](../../experiments/sleb_v0/README.md)): §4–§5 are to be rethought, and the proposed [redesign](2026-12-27-phase3-redesign.md) replaces §1, §3–§5 and §11 once approved. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
 | Parent | [End-to-end design](2026-12-22-ananta-end-to-end-design.md) §6, §7, §10–§12 |
 | Inputs | RLS-Hard Phase 2 results (`experiments/rls_hard/README.md`, PR #7); B2 lemma-aware baseline (`experiments/rls_hard/lemma_baseline/README.md`, PR #9) |
 
@@ -38,7 +38,9 @@ Two sets of baselines have run on the same items: seeds 0–2, 8 per family, a 2
   - With Robinson's lemma added, it solves C.robinson_affine, 24/24.
   - Every attempt ends within 54 ms.
 
-Over all six baselines, these families stay hard [measured]:
+**Corrected on 2026-12-27:** the first four rows below are not hard. Enumeration one variable at a time solves all of them, each in under 0.2 s ([redesign](2026-12-27-phase3-redesign.md) §2), so the gate in §1 cannot be passed.
+
+Over the first six baselines, these families stay hard [measured]:
 
 | Family | Solved at the cap | Why the classical methods stop |
 |---|---|---|

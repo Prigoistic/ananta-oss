@@ -104,8 +104,16 @@ prediction held [measured, [`lemma_baseline/README.md`](lemma_baseline/README.md
 - Every attempt ended within 54 ms.
 
 So A.affine, B.product and C.robinson_affine are hard only for lemma-free solvers. Over all six
-baselines at the cap, these stay hard: B.sum 2/24, B.substitution 1/24, and projective images at
+baselines at the cap, these stayed unsolved: B.sum 2/24, B.substitution 1/24, and projective images at
 heights 2–3 (A.proj 0/12, C.robinson_proj 0/14).
+
+**Corrected on 2026-12-27: those are not hard either** [measured,
+[`slice_probe.json`](slice_probe.json)]. With all variables but one set to zero, a goal and its lemma
+application still agree, so small integer maps can be enumerated one variable at a time.
+[`slice_probe.py`](slice_probe.py) does that, told nothing about the family, and the kernel proves
+its answer on every item: 24/24 in each of A.proj, A.affine, B.sum, B.substitution,
+C.robinson_proj and C.robinson_affine, each in under 0.2 s. It is a probe, not yet a baseline in the
+harness. No family of tiers A to C is now known to separate a learner from classical search.
 
 **2. Not yet replayed in Lean.** The design requires Python and Lean to agree on every item, and
 no item has been replayed. The splits also do not yet hold out multiplier degrees.
