@@ -2,23 +2,29 @@
 
 import itertools
 import random
+import re
 import unittest
 from fractions import Fraction
-from functools import cache
+from functools import cache, reduce
 
 from ananta.domains import sos
 from ananta.domains.algebra import problem
 from ananta.rls import VERSION, check_request
-from ananta.rls.statement import statement
+from ananta.rls.polynomial import Budget, add, compose, evaluate
+from ananta.rls.statement import Statement, statement
+from ananta.sleb import imitation, transcript
 from ananta.sleb.actions import Diagnostic, Use, diagnose, evidence, replay
 from ananta.sleb.imitation import path
 from ananta.sleb.library import standard
-from ananta.sleb.rollout import Attempt, solve, within
+from ananta.sleb.rollout import Attempt, solve, solve_in_steps, within
+from ananta.sleb.steps import Walk
 from ananta.sleb.tokens import (
     ACTION_ROOM,
     CONTEXT,
     VOCAB,
     decode_action,
+    decode_poly,
+    decode_step,
     encode_action,
     encode_poly,
     encode_state,
@@ -34,6 +40,18 @@ NO_STEP = {"unknown_lemma": ["use", "L9", "0", "[END]"],
            "not_strict": ["use_cancel", "L0", "0", ",", "0", ",", "0", "[END]"],
            "not_divisible": ["divide", "1", "x0", "[END]"],
            "no_squares": ["divide", "0", "[END]"]}
+
+# Small steps for the redesign's worked example, `worked`, each under the code it earns: OPENS at
+# the claim, and FILLS after the first step that is met.
+OPENS = {code: text.split() for code, text in {
+    "met": "open use L1 1 x0 + 1 , 2 x0 [END]", "open": "open use L1 1 , 1 [END]",
+    "dead": "open use L1 1 x0 + 2 , 2 x0 [END]", "unknown_lemma": "open use L9 1 , 1 [END]",
+    "bad_map": "open use L1 1 [END]", "not_multiplied": "open use_cancel L1 1 , 1 [END]",
+    "syntax": "fill 0 , 0 [END]"}.items()}
+FILLS = {code: text.split() for code, text in {
+    "closed": "fill 0 , - 1 x1 [END]", "dead": "fill 0 , 1 x1 [END]",
+    "bad_map": "fill 0 [END]", "syntax": "open use L1 1 , 1 [END]"}.items()}
+NOTHING = ["fill", "0", ",", "0", "[END]"]
 
 
 @cache
@@ -93,8 +111,9 @@ def picks(deck, rng):
 
 
 def other_lemma(sample):
-    """The same maps into the other training form's affine lemma."""
-    return [{"L1": "L3", "L3": "L1"}.get(token, token) for token in sample]
+    """The same maps into the other training form's lemma of the same kind."""
+    other = {"L0": "L2", "L1": "L3", "L2": "L0", "L3": "L1"}
+    return [other.get(token, token) for token in sample]
 
 
 @cache
@@ -127,6 +146,66 @@ def routes():
     return found
 
 
+@cache
+def worked():
+    """The redesign's example as a walk: Motzkin's form at a = x0 + 1 and b = 2 x0 - x1."""
+    maps = [decode_poly(text.split(), X) for text in ("1 x0 + 1", "2 x0 - 1 x1")]
+    form = LIBRARY.entries[MOTZKIN_AFFINE].target
+    return Walk(claim_of(compose(form, maps, 2, Budget())), LIBRARY)
+
+
+@cache
+def certificates():
+    """The A.affine and A.proj items of seeds 0 to 2, each a walk with its certificate's small
+    steps as tokens."""
+    found = []
+    for seed in (0, 1, 2):
+        for item in sos.generate(seed, 8, ["A.affine", "A.proj"]):
+            walk = Walk(statement(item.problem), LIBRARY)
+            arity = len(walk.order)
+            steps = imitation.steps(item.evidence["tree"], arity, LIBRARY, walk.order)
+            found.append((walk, [encode_action(step, arity) for step in steps]))
+    return found
+
+
+@cache
+def step_decks():
+    """Walks over two and three variables, each with small steps to deal at any of its states:
+    its certificate's, the same gone wrong, and samples that are none."""
+    noise = [NOTHING, *OPENS.values(), *NO_STEP.values(), *itertools.islice(garbage(), 2)]
+    return [(walk, [*steps, other_lemma(steps[0]), *noise])
+            for walk, steps in certificates()[::5] if len(steps) < 4]
+
+
+def falsified(claim):
+    """A claim that fails at (1, ..., 1) and is `claim` wherever a variable is zero, so that small
+    steps can tell the two apart only where every variable is live."""
+    arity = len(claim.variables)
+    excess = -1 - evaluate(claim.target, (Fraction(1),) * arity)
+    return Statement(claim.variables, add(claim.target, {(2,) * arity: excess}))
+
+
+def accepted(state):
+    """The steps that a small-step state shows as accepted, each as one text."""
+    _, *turns = " ".join(state).split(" [OBL] ")
+    return tuple(turn.split(" [ACT] ")[1] for turn in turns[:-1])
+
+
+def after(*steps):
+    """What `accepted` reads off the state after `steps`, which are given as tokens."""
+    return tuple(map(" ".join, steps))
+
+
+def along(steps):
+    """The scripts of a Tree that deals each of `steps` after the ones before it."""
+    return {after(*steps[:count]): [step] for count, step in enumerate(steps)}
+
+
+def hidden(state):
+    """A small-step state without its obligations' polynomials."""
+    return re.sub(r"(\[OBL\] x\d) : [^\[]+", r"\1 ", " ".join(state)).split()
+
+
 def claim_of_length(length):
     """A claim over x0 and x1, positive everywhere, whose first state takes `length` tokens."""
     room = length - len(encode_state(LIBRARY, {}, 2)) + 1
@@ -154,6 +233,7 @@ class Script:
     """A proposer that deals scripted samples in turn, over and over, and keeps each request.
 
     `later` plays at the states after the claim's own; without it one script plays everywhere.
+    It deals to a search in small steps as well.
     """
 
     def __init__(self, first, later=None):
@@ -165,14 +245,53 @@ class Script:
     def __call__(self, state, count):
         guard(len(self.dealt))
         self.asked.append((state, count))
-        deck = self.first if state[-2] == "none" else self.later
+        deck = self.deck(state)
         batch = [next(deck) for _ in range(count)]
         self.dealt += batch
         return batch
 
+    def deck(self, state):
+        return self.first if state[-2] == "none" or state.count("[OBL]") == 1 else self.later
+
     @property
     def counts(self):
         return [count for _, count in self.asked]
+
+
+class Tree(Script):
+    """A Script for small steps, with samples of its own `after` each run of accepted steps."""
+
+    def __init__(self, scripts):
+        super().__init__([])
+        self.scripts = {steps: itertools.cycle(deck) for steps, deck in scripts.items()}
+
+    def deck(self, state):
+        return self.scripts[accepted(state)]
+
+
+def shuffled(deck, seed):
+    """A Script that picks from the deck at random, whatever the state."""
+    return Script(picks(deck, random.Random(seed)))
+
+
+class Streams(Script):
+    """`Policy` for small steps: after each run of accepted steps, right or wrong, a stream of its
+    own deals the certificate's step for the variable to fill, with probability `right`, and
+    otherwise one of `kinds` samples. The first of those is a step that goes on and is wrong."""
+
+    def __init__(self, steps, seed, right, kinds):
+        super().__init__([])
+        others = [OPENS["open"], NOTHING, *itertools.islice(garbage(), kinds)][:kinds]
+        self.stream = cache(lambda accepted: self.draws(
+            steps[len(accepted)], others, right, random.Random(f"{seed} after {accepted}")))
+
+    @staticmethod
+    def draws(step, others, right, rng):
+        while True:
+            yield step if rng.random() < right else rng.choice(others)
+
+    def deck(self, state):
+        return self.stream(accepted(state))
 
 
 class Policy:
@@ -393,12 +512,10 @@ class Overflowing(unittest.TestCase):
                                           {"residual": 4, "overflow": 4}))
 
 
-class Dealing(unittest.TestCase):
-    """What holds of a search whatever it is dealt, over seeded random proposers."""
-
-    def audit(self, attempt, script, claim, budget):
-        """Fail unless the attempt, and the requests the script kept, hold to the contract."""
-        first = encode_state(LIBRARY, claim.target, len(claim.variables))
+class Audited(unittest.TestCase):
+    def audit(self, attempt, script, claim, budget, first):
+        """Fail unless the attempt, and the requests the script kept, hold to the contract of a
+        search whose first state is `first`."""
         self.assertLessEqual(attempt.checks, budget, "the budget is exceeded")
         self.assertLessEqual(attempt.taken, 4 * budget, "the sample cap is exceeded")
         self.assertTrue(attempt.checks <= attempt.taken <= attempt.samples,
@@ -420,6 +537,10 @@ class Dealing(unittest.TestCase):
             self.assertTrue(attempt.checks == budget or attempt.taken == 4 * budget,
                             "the search stopped with checks and samples to spare")
 
+
+class Dealing(Audited):
+    """What holds of a search whatever it is dealt, over seeded random proposers."""
+
     def test_the_budget_holds_the_counts_add_up_and_the_kernel_proves_every_solve(self):
         ends = set()
         for seed in range(300):
@@ -429,7 +550,8 @@ class Dealing(unittest.TestCase):
             budget = rng.choice((1, 2, 3, 5, 8, 16, 64))
             with self.subTest(seed=seed):
                 attempt = solve(script, claim, LIBRARY, budget)
-                self.audit(attempt, script, claim, budget)
+                self.audit(attempt, script, claim, budget,
+                           encode_state(LIBRARY, claim.target, len(claim.variables)))
                 ends.add("solved" if attempt.solved else
                          "budget" if attempt.checks == budget else "sample cap")
         self.assertEqual(ends, {"solved", "budget", "sample cap"})
@@ -441,7 +563,8 @@ class Dealing(unittest.TestCase):
             budget = rng.choice((1, 4, 16, 64))
             with self.subTest(seed=seed):
                 attempt = solve(script, constant(1), LIBRARY, budget)
-                self.audit(attempt, script, constant(1), budget)
+                self.audit(attempt, script, constant(1), budget,
+                           encode_state(LIBRARY, constant(1).target, 2))
                 self.assertEqual(attempt.checks, budget)
 
 
@@ -531,3 +654,181 @@ class Contract(unittest.TestCase):
         script = Script([self.certificate])
         self.assertEqual(solve(script, self.claim, LIBRARY, 0), Attempt((), 0, 0, 0, 0, {}))
         self.assertEqual(script.asked, [])
+
+
+class InSteps(Audited):
+    """A search in small steps, always run in both arms: the obligations shown, then hidden."""
+
+    def search(self, walk, budget, proposer, *dealing):
+        """The attempt and the script of a search with `proposer(*dealing)`. Both arms must make
+        the same attempt, and see the same states but for the obligations' polynomials."""
+        script, blind = proposer(*dealing), proposer(*dealing)
+        attempt = solve_in_steps(script, walk, budget, visible=True)
+        self.assertEqual(solve_in_steps(blind, walk, budget, visible=False), attempt)
+        self.assertEqual([(hidden(state), count) for state, count in script.asked], blind.asked)
+        return attempt, script
+
+    def test_a_certificate_solves_in_one_check_for_each_variable(self):
+        for walk, steps in certificates():
+            arity = len(walk.order)
+            fills = tuple(decode_step(step, arity) for step in steps)
+            with self.subTest(goal=walk.claim.identifier()):
+                attempt, script = self.search(walk, arity, Tree, along(steps))
+                self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
+                                 (arity, arity, {"met": arity - 1, "closed": 1}))
+                self.assertEqual(attempt.fills, fills)
+                self.assertEqual(verdict(walk.claim.record(), attempt), "PROVED")
+                self.assertEqual([state for state, _ in script.asked],
+                                 [transcript.state(walk, fills[:count], visible=True)
+                                  for count in range(arity)])
+
+    def test_every_judged_step_costs_a_check_and_a_repeat_goes_where_the_first_one_went(self):
+        """The claim is dealt a dead step, one that is open and one that is met, over and over. The
+        open one is completed once, wrongly, and the met one twice wrongly and then rightly."""
+        right, wrong = OPENS["met"], OPENS["open"]
+        attempt, script = self.search(worked(), 8, Tree, {
+            after(): [OPENS["dead"], wrong, right], after(wrong): [NOTHING],
+            after(right): [FILLS["dead"], FILLS["bad_map"], FILLS["closed"]]})
+        self.assertEqual(attempt, Attempt(
+            attempt.steps, 7, 15, 20, sum(map(len, script.dealt)),
+            {"dead": 2, "open": 1, "residual": 1, "met": 1, "bad_map": 1, "closed": 1},
+            (decode_step(right, 2), decode_step(FILLS["closed"], 2))))
+        self.assertEqual(script.counts, [8, 6, 4, 2])
+        self.assertEqual(verdict(worked().claim.record(), attempt), "PROVED")
+
+    def test_only_a_step_that_is_met_or_open_goes_on_to_the_next_variable(self):
+        for code, step in OPENS.items():
+            with self.subTest(code):
+                attempt, _ = self.search(worked(), 1, Tree, {after(): [step]})
+                self.assertEqual((attempt.checks, attempt.codes), (1, {code: 1}))
+                _, script = self.search(worked(), 2, Script, [step], [["[END]"]])
+                goes_on = [accepted(state) for state, _ in script.asked if accepted(state)]
+                self.assertEqual(goes_on, [after(step)] if code in ("met", "open") else [])
+
+    def test_the_step_for_the_last_variable_closes_the_claim_or_ends_its_rollout(self):
+        ends = [("met", code, step) for code, step in FILLS.items()]
+        for first, code, step in (*ends, ("open", "residual", NOTHING)):
+            with self.subTest(code):
+                attempt, _ = self.search(worked(), 8, Tree, along([OPENS[first], step]))
+                self.assertEqual((attempt.checks, attempt.codes), (2, {first: 1, code: 1}))
+                self.assertEqual((attempt.solved, attempt.taken),
+                                 (True, 2) if code == "closed" else (False, 32))
+
+    def test_a_failed_fill_is_not_shown_to_the_next_one(self):
+        right = OPENS["met"]
+        wrong = [["fill", "0", ",", str(slope), "x1", "[END]"] for slope in range(1, 10)]
+        attempt, script = self.search(worked(), 16, Tree, {
+            after(): [right], after(right): [*wrong, FILLS["closed"]]})
+        self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
+                         (11, 20, {"met": 1, "dead": 9, "closed": 1}))
+        after_it = transcript.state(worked(), [decode_step(right, 2)], visible=True)
+        self.assertEqual(script.asked[1:], [(after_it, 8), (after_it, 7)])
+
+    def test_the_same_fill_after_another_first_step_is_judged_again(self):
+        first, other = OPENS["open"], other_lemma(OPENS["open"])
+        attempt, _ = self.search(worked(), 8, Script, [first, other], [NOTHING])
+        self.assertEqual((attempt.checks, attempt.codes), (4, {"open": 2, "residual": 2}))
+
+    def test_the_claim_is_asked_for_up_to_64_samples_and_a_later_state_for_up_to_8(self):
+        """The lemma is 1 at (a, 0), so each first step leaves 999 and zeros never close it."""
+        walk = Walk(constant(1000), LIBRARY)
+        opens = [["open", *step] for step in itertools.islice(ones(), 64)]
+        for budget, counts in ((1, [1]), (8, [8, 7, 5, 3, 1]),
+                               (100, [64] + [8] * 46 + [7, 5, 3, 1])):
+            with self.subTest(budget=budget):
+                attempt, script = self.search(walk, budget, Script, opens, [NOTHING])
+                self.assertEqual((attempt.checks, script.counts), (budget, counts))
+
+    def test_garbage_costs_the_same_in_small_steps_as_in_whole_actions(self):
+        for seed in range(20):
+            rng = random.Random(seed)
+            deck = list(itertools.islice(babble(rng), rng.choice((1, 4, 100))))
+            budget = rng.choice((0, 1, 4, 16, 64))
+            with self.subTest(seed=seed):
+                attempt, script = self.search(worked(), budget, shuffled, deck, seed)
+                whole = shuffled(deck, seed)
+                self.assertEqual(solve(whole, worked().claim, LIBRARY, budget), attempt)
+                self.assertEqual(whole.counts, script.counts)
+
+    def test_neither_search_reads_the_actions_of_the_other(self):
+        claim, (certificate,) = spelled(items("A.affine")[0])
+        attempt, _ = self.search(Walk(claim, LIBRARY), 1, Script, [certificate])
+        self.assertEqual(attempt.codes, {"syntax": 1})
+        attempt = solve(Script([OPENS["met"]]), worked().claim, LIBRARY, 1)
+        self.assertEqual(attempt.codes, {"syntax": 1})
+
+    def test_the_budget_holds_the_counts_add_up_and_the_kernel_proves_every_solve(self):
+        ends = set()
+        for seed in range(200):
+            rng = random.Random(seed)
+            walk, deck = rng.choice(step_decks())
+            deck = rng.sample(deck, rng.randint(1, len(deck)))
+            budget = rng.choice((1, 2, 3, 5, 8, 16, 64))
+            with self.subTest(seed=seed):
+                attempt, script = self.search(walk, budget, shuffled, deck, seed)
+                self.audit(attempt, script, walk.claim, budget,
+                           transcript.state(walk, [], visible=True))
+                replayed = (reduce(walk.take, attempt.fills, None),) if attempt.fills else ()
+                self.assertEqual(attempt.steps, replayed)
+                ends.add("solved" if attempt.solved else
+                         "budget" if attempt.checks == budget else "sample cap")
+        self.assertEqual(ends, {"solved", "budget", "sample cap"})
+
+    def test_a_false_goal_is_never_solved(self):
+        for walk, steps in certificates():
+            false = Walk(falsified(walk.claim), LIBRARY)
+            with self.subTest(goal=walk.claim.identifier()):
+                attempt, _ = self.search(false, len(steps), Tree, along(steps))
+                self.assertEqual((attempt.steps, attempt.codes),
+                                 ((), {"met": len(steps) - 1, "dead": 1}))
+        for seed in range(60):
+            rng = random.Random(seed)
+            walk, deck = rng.choice(step_decks())
+            claim, whole = rng.choice(decks())
+            with self.subTest(seed=seed):
+                attempt, _ = self.search(Walk(falsified(walk.claim), LIBRARY), 64, shuffled, deck,
+                                         seed)
+                self.assertFalse(attempt.solved)
+                self.assertFalse(solve(shuffled(whole, seed), falsified(claim), LIBRARY,
+                                       64).solved)
+
+    def test_a_search_at_a_smaller_budget_solves_just_when_a_larger_one_solved_within_it(self):
+        seen = set()
+        for seed in range(60):
+            rng = random.Random(seed)
+            walk, steps = rng.choice([found for found in certificates() if len(found[1]) < 4])
+            dealing = (steps, seed, rng.choice((0.1, 0.3, 0.6)), rng.choice((1, 2, 8)))
+            full, _ = self.search(walk, 64, Streams, *dealing)
+            for budget in (1, 2, 4, 8, 16):
+                cut = full.solved and within(budget, full.checks, full.taken)
+                with self.subTest(seed=seed, budget=budget):
+                    run = solve_in_steps(Streams(*dealing), walk, budget, visible=True)
+                    self.assertEqual(run.solved, cut)
+                    if cut:
+                        self.assertEqual((run.fills, run.checks, run.taken),
+                                         (full.fills, full.checks, full.taken))
+                seen.add("unsolved" if not full.solved else "within" if cut else
+                         "past the budget" if full.checks > budget else "past the sample cap")
+        self.assertEqual(seen, {"unsolved", "within", "past the budget", "past the sample cap"})
+
+    def test_a_state_too_long_for_the_context_ends_its_rollout_and_costs_nothing(self):
+        """With its obligation hidden, a claim's state is as long as it is for whole actions. This
+        one then has no token to spare: it does not fit with the obligation shown, and hidden it
+        leaves no room for a second state."""
+        walk = Walk(claim_of_length(CONTEXT - ACTION_ROOM), LIBRARY)
+        script = Script([OPENS["open"]])
+        self.assertEqual(solve_in_steps(script, walk, 4, visible=True),
+                         Attempt((), 0, 0, 0, 0, {"overflow": 1}))
+        self.assertEqual(script.asked, [])
+        self.assertEqual(solve_in_steps(script, walk, 4, visible=False),
+                         Attempt((), 1, 16, 16, 16 * len(OPENS["open"]),
+                                 {"open": 1, "overflow": 1}))
+
+    def test_a_proposer_or_a_budget_that_breaks_the_contract_is_refused(self):
+        step = OPENS["met"]
+        for name, propose in (("too few", lambda state, count: [step] * (count - 1)),
+                              ("no end", lambda state, count: [step[:-1]] * count)):
+            with self.subTest(name), self.assertRaises(ValueError):
+                solve_in_steps(propose, worked(), 4, visible=True)
+        with self.assertRaises(ValueError):
+            solve_in_steps(Script([step]), worked(), -1, visible=True)
