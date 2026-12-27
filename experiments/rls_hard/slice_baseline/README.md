@@ -5,8 +5,12 @@ four of them unsolved: A.proj, B.sum, B.substitution and C.robinson_proj. B5 tes
 a search that fills in a lemma's maps one variable at a time solves all six families. The
 prediction is refuted if it fails on any of them.
 
+It is a confirmation, not a first look: the [slice probe](../slice_probe.json) had already solved
+the same items on 2026-12-27, before the search became a baseline.
+
 **It held [measured].** `slices_all` solves 144 of 144 items. `slices`, which may cite only the
-training lemmas, solves 96 of 96 in the four families that need no other.
+training lemmas, solves 96 of 96 in the four families that need no other. Some items state the same
+problem: the 144 are 136 distinct polynomials, and the 96 are 92.
 
 ## Method
 
@@ -16,9 +20,11 @@ training lemmas, solves 96 of 96 in the four families that need no other.
    are zero. So the maps' constants and their coefficients of one variable are tested first, with
    every other variable at zero. Each further variable then adds its own coefficients.
 2. The coefficients are integers up to height 1, then 2, then 3. At each height the search tries
-   one image under affine maps, one under quadratic maps, one projective image, then sums of two
+   one image under affine maps, one under quadratic maps (a constant and products of two
+   variables, no linear term), one projective image, then sums of two
    and of three affine images.
-3. A test compares values at integer points modulo 2⁶⁴, so no true match is lost. In a sum,
+3. A test compares values at integer points modulo 2⁶⁴, so no true match of these shapes is lost
+   before the time cap. In a sum,
    sorting the last image's values finds every choice that completes the others.
 4. A match becomes a proof: one `lemma` step for each image, with a `cancel` for a projective one.
    The kernel must return PROVED before the solver answers. A refused match does not end the
@@ -112,6 +118,13 @@ minutes), so treat times as upper bounds.
 - **Cofactors.** It does not factor the goal, so it misses B.product, which B2 solves.
 - **Other maps.** Rational maps, maps above height 3 and sums of more than three images are
   outside its shapes.
+- **Projective images whose three maps vanish together at a point.** The search finds the match,
+  but the kernel refuses it, because the sum of the maps' squares is not strictly positive. The
+  forms Motzkin, Choi–Lam and Robinson in x, y, z are such goals themselves.
+- **Slow searches inside its shapes.** motzkin(2xy, zt) has 4 terms and height 2, and runs out of
+  the 20 s cap; it took 52.5 s without it. Every variable that the goal does not use makes the
+  search longer too: 64x⁶ takes 2 kernel calls in 2 variables, 2,599 in 8, and runs out in 10
+  [measured].
 - **False goals.** It has no way to refute one.
 
 ## What this leaves

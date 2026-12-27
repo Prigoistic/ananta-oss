@@ -115,7 +115,7 @@ in the history of #11.
 | Branch | Base | Worktree | Contents | PR |
 |---|---|---|---|---|
 | `feat/rls-rules` | `feat/slice-baseline` | `ananta-worktrees/rls-rules` | Redesign R1: typed rules, obligations and diagnostics; rules in the store; the committed lemma log, read by SLEB's scoring | #25 |
-| `feat/slice-baseline` | `docs/phase3-redesign` | `ananta-worktrees/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family | #24 |
+| `feat/slice-baseline` | `docs/phase3-redesign` | `ananta-worktrees/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family but the kernel's own controls | #24 |
 | `docs/phase3-redesign` | `feat/sleb-s1` | `ananta-worktrees/phase3-redesign` | Phase 3 redesign for approval, with the slice probe it rests on | #23 |
 | `feat/sleb-s1` | `feat/sleb-s0` | `ananta-worktrees/sleb-s1` | Phase 3 S1: training stream, blind control, search, model, training loop, the registered run and its result | #20 |
 | `feat/sleb-s0` | `refactor/repo-structure` | `ananta-worktrees/sleb-s0` | Phase 3 S0: action language, library, tokens, certificate paths and the S0 run | #12 |
