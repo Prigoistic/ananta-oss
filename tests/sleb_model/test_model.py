@@ -14,6 +14,7 @@ from torch import nn
 
 from ananta.domains import sos
 from ananta.rls.statement import statement
+from ananta.sleb import data
 from ananta.sleb.actions import Action
 from ananta.sleb.imitation import path
 from ananta.sleb.library import standard
@@ -26,6 +27,7 @@ from ananta.sleb.tokens import (
     VOCAB,
     channel,
     decode_action,
+    decode_step,
     encode_action,
     encode_state,
 )
@@ -43,25 +45,27 @@ class Example:
     """A stand-in for a training example: a state, then its action through [END]."""
 
     tokens: tuple[str, ...]
-    start: int
+    spans: tuple[tuple[int, int], ...]
     action: Action
     arity: int
 
     @property
     def state(self) -> list[str]:
-        return list(self.tokens[:self.start])
+        ((start, _),) = self.spans
+        return list(self.tokens[:start])
 
     @property
     def spelling(self) -> list[str]:
-        return list(self.tokens[self.start:])
+        ((start, end),) = self.spans
+        return list(self.tokens[start:end])
 
 
 def first_step(item) -> Example:
     claim = statement(item.problem)
     arity = len(claim.variables)
     action = path(item.evidence["tree"], arity, LIBRARY)[0]
-    state = encode_state(LIBRARY, claim.target, arity)
-    return Example((*state, *encode_action(action, arity)), len(state), action, arity)
+    state, spelling = encode_state(LIBRARY, claim.target, arity), encode_action(action, arity)
+    return Example((*state, *spelling), ((len(state), len(state) + len(spelling)),), action, arity)
 
 
 def shortest(family) -> Example:
@@ -121,19 +125,23 @@ def chances(model, state, sample):
     return model.policy(hidden)[0, len(state) - 1:-1].log_softmax(dim=-1)
 
 
+def places(example) -> list[int]:
+    """The index of every action token of `example`, whichever of its actions it is in."""
+    return [at for start, end in example.spans for at in range(start, end)]
+
+
 def token_losses(model, example) -> list:
     """The loss of each action token of `example`, from a forward over that example alone."""
     hidden, _ = model(*inputs(example.tokens))
     logs = model.policy(hidden)[0].log_softmax(dim=-1)
-    return [-logs[at - 1, INDEX[example.tokens[at]]]
-            for at in range(example.start, len(example.tokens))]
+    return [-logs[at - 1, INDEX[example.tokens[at]]] for at in places(example)]
 
 
 def random_example(rng, length):
-    """Vocabulary tokens through [END], of which the last 1 to ACTION_ROOM are the action."""
-    action = rng.randint(1, min(ACTION_ROOM, length - 1))
-    return SimpleNamespace(tokens=(*rng.choices(VOCAB, k=length - 1), "[END]"),
-                           start=length - action)
+    """Vocabulary tokens in any order, with one to four actions anywhere after the first token."""
+    cuts = sorted(rng.sample(range(1, length + 1), 2 * rng.randint(1, min(4, length // 2))))
+    return SimpleNamespace(tokens=tuple(rng.choices(VOCAB, k=length)),
+                           spans=tuple(zip(cuts[::2], cuts[1::2], strict=True)))
 
 
 def with_another_digit(example, at) -> Example:
@@ -303,14 +311,31 @@ class Loss(unittest.TestCase):
 
     def test_a_batch_holds_each_action_token_as_the_target_one_position_earlier(self):
         rng = random.Random(0)
-        end_alone = SimpleNamespace(tokens=("[ACT]", "[END]"), start=1)
-        examples = [EXAMPLES[2], end_alone, *(random_example(rng, length) for length in (3, 70))]
+        end_alone = SimpleNamespace(tokens=("[ACT]", "[END]"), spans=((1, 2),))
+        examples = [EXAMPLES[2], end_alone,
+                    *(random_example(rng, length) for length in (3, *[70] * 20))]
         batch = collate(examples)
+        self.assertEqual({len(example.spans) for example in examples}, {1, 2, 3, 4})
         for row, example in enumerate(examples):
             carried = (batch.targets[row] >= 0).nonzero()[:, 0].tolist()
-            self.assertEqual(carried, list(range(example.start - 1, len(example.tokens) - 1)))
+            self.assertEqual(carried, [at - 1 for at in places(example)])
             self.assertEqual([VOCAB[index] for index in batch.targets[row, carried]],
-                             list(example.tokens[example.start:]))
+                             [example.tokens[at] for at in places(example)])
+
+    def test_a_batch_of_any_arm_asks_for_each_action_of_its_items_and_for_nothing_else(self):
+        """The targets alone, cut after each [END], read as an item's steps or whole action."""
+        for arm, decode in (("T", decode_step), ("H", decode_step), ("F", decode_action)):
+            examples = data.arm_chunk(arm, 0, 0, 8, frozenset(), frozenset())
+            batch = collate(examples)
+            for row, example in enumerate(examples):
+                asked = " ".join(VOCAB[index] for index in batch.targets[row] if index >= 0)
+                actions = [f"{action} [END]".split() for action in asked.split(" [END]")[:-1]]
+                goal = example.tokens.index("[GOAL]")
+                arity = example.tokens.index(":", goal) - goal - 1
+                with self.subTest(arm=arm, row=row):
+                    self.assertEqual(len(actions), 1 if arm == "F" else arity)
+                    for action in actions:
+                        self.assertEqual(encode_action(decode(action, arity), arity), action)
 
     def test_a_state_token_reaches_the_loss_only_as_context(self):
         """Without blocks a position reads its own token alone, so a changed state digit could
@@ -320,8 +345,8 @@ class Loss(unittest.TestCase):
         loss = policy_loss(model, collate([example])).item()
         digits = [at for at, token in enumerate(example.tokens) if token.isdigit()]
         in_state, in_action = digits[0], digits[-1]
-        self.assertLess(in_state, example.start - 1)
-        self.assertGreaterEqual(in_action, example.start)
+        self.assertLess(in_state, places(example)[0] - 1)
+        self.assertIn(in_action, places(example))
         changed = policy_loss(model, collate([with_another_digit(example, in_state)])).item()
         self.assertAlmostEqual(changed, loss, delta=2e-6)
         changed = policy_loss(model, collate([with_another_digit(example, in_action)])).item()
@@ -333,7 +358,7 @@ class Loss(unittest.TestCase):
         padding = batch.tokens[0, len(short.tokens):].tolist()
         self.assertEqual(padding, [INDEX["[PAD]"]] * (len(long.tokens) - len(short.tokens)))
         alone = [policy_loss(self.model, collate([example])) for example in (short, long)]
-        sizes = [len(example.tokens) - example.start for example in (short, long)]
+        sizes = [len(places(example)) for example in (short, long)]
         expected = (sizes[0] * alone[0] + sizes[1] * alone[1]) / sum(sizes)
         assert_close(policy_loss(self.model, batch), expected)
 
