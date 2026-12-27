@@ -75,7 +75,7 @@ src/ananta/
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
 experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2, B2 and B5 runs),
-                    sleb_v0/ (Phase 3 runs), ontology/ (admits the standing lemmas)
+                    sleb_v0/ and sleb_v1/ (Phase 3 runs), ontology/ (admits the standing lemmas)
 formal/             Lean 4 + Mathlib project for the replay
 docs/               rls.md, hmtt.md, design/, research/
 archive/            retired code, kept for reference and not run

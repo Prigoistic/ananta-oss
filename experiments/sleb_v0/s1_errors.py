@@ -8,6 +8,8 @@ canonical action token by token on the gate items and on fresh A.affine training
 the run never reached. It scores the gate items again with their goals exchanged, which shows how
 much the policy takes from the goal, then samples each gate item 64 times and says how much of each
 action is right.
+
+S1's checkpoint loads only at a revision with S1's vocabulary of 63 words, up to 7d89689.
 """
 
 import argparse

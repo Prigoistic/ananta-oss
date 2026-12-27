@@ -676,7 +676,7 @@ class InSteps(Audited):
                 attempt, script = self.search(walk, arity, Tree, along(steps))
                 self.assertEqual((attempt.checks, attempt.taken, attempt.codes),
                                  (arity, arity, {"met": arity - 1, "closed": 1}))
-                self.assertEqual(attempt.fills, fills)
+                self.assertEqual(attempt.steps, (reduce(walk.take, fills, None),))
                 self.assertEqual(verdict(walk.claim.record(), attempt), "PROVED")
                 self.assertEqual([state for state, _ in script.asked],
                                  [transcript.state(walk, fills[:count], visible=True)
@@ -691,8 +691,7 @@ class InSteps(Audited):
             after(right): [FILLS["dead"], FILLS["bad_map"], FILLS["closed"]]})
         self.assertEqual(attempt, Attempt(
             attempt.steps, 7, 15, 20, sum(map(len, script.dealt)),
-            {"dead": 2, "open": 1, "residual": 1, "met": 1, "bad_map": 1, "closed": 1},
-            (decode_step(right, 2), decode_step(FILLS["closed"], 2))))
+            {"dead": 2, "open": 1, "residual": 1, "met": 1, "bad_map": 1, "closed": 1}))
         self.assertEqual(script.counts, [8, 6, 4, 2])
         self.assertEqual(verdict(worked().claim.record(), attempt), "PROVED")
 
@@ -768,8 +767,6 @@ class InSteps(Audited):
                 attempt, script = self.search(walk, budget, shuffled, deck, seed)
                 self.audit(attempt, script, walk.claim, budget,
                            transcript.state(walk, [], visible=True))
-                replayed = (reduce(walk.take, attempt.fills, None),) if attempt.fills else ()
-                self.assertEqual(attempt.steps, replayed)
                 ends.add("solved" if attempt.solved else
                          "budget" if attempt.checks == budget else "sample cap")
         self.assertEqual(ends, {"solved", "budget", "sample cap"})
@@ -805,8 +802,8 @@ class InSteps(Audited):
                     run = solve_in_steps(Streams(*dealing), walk, budget, visible=True)
                     self.assertEqual(run.solved, cut)
                     if cut:
-                        self.assertEqual((run.fills, run.checks, run.taken),
-                                         (full.fills, full.checks, full.taken))
+                        self.assertEqual((run.steps, run.checks, run.taken),
+                                         (full.steps, full.checks, full.taken))
                 seen.add("unsolved" if not full.solved else "within" if cut else
                          "past the budget" if full.checks > budget else "past the sample cap")
         self.assertEqual(seen, {"unsolved", "within", "past the budget", "past the sample cap"})

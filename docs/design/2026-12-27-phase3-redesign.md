@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-27 |
-| Status | **Approved by the project lead on 2026-12-27.** R0 and R1 are built. Nothing has trained |
+| Status | **Approved by the project lead on 2026-12-27.** R0, R1 and R2 are built. Nothing has trained |
 | Replaces | §1 (gate), §3–§5 and §11 of the [Phase 3 design](2026-12-22-phase3-sleb-v0-design.md), which stopped at S1 ([result](../../experiments/sleb_v0/README.md)) |
 | Answers | Issue #21 |
 | Evidence | [`slice_probe.py`](../../experiments/rls_hard/slice_probe.py) and its [record](../../experiments/rls_hard/slice_probe.json); [S1 errors](../../experiments/sleb_v0/s1_errors.json) |
@@ -41,7 +41,7 @@ The old gate asked SLEB to beat the classical portfolio on C.robinson_proj or on
 
 **Small steps alone would pass S1's rule without learning anything [measured].** On S1's 145 gate items, with each slice checked:
 
-| Checker budget | A policy that never reads the goal, at most | A policy that reads each slice perfectly | S1's model, whole actions |
+| Checker budget | A policy that never reads the goal, at most | A policy that reads each slice perfectly, depth first | S1's model, whole actions |
 |---|---|---|---|
 | 4 | 0 | 127 | 0 |
 | **8** | **2** | **143** | 1 |
@@ -49,6 +49,8 @@ The old gate asked SLEB to beat the classical portfolio on C.robinson_proj or on
 | 64 | 69 | 145 | 6 |
 
 The blind column is an estimated upper bound: that policy knows the item's size and never follows a wrong branch. At budget 64 it would pass S1's 10% rule four times over. **So this plan reads budget 8**, where guessing gets almost nothing and reading gets almost everything.
+
+**Added with R2, before any training [measured].** The third column goes on from its last good step after a refused one. The search that scores a model starts over from the goal, and there a perfect reader solves about 133 of the 145 at budget 8, and all but a fraction of an item of N's 144. The pass marks in §7 stay as approved.
 
 **Where S1 lost [measured, exploratory].** Choosing the lemma cost 1.10 nats, a blind pick among three. The linear parts cost 3.92 and the offsets 2.91. All of it had to be right at once. This does not prove that small steps are learnable. That is claim G1.
 
@@ -156,7 +158,7 @@ All arms get the same parameters, the same training tokens and the same item str
 
 For N, each item's library is the store's view with Motzkin, Choi–Lam and that one new lemma; the others are removed with `view.without`. The new lemmas are drawn from a fixed seed and admitted through the kernel and Lean before any training, in a log that the training code never opens.
 
-Before training, the blind bound and the perfect reader are computed for N as they were for K. N is used only if at budget 8 the blind bound is at most 5% and the perfect reader solves at least 90%. Otherwise the lemmas are drawn again from the next seed, and every draw is reported.
+Before training, the blind bound and the perfect depth-first reader are computed for N as they were for K. N is used only if at budget 8 the blind bound is at most 5% and the perfect reader solves at least 90%. Otherwise the lemmas are drawn again from the next seed, and every draw is reported.
 
 ## 7. The rules
 

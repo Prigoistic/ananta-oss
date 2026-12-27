@@ -23,7 +23,7 @@ from ananta.rls.ontology import Disagreement, Tampered, load
 from ananta.rls.statement import digest, statement
 from ananta.sleb import data, imitation, scored, tokens
 from ananta.sleb.steps import Walk
-from experiments.sleb_v1 import admit, freeze
+from experiments.sleb_v1 import admit, freeze, verdict
 from tests.experiments.registered import other_goals, validation
 from tests.experiments.test_ontology import Accepting
 
@@ -277,6 +277,77 @@ class Log(unittest.TestCase):
         changed = {f"{label}_tampered": tamper(request) for label, request in honest.items()}
         verdicts = run_requests({**honest, **changed}, jobs=1)
         self.assertEqual({label for label, v in verdicts.items() if v.accepted}, set(honest))
+
+
+
+class Verdict(unittest.TestCase):
+    """The verdict of runs that solve the first items of K and N by their labels."""
+
+    def verdict(self, solved, forge=lambda rows: None, **changed):
+        """The record for runs that solve so many items of each set, once `forge` has changed their
+        rows. The rows of the curve and of the controls solve nothing. `changed` gives a run other
+        fields in its result.json, or None for a run without a folder."""
+        cases = {"K": [item for item, _ in scored.known(validation())], "N": new_items()}
+        with tempfile.TemporaryDirectory() as folder:
+            for run, counts in solved.items():
+                rows = [{"final": True, "set": name, "id": item.id,
+                         "proof": item.evidence["tree"] if place < counts[name] else None}
+                        for name, items in cases.items() for place, item in enumerate(items)]
+                rows += [{**row, "proof": None, **unread} for row in rows for unread in (
+                    {"final": False}, {"set": f"{row['set']}, wrong obligations"})]
+                forge(rows)
+                result = {"settings": {"arm": run[0], "seed": int(run[1]), "tokens": 30_000_000,
+                                       "clip": 1.0},
+                          "ontology": standing.ANCHOR, "new_lemmas": admit.ANCHOR}
+                other = changed.get(run, {})
+                if other is None:
+                    continue
+                result["settings"] |= other.pop("settings", {})
+                (Path(folder) / run).mkdir()
+                (Path(folder) / run / "result.json").write_text(json.dumps(result | other))
+                (Path(folder) / run / "searches.jsonl").write_text(
+                    "".join(json.dumps(row) + "\n" for row in rows))
+            out = Path(folder) / "verdict.json"
+            with (mock.patch.object(sys, "argv", ["verdict", "--runs", folder, "--out", str(out)]),
+                  mock.patch.object(scored, "validation_items", validation),
+                  contextlib.redirect_stdout(io.StringIO())):
+                verdict.main()
+            return json.loads(out.read_text())
+
+    def test_it_counts_the_final_proofs_of_each_set_and_leaves_the_third_rule_unread(self):
+        record = self.verdict({"T0": {"K": 73, "N": 35}, "H0": {"K": 1, "N": 1}})
+        self.assertEqual((record["G1"]["solved"], record["G1"]["passes"]), (73, True))
+        self.assertEqual((record["G2"]["solved"], record["G2"]["passes"]), (35, False))
+        self.assertIsNone(record["G3"])
+
+    def test_a_solve_that_holds_another_items_proof_stops_the_verdict(self):
+        def exchange(rows):
+            rows[0]["proof"], rows[1]["proof"] = rows[1]["proof"], rows[0]["proof"]
+
+        with self.assertRaisesRegex(ValueError, "the kernel refuses the proof"):
+            self.verdict({"T0": {"K": 2, "N": 0}, "H0": {"K": 0, "N": 0}}, exchange)
+
+    def test_three_seeds_of_both_arms_are_compared_seed_by_seed(self):
+        runs = {f"T{seed}": {"K": 80, "N": 40 + seed} for seed in range(3)}
+        runs |= {f"H{seed}": {"K": 60, "N": 40} for seed in range(3)}
+        rule = self.verdict(runs)["G3"]
+        self.assertEqual((rule["more_solved_by_seed"], rule["passes"]), ([20, 21, 22], True))
+
+    def test_a_run_that_is_not_the_one_its_folder_names_is_refused(self):
+        runs = {"T0": {"K": 80, "N": 40}, "H0": {"K": 1, "N": 1}}
+        for other in ({"settings": {"arm": "H"}}, {"settings": {"seed": 5}},
+                      {"settings": {"tokens": 2_000_000}}, {"ontology": admit.ANCHOR},
+                      {"new_lemmas": standing.ANCHOR}):
+            with self.subTest(other), self.assertRaisesRegex(ValueError, "the rules read"):
+                self.verdict(runs, T0=other)
+        with self.assertRaisesRegex(ValueError, "same settings"):
+            self.verdict(runs, H0={"settings": {"clip": 2.0}})
+
+    def test_a_missing_run_is_named_and_not_read_as_a_rule_left_unread(self):
+        runs = {f"{arm}{seed}": {"K": 80, "N": 40} for arm in "TH" for seed in range(3)}
+        for missing in runs:
+            with self.subTest(missing), self.assertRaisesRegex(FileNotFoundError, missing):
+                self.verdict(runs, **{missing: None})
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ from .library import Library
 from .steps import Partial, Walk
 
 FAMILIES = ("A.proj", "A.affine", "B.sum", "B.product", "B.substitution")
+ARMS = ("T", "H", "F")
 ARM_FAMILIES = ("A.affine", "A.proj")
 _PAIRS = 3
 _MAX_DRAWS = 1000

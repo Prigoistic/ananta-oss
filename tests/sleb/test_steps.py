@@ -5,7 +5,7 @@ import unittest
 from fractions import Fraction
 
 from ananta.domains import sos
-from ananta.domains.algebra import const, problem
+from ananta.domains.algebra import const, lemma_node, problem
 from ananta.rls import VERSION, check_request
 from ananta.rls.polynomial import Budget, add, compose, scale
 from ananta.rls.statement import statement
@@ -163,6 +163,24 @@ class Labels(unittest.TestCase):
                                            strict=True)}}
                     labels.append(imitation.steps(tree, 3, LIBRARY, order))
             self.assertEqual(labels, labels[:1] * 8)
+
+    def test_a_first_step_does_not_depend_on_what_the_later_ones_fill(self):
+        """Motzkin's form lets its maps change signs and places, and only the parts that are filled
+        first may choose among those."""
+        rng = random.Random(0)
+        for _ in range(50):
+            order = tuple(rng.sample(range(3), 3))
+            first = [{(0, 0, 0): Fraction(rng.randint(1, 3)),
+                      tuple(int(place == order[0]) for place in range(3)): Fraction(sign)}
+                     for sign in (1, -1)]
+            opened = []
+            for _ in range(4):
+                later = [line(3, 0, *(rng.randint(-2, 2) * (place != order[0])
+                                      for place in range(3))) for _ in first]
+                maps = dict(zip("ab", map(add, first, later), strict=True))
+                opened.append(imitation.steps(lemma_node(LIBRARY.entries[MOTZKIN].id, maps), 3,
+                                              LIBRARY, order)[0])
+            self.assertEqual(opened, opened[:1] * 4)
 
     def test_a_split_adds_up_to_the_application(self):
         for item, walk, steps in self.paths:

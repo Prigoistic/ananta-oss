@@ -12,6 +12,7 @@
    "16": 145.0,
    "64": 145.0
   },
+  "independent_reader": 133.1,
   "digest": "52fe7e648abea4753152889f3b33524c06e51f4010a102bc0488e64cf450edaa",
   "items": {
    "0ae99368b2d10045bdf6": "4a09ec40a267362e7ff64bd8d96f01da537f1b86e3def6f4281ee589086fe221",
@@ -193,6 +194,7 @@
  ],
  "new": {
   "seed": 0,
+  "independent_reader": 143.8,
   "digest": "b19047f0daeeb8c31f177ff58a32ee6b4c12e4eba5f1ab665da7250b57949df9",
   "items": {
    "7f9ab7678f1bde2a0b65": "d6a95a7fc084808c9a3b6b4cf2ce36d7f6f252cd9bf3d8af715400e9bf431245",

@@ -6,18 +6,20 @@ passes these marks. The record keeps every draw.
     apart    no item is a goal of an item that S1 or the benchmark scores, and none follows from
              a Motzkin or Choi-Lam lemma in one step with maps up to height 2, by a search that
              misses no such step.
-    blind    at most 5% are solved at RULE_BUDGET checks by a policy that never reads the goal. An
-             upper bound: it knows the item's size and which lemmas the item may apply, plays the
-             likeliest slices first and never follows a wrong one. For N it knows the very lemma.
+    blind    at most 5% are solved at RULE_BUDGET checks by a policy that never reads the goal. A
+             generous estimate, not a bound: it knows the item's size and which lemmas the item
+             may apply, plays the slices likeliest in a sample first and never follows a wrong
+             one. For N it knows the very lemma.
     reader   at least 90% are solved there by the depth-first reader, a policy that proposes, in
              random order, only maps that fit the axis, and goes on from its last accepted slice
              after a refused one.
 
-The depth-first reader is not the ceiling of the search that scores a policy: that search starts
-over from the goal after a refused step (ananta.sleb.rollout).
+No mark reads a third policy, the independent reader. It draws among the maps that fit the axis,
+through the search that scores a model (ananta.sleb.rollout), which starts over from the goal after
+a refused step. It says how much of a set a model that reads each axis perfectly would solve.
 
-Both policies are those of experiments/rls_hard/slice_probe.py, draw for draw, and solve of K what
-its record says. That script takes every form as even, which N's are not, and it needs the
+The first two policies are those of experiments/rls_hard/slice_probe.py, draw for draw, and solve
+of K what its record says. That script takes every form as even, which N's are not, and it needs the
 baselines' packages, which the CI job that checks the committed records does not install.
 
     python -m experiments.sleb_v1.freeze --out experiments/sleb_v1/sets.json
@@ -39,12 +41,20 @@ from ananta.rls.polynomial import Polynomial, polynomial
 from ananta.rls.rules import order
 from ananta.rls.statement import Statement, digest, statement
 from ananta.sleb import data, scored
+from ananta.sleb.actions import Use
+from ananta.sleb.library import Library
+from ananta.sleb.rollout import solve_in_steps
+from ananta.sleb.steps import Fill, Open, Walk
+from ananta.sleb.tokens import encode_action
+
+from . import admit
 
 BUDGETS = (4, scored.RULE_BUDGET, 16, 64)
 BLIND_SHARE = 0.05
 READER_SHARE = 0.90
 BLIND_DRAWS = 30_000
 READER_RUNS = 10
+INDEPENDENT_RUNS = 20
 COEFFICIENTS = range(-2, 3)
 POINT = tuple(random.Random(place).getrandbits(64) for place in range(3))
 W6 = sos.Base.from_gram({(0, 0, 6): Fraction(1)}, [(1, 0, 3), (0, 1, 3), (0, 0, 4)],
@@ -145,6 +155,59 @@ def depth_first_reader(cases: list[tuple[sos.Item, list[Opened]]]) -> dict[str, 
         spent += [checks(*slices, lemmas, rng) for _ in range(READER_RUNS)]
     return {str(budget): round(sum(cost <= budget for cost in spent) / READER_RUNS, 1)
             for budget in BUDGETS}
+
+
+def line(arity: int, variable: int, slope: int, constant: int = 0) -> Polynomial:
+    return linear([*(slope * (place == variable) for place in range(arity)), constant], arity)
+
+
+@cache
+def opened(terms: tuple) -> Opened:
+    return Opened(dict(terms))
+
+
+class Independent:
+    """A proposer of small steps for one walk. Every sample is drawn anew and uniformly from the
+    steps up to height 2 that fit the axis shown, and adds nothing where none fits."""
+
+    def __init__(self, walk: Walk, rng: random.Random):
+        self.walk, self.rng = walk, rng
+        self.arity, self.axes = len(walk.order), shown(walk.claim)[0]
+        self.first = [(slot, lemma, constants, column)
+                      for slot, entry in enumerate(walk.library.entries) if entry.base is None
+                      for lemma in [opened(tuple(entry.target.items()))]
+                      for constants, column in lemma.openings.get(self.axes[0], ())]
+        self.opens = [encode_action(Open(Use(slot, tuple(
+            line(self.arity, walk.order[0], slope, constant)
+            for slope, constant in zip(column, constants, strict=True)))), self.arity)
+            for slot, _, constants, column in self.first]
+
+    def fits(self, start: list[str], filled: int) -> list[list[str]]:
+        """The next fills for a transcript that opened with `start`."""
+        _, lemma, constants, _ = self.first[self.opens.index(start)]
+        columns = [column for column in product(COEFFICIENTS, repeat=lemma.size)
+                   if value(lemma.poly, moved(constants, column, POINT[0])) == self.axes[filled]]
+        return [encode_action(Fill(tuple(line(self.arity, self.walk.order[filled], slope)
+                                         for slope in column)), self.arity)
+                for column in columns or [(0,) * lemma.size]]
+
+    def __call__(self, state: list[str], count: int) -> list[list[str]]:
+        filled = state.count("[OBL]") - 1
+        steps = self.opens
+        if filled:
+            at = state.index("open")
+            steps = self.fits(state[at:state.index("[END]", at) + 1], filled)
+        return [self.rng.choice(steps) for _ in range(count)]
+
+
+def independent_reader(cases: list[tuple[sos.Item, Library]]) -> float:
+    """How many of the cases the independent reader solves at RULE_BUDGET, on average over
+    INDEPENDENT_RUNS."""
+    walks = [Walk(statement(item.problem), library) for item, library in cases]
+    solves = sum(solve_in_steps(Independent(walk, random.Random(run)), walk, scored.RULE_BUDGET,
+                                visible=True).solved
+                 for walk in walks for run in range(INDEPENDENT_RUNS))
+    return round(solves / INDEPENDENT_RUNS, 1)
 
 
 @cache
@@ -279,8 +342,13 @@ def main():
     draws_of_n = tried(scored.other_goals(validation))
     seed = draws_of_n[-1]["seed"]
     new = [item for _, items in scored.draw(seed) for item in items]
-    record = {"known": {**solved(gate), **frozen(gate)}, "draws": draws_of_n,
-              "new": {"seed": seed, **frozen(new)}}
+    record = {"known": {**solved(gate),
+                        "independent_reader": independent_reader(scored.known(validation)),
+                        **frozen(gate)},
+              "draws": draws_of_n,
+              "new": {"seed": seed,
+                      "independent_reader": independent_reader(scored.new(admit.view())),
+                      **frozen(new)}}
     out.write_text(json.dumps(record, indent=1) + "\n")
     print(f"N is the draw of seed {seed}")
 

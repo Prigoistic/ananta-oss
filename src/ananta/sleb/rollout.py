@@ -55,8 +55,7 @@ class Attempt:
     or found to repeat a judged one. `samples` and `tokens` count everything the proposer
     returned, taken or not. `codes` counts the judged proposals by diagnostic code, where a small
     step that goes on is "met" or "open", and under "overflow" the states too long for the
-    context, which cost no check. `fills` holds the `Open` and the `Fill`s that make up the one
-    step of a claim solved in small steps.
+    context, which cost no check.
     """
 
     steps: tuple[Step, ...]
@@ -65,7 +64,6 @@ class Attempt:
     samples: int
     tokens: int
     codes: dict[str, int]
-    fills: tuple[Open | Fill, ...] = ()
 
     @property
     def solved(self) -> bool:
@@ -174,8 +172,7 @@ def _search(propose: Propose, show: _Show, judge: _Judge, depth: int, budget: in
             path = (*node.path, (action, outcome))
             if code == "closed":
                 steps = tuple(outcome for _, outcome in path if isinstance(outcome, Step))
-                fills = tuple(action for action, _ in path if isinstance(action, Open | Fill))
-                return Attempt(steps, checks, taken, samples, tokens, codes, fills)
+                return Attempt(steps, checks, taken, samples, tokens, codes)
             live = code in _GOES_ON and len(path) < depth
             node.judged[sample] = reach(path) if live else None
         node = node.judged[sample] or root

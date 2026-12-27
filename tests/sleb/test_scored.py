@@ -5,15 +5,17 @@ import itertools
 import math
 import unittest
 from collections import Counter
+from fractions import Fraction
 from unittest import mock
 
 from ananta.domains import sos
+from ananta.domains.algebra import const, lemma_node, problem, var
 from ananta.rls import standing
 from ananta.rls.ontology import Source, Store
 from ananta.rls.statement import statement
 from ananta.sleb import data, imitation, scored, synthetic
 from ananta.sleb.actions import replay
-from ananta.sleb.library import standard
+from ananta.sleb.library import Library, standard
 from ananta.sleb.steps import Walk
 
 
@@ -294,6 +296,81 @@ class Gain(unittest.TestCase):
             scored.gain([arm({1}, 40)], [arm({1}, 39)])
         with self.assertRaises(ValueError):
             scored.gain([arm({1}, 39)], [arm({1}, 40)])
+
+
+
+class Solved(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = [(item, standard()) for item in sos.generate(0, 3, ["A.affine"])]
+        cls.proofs = {item.id: item.evidence["tree"] for item, _ in cls.cases}
+
+    def test_a_proof_counts_only_when_the_kernel_proves_the_items_own_problem(self):
+        first, second, third = self.proofs
+        found = scored.solved(self.cases, self.proofs | {second: None})
+        self.assertEqual(found, {first: True, second: False, third: True})
+        with self.assertRaisesRegex(ValueError, "the kernel refuses"):
+            scored.solved(self.cases, self.proofs | {second: self.proofs[first]})
+
+    def test_a_run_must_score_every_item_and_no_other(self):
+        first, *rest = self.proofs
+        for proofs in ({i: self.proofs[i] for i in rest}, self.proofs | {"another": None}):
+            with self.assertRaisesRegex(ValueError, "every item"):
+                scored.solved(self.cases, proofs)
+
+    def test_a_proof_may_cite_any_lemma_of_the_items_library_and_no_other(self):
+        """(x0^2 - 1)^2 is Motzkin's affine form at (x0, 1), as its certificate says, and Choi-Lam's
+        there too."""
+        named = [sos.BASES[name] for name in sos.TRAIN_FORMS]
+        motzkin, choilam = (lemma_node(base.affine.id, {"a": var(0, 1), "b": const(1, 1)})
+                            for base in named)
+        goal = problem(["x0"], {(4,): Fraction(1), (2,): Fraction(-2), (0,): Fraction(1)})
+        lemmas = [named[0].multiplied.record(), named[0].affine.record()]
+        item = sos.Item("A", "A.affine", {}, goal, {"lemmas": lemmas, "tree": motzkin}, {})
+        for tree in (motzkin, choilam):
+            self.assertEqual(scored.solved([(item, standard())], {item.id: tree}), {item.id: True})
+        with self.assertRaisesRegex(ValueError, "the kernel refuses"):
+            scored.solved([(item, Library.from_bases(named[:1]))], {item.id: choilam})
+
+
+class Verdict(unittest.TestCase):
+    @staticmethod
+    def runs(*counts):
+        """One run for each (solved of K, solved of N)."""
+        return [{"K": {f"k{i}": i < known for i in range(145)},
+                 "N": {f"n{i}": i < new for i in range(144)}} for known, new in counts]
+
+    def test_each_mark_is_met_at_its_count_and_missed_one_below(self):
+        for known, new in ((73, 36), (72, 36), (73, 35)):
+            self.assertEqual(scored.verdict(self.runs((known, new)), []), {
+                "G1": {"solved": known, "of": 145, "needs": 73, "passes": known == 73},
+                "G2": {"solved": new, "of": 144, "needs": 36, "passes": new == 36}, "G3": None})
+
+    def test_the_first_two_rules_read_seed_0_alone(self):
+        record = scored.verdict(self.runs((72, 144), (145, 144), (145, 144)),
+                                self.runs((0, 0), (0, 0), (0, 0)))
+        self.assertFalse(record["G1"]["passes"])
+        self.assertIsNone(record["G3"])
+
+    def test_the_third_rule_is_not_read_before_three_seeds_or_once_another_rule_fails(self):
+        wins = [(100, 60)] * 3
+        for typed in (wins[:1], wins[:2], [(72, 60), *wins[1:]], [(100, 35), *wins[1:]]):
+            with self.subTest(typed):
+                record = scored.verdict(self.runs(*typed), self.runs(*[(60, 40)] * len(typed)))
+                self.assertIsNone(record["G3"])
+
+    def test_the_third_rule_needs_a_gain_over_the_items_and_in_every_seed(self):
+        typed = self.runs((100, 60), (100, 60), (100, 60))
+        for hidden, passes in ((((60, 40), (60, 40), (60, 40)), True),
+                               (((60, 40), (60, 40), (100, 60)), False),
+                               (((60, 40), (60, 40), (101, 60)), False),
+                               (((99, 60), (99, 60), (99, 60)), False)):
+            record = scored.verdict(typed, self.runs(*hidden))["G3"]
+            with self.subTest(hidden):
+                self.assertEqual(record["passes"], passes)
+        self.assertEqual(record["more_solved_by_seed"], [1, 1, 1])
+        self.assertEqual(record["interval"][0], 0)
+        self.assertIsNone(scored.verdict(typed, self.runs((0, 0), (0, 0)))["G3"])
 
 
 if __name__ == "__main__":

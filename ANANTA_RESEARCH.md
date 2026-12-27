@@ -556,3 +556,27 @@ The lead approved the [redesign](docs/design/2026-12-27-phase3-redesign.md) with
 **Planted bugs.** Of 110 bugs planted in this code by a separate tester, the first tests caught 79. The tests were extended until all 110 were caught, and replanted after the review fixes.
 
 **Next.** R2: steps, transcripts, data and search. Nothing has trained.
+
+### 27 December 2026 · Small steps, their data and the frozen sets (R2)
+
+**Built.** The model can now fill a lemma's maps one variable at a time (`sleb/steps.py`), and every step is judged and costs one check. The search that ran S1's whole actions runs these steps too. One item stream feeds the three arms: T sees each obligation, H sees only the variable's name, F writes the whole action. Sets K and N are frozen, and N's eight new lemmas are proved by the kernel and Lean in a log that the training stream never reads. `experiments/sleb_v1/run.py` trains and scores an arm, and `verdict.py` reads the three rules from its searches.
+
+**Measured before any training.**
+
+| At 8 checks | K, 145 items | N, 144 items |
+| --- | --- | --- |
+| A policy that never reads the goal, estimated | 2 | 2 |
+| A perfect reader through the real search, 20 runs | 133.1 | 143.8 |
+| A perfect reader, depth first | 142.7 | 144.0 |
+
+The plan had quoted the depth-first figure for K. The real search starts over after a refused step, so its ceiling is lower. The pass marks, 73 and 36, stay. The blind figure is an estimate, not a bound: the reviewer's policy with exact chances solves 3 of K and 2 of N.
+
+**Checked.** 20,000 training items gave no label that fails to replay and none too long. T and H differ only in the obligation's polynomial. No item of N follows from a Motzkin or Choi–Lam lemma in one step with maps up to height 2. After the training loop was shared between S1 and the arms, a small S1 run gives the same losses, searches and result as before.
+
+**Independent review.** Its own arithmetic, search and sampler agreed with the code: 3,000 searches in small steps, every state of all 289 items in all three arms, and a tiny run killed at every chunk, which always resumed to the same record. It found no fault that would spoil a run. It did find that the verdict trusted folder names: six 12,000-token runs passed all three rules. The verdict now checks each run's arm, seed, tokens, settings and ontology. The wrong-obligation check took most of N's donors from the same lemma, so it now takes another lemma's. A 2M-token pilot ends before a second checkpoint, so resuming is tested by stopping seed 0's first run once.
+
+**Planted bugs.** A separate tester planted 193 bugs in the training loop, the arms' run, the verdict and the seams between the parts. The first tests caught 124. With the tester's additions 4 stay uncaught, and none of them changes a result. It found no fault in the code.
+
+**Pilot** [measured], arm T, 2M tokens, not evidence: 6,233 tokens/s, 6.0 GB of memory at most, loss from 3.60 to 0.94. The end scoring, five sets of searches, took about two minutes. It solved nothing, and three quarters of its samples did not yet spell a step.
+
+**Next.** R3: a pilot, then seed 0 of the three arms.

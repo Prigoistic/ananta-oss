@@ -6,7 +6,6 @@ that imports PyTorch.
 """
 
 import itertools
-from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -14,6 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from .rollout import Propose
 from .tokens import (
     ACTION_ROOM,
     CONTEXT,
@@ -171,7 +171,7 @@ def policy_loss(model: Model, batch: Batch) -> Tensor:
 
 
 def proposer(model: Model, temperature: float = 1.0, generator: torch.Generator | None = None
-             ) -> Callable[[list[str], int], list[list[str]]]:
+             ) -> Propose:
     """A `propose(state, count)` that draws `count` actions for a state's tokens from the policy
     at `temperature`, over the whole vocabulary. An action ends at its [END], or after
     ACTION_ROOM tokens without one. A seeded `generator` fixes the draws.
