@@ -53,7 +53,7 @@ def goal_of_length(length):
 
 class Vocabulary(unittest.TestCase):
     def test_the_vocabulary_is_small_and_has_no_repeats(self):
-        self.assertLessEqual(len(VOCAB), 64)
+        self.assertLessEqual(len(VOCAB), 72)
         self.assertEqual(len(set(VOCAB)), len(VOCAB))
 
     def test_every_token_has_a_kind_and_others_are_refused(self):

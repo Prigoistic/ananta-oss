@@ -10,9 +10,11 @@ spelling, and the decoder refuses any other.
 from fractions import Fraction
 
 from ananta.rls.polynomial import Polynomial
+from ananta.rls.rules import Obligation
 
 from .actions import INVALID, Action, Diagnostic, Divide, Use, UseCancel
 from .library import MAX_SLOTS, Library, graded
+from .steps import Fill, Open
 
 CONTEXT = 2048
 ACTION_ROOM = 64
@@ -23,15 +25,16 @@ MAX_TERM = 255
 MAX_PLACE = 31
 
 DIGITS = tuple("0123456789")
-SECTIONS = ("[LIB]", "[GOAL]", "[DIAG]", "[ACT]")
+SECTIONS = ("[LIB]", "[GOAL]", "[DIAG]", "[ACT]", "[OBL]")
 STRUCTURE = ("[PAD]", *SECTIONS, "[END]", "[TRUNC]")
 GOAL_VARIABLES = tuple(f"x{i}" for i in range(8))
 LEMMA_VARIABLES = ("u", "v", "w", "a", "b")
 SLOTS = tuple(f"L{i}" for i in range(MAX_SLOTS))
 ACTIONS = ("use", "use_cancel", "divide")
+STEPS = ("open", "fill")
 DIAGNOSTICS = ("none", "closed", "residual", "dead", *INVALID)
 VOCAB = (*STRUCTURE, *DIGITS, "+", "-", "/", "^", ":", ",", *GOAL_VARIABLES, *LEMMA_VARIABLES,
-         *SLOTS, *ACTIONS, *DIAGNOSTICS)
+         *SLOTS, *ACTIONS, *STEPS, *DIAGNOSTICS)
 INDEX = {token: i for i, token in enumerate(VOCAB)}
 KINDS = ("structure", "slot", "declared", "action", "diagnostic", "separator", "numerator",
          "denominator", "exponent", "variable", "mark")
@@ -145,9 +148,9 @@ def decode_poly(tokens: list[str], names) -> Polynomial:
     return poly
 
 
-def encode_action(action: Action, arity: int) -> list[str]:
-    """An action's one spelling, through [END]. Raises Overflow past ACTION_ROOM tokens, and for
-    an action that `decode_action` would not read back as itself."""
+def encode_action(action: Action | Open | Fill, arity: int) -> list[str]:
+    """The one spelling of an action or a step, through [END]. Raises Overflow past ACTION_ROOM
+    tokens, and for an action that its decoder would not read back as itself."""
     tokens = _spell(action, arity)
     if len(tokens) > ACTION_ROOM:
         raise Overflow(f"the action takes {len(tokens)} tokens and {ACTION_ROOM} fit")
@@ -163,6 +166,17 @@ def encode_action(action: Action, arity: int) -> list[str]:
 def decode_action(tokens: list[str], arity: int) -> Action:
     """Parse generated tokens that end at [END], ACTION_ROOM at most, spelled as
     `encode_action` spells the action. Raises Malformed for anything else."""
+    return _decode(tokens, arity, ACTIONS)
+
+
+def decode_step(tokens: list[str], arity: int) -> Open | Fill:
+    """`decode_action` for the steps that fill one application."""
+    return _decode(tokens, arity, STEPS)
+
+
+def _decode(tokens, arity, heads):
+    if tokens and tokens[0] not in heads:
+        raise Malformed(f"expected one of {', '.join(heads)}, got {tokens[0]}")
     if len(tokens) > ACTION_ROOM:
         raise Malformed(f"an action takes at most {ACTION_ROOM} tokens")
     action = _read(tokens, arity)
@@ -172,10 +186,14 @@ def decode_action(tokens: list[str], arity: int) -> Action:
     return action
 
 
-def _spell(action: Action, arity: int) -> list[str]:
+def _spell(action: Action | Open | Fill, arity: int) -> list[str]:
+    if isinstance(action, Open):
+        return ["open", *_spell(action.use, arity)]
     names = GOAL_VARIABLES[:arity]
     if isinstance(action, Divide):
         head, polys = ["divide"], action.squares
+    elif isinstance(action, Fill):
+        head, polys = ["fill"], action.parts
     else:
         name = "use" if isinstance(action, Use) else "use_cancel"
         head, polys = [name, f"L{action.slot}"], action.maps
@@ -187,14 +205,19 @@ def _spell(action: Action, arity: int) -> list[str]:
     return [*head, *body, "[END]"]
 
 
-def _read(tokens: list[str], arity: int) -> Action:
+def _read(tokens: list[str], arity: int) -> Action | Open | Fill:
+    if tokens[:1] == ["open"]:
+        use = _read(tokens[1:], arity)
+        if not isinstance(use, Use | UseCancel):
+            raise Malformed("only a use or a use_cancel can be opened")
+        return Open(use)
     reader = _Reader(tokens)
     names = GOAL_VARIABLES[:arity]
     name = reader.take()
-    if name not in ACTIONS:
+    if name not in (*ACTIONS, "fill"):
         raise Malformed(f"expected an action name, got {name}")
     slot = None
-    if name != "divide":
+    if name not in ("divide", "fill"):
         token = reader.take()
         if token not in SLOTS:
             raise Malformed(f"expected a lemma slot, got {token}")
@@ -205,8 +228,8 @@ def _read(tokens: list[str], arity: int) -> Action:
         polys.append(reader.poly(names))
     if reader.take() != "[END]" or reader.peek() is not None:
         raise Malformed("an action ends with [END] and nothing after it")
-    if name == "divide":
-        return Divide(tuple(polys))
+    if name in ("divide", "fill"):
+        return (Divide if name == "divide" else Fill)(tuple(polys))
     return (Use if name == "use" else UseCancel)(slot, tuple(polys))
 
 
@@ -219,15 +242,30 @@ def _cut(tokens: list[str], room: int) -> list[str]:
     return [*tokens[:end], "[TRUNC]"]
 
 
-def encode_state(library: Library, goal: Polynomial, arity: int,
-                 diagnostic: Diagnostic | None = None) -> list[str]:
-    """`[LIB] lemmas [GOAL] goal [DIAG] diagnostic [ACT]`, leaving ACTION_ROOM tokens free."""
+def encode_problem(library: Library, goal: Polynomial, arity: int) -> list[str]:
+    """`[LIB] lemmas [GOAL] goal`, which every state and transcript starts with."""
     tokens = ["[LIB]"]
     for slot, lemma in enumerate(library.entries):
         tokens += [SLOTS[slot], *lemma.variables, ":",
                    *encode_poly(lemma.target, lemma.variables)]
     names = GOAL_VARIABLES[:arity]
-    tokens += ["[GOAL]", *names, ":", *encode_poly(goal, names), "[DIAG]"]
+    return [*tokens, "[GOAL]", *names, ":", *encode_poly(goal, names)]
+
+
+def encode_obligation(obligation: Obligation, arity: int, visible: bool) -> list[str]:
+    """`[OBL] variable : goal on its axis [ACT]`, which asks for one step. An obligation that is
+    not `visible` names its variable and nothing else."""
+    (variable,) = obligation.free
+    names = GOAL_VARIABLES[:arity]
+    shown = [":", *encode_poly(obligation.shown, names)] if visible else []
+    return ["[OBL]", names[variable], *shown, "[ACT]"]
+
+
+def encode_state(library: Library, goal: Polynomial, arity: int,
+                 diagnostic: Diagnostic | None = None) -> list[str]:
+    """`[LIB] lemmas [GOAL] goal [DIAG] diagnostic [ACT]`, leaving ACTION_ROOM tokens free."""
+    names = GOAL_VARIABLES[:arity]
+    tokens = [*encode_problem(library, goal, arity), "[DIAG]"]
     tokens.append(diagnostic.code if diagnostic else "none")
     if diagnostic is not None and diagnostic.poly is not None:
         room = min(DIAGNOSTIC_ROOM, CONTEXT - ACTION_ROOM - len(tokens) - 1)
@@ -290,8 +328,8 @@ class Channel:
             else:
                 self.inside = False
             return "slot"
-        if token in ACTIONS:
-            if token == "divide":
+        if token in ACTIONS or token in STEPS:
+            if token in ("divide", "fill"):
                 self._open()
             return "action"
         if token in DIAGNOSTICS:

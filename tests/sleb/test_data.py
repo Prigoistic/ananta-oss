@@ -48,7 +48,7 @@ def read(example: data.Example):
     """What an example's tokens say: the library, which holds its lemmas' statements and no
     proofs, the goal as a claim, the diagnostic's tokens and the action."""
     state = list(example.tokens[:example.start])
-    lib, goal, diag, act = (state.index(mark) for mark in tokens.SECTIONS)
+    lib, goal, diag, act = (state.index(mark) for mark in ("[LIB]", "[GOAL]", "[DIAG]", "[ACT]"))
     lemmas: list[list[str]] = []
     for token in state[lib + 1:goal]:
         if token in tokens.SLOTS:
