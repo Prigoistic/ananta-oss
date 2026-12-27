@@ -1,13 +1,20 @@
-"""The scored problems: the benchmark's, the held-in validation items, and the gate among them."""
+"""The scored problems: the benchmark's, the held-in validation items and the gate among them, the
+items of new lemmas, and the interval that compares two arms on them."""
 
 import itertools
+import math
 import unittest
+from collections import Counter
+from unittest import mock
 
 from ananta.domains import sos
+from ananta.rls import standing
+from ananta.rls.ontology import Source, Store
 from ananta.rls.statement import statement
-from ananta.sleb import data, imitation, scored
+from ananta.sleb import data, imitation, scored, synthetic
 from ananta.sleb.actions import replay
 from ananta.sleb.library import standard
+from ananta.sleb.steps import Walk
 
 
 class Evaluation(unittest.TestCase):
@@ -61,8 +68,11 @@ class Goals(unittest.TestCase):
         items = [*scored.evaluation_items(),
                  *(item for family in validation.values() for item in family)]
         withheld = scored.withheld(validation)
-        self.assertEqual(withheld, frozenset().union(*map(scored.goals, items)))
-        self.assertGreater(len(withheld), len({data.problem_key(item.problem) for item in items}))
+        new = {data.problem_key(item.problem) for _, drawn in scored.draw() for item in drawn}
+        others = frozenset().union(*map(scored.goals, items))
+        self.assertEqual(len(new), 144)
+        self.assertEqual(withheld, others | new)
+        self.assertGreater(len(others), len({data.problem_key(item.problem) for item in items}))
 
 
 class Validation(unittest.TestCase):
@@ -112,6 +122,178 @@ class Gate(unittest.TestCase):
                          "vars 3, height 2")
         self.assertEqual(scored.size({"base": "motzkin", "height": 1}), "height 1")
         self.assertEqual(scored.size({"base": "choilam", "vars": 2}), "vars 2")
+
+
+class Accepting:
+    """Stands for Lean, which admits set N's lemmas in experiments/sleb_v1/admit.py."""
+
+    version = "none"
+
+    def __call__(self, request):
+        return True
+
+
+def closes(item, library):
+    """Whether the item's own certificate, filled one variable at a time, closes its goal."""
+    claim = statement(item.problem)
+    walk = Walk(claim, library)
+    outcome = None
+    for step in imitation.steps(item.evidence["tree"], len(claim.variables), library, walk.order):
+        outcome = walk.take(outcome, step)
+    return outcome.closed
+
+
+class Known(unittest.TestCase):
+    def test_k_is_the_gate_with_every_standing_lemma(self):
+        validation = scored.validation_items((2000,), 80)
+        known = scored.known(validation)
+        self.assertEqual([item for item, _ in known],
+                         [item for item in validation["A.affine"] if scored.gated(item)])
+        self.assertTrue(known)
+        for item, library in known:
+            self.assertEqual(library, standard())
+            self.assertTrue(closes(item, library), item.id)
+
+
+class New(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.drawn = scored.draw()
+        cls.bases = [base for base, _ in cls.drawn]
+        cls.items = [item for _, items in cls.drawn for item in items]
+        store = Store(replay=Accepting())
+        for base in (*sos.BASES.values(), *cls.bases):
+            for lemma in (base.multiplied, base.affine):
+                store.prove(lemma.statement, lemma.proof, source=Source.GENERATOR, round=0)
+        cls.view = store.view()
+
+    def test_each_of_eight_lemmas_has_nine_items_of_each_gate_size(self):
+        self.assertEqual(len(self.drawn), 8)
+        for base, items in self.drawn:
+            self.assertEqual(Counter((item.knobs["vars"], item.knobs["height"]) for item in items),
+                             {(2, 2): 9, (3, 2): 9})
+            for item in items:
+                self.assertTrue(scored.gated(item))
+                self.assertEqual(item.evidence["tree"]["id"], base.affine.id)
+                self.assertTrue(sos.verify(item))
+
+    def test_the_lemmas_differ_from_each_other_and_from_every_named_form(self):
+        keys = {data.goal_key(base.form) for base in self.bases}
+        self.assertEqual(len(keys), 8)
+        self.assertFalse(keys & {data.goal_key(form) for form in sos.FORMS.values()})
+
+    def test_no_two_items_state_one_problem(self):
+        self.assertEqual(len({data.problem_key(item.problem) for item in self.items}), 144)
+
+    def test_a_lemma_or_an_item_that_is_drawn_again_is_passed_over(self):
+        def stuttering(function):
+            """`function`, that gives everything it gives a second time."""
+            again = []
+
+            def stutter(*args):
+                if not again:
+                    again.append(function(*args))
+                    return again[0]
+                return again.pop()
+            return stutter
+
+        with (mock.patch.object(synthetic, "base", stuttering(synthetic.base)),
+              mock.patch.object(sos, "build", stuttering(sos.build))):
+            self.assertEqual(scored.draw(), self.drawn)
+
+    def test_one_seed_draws_one_set_and_another_seed_another(self):
+        self.assertEqual(scored.draw(scored.NEW_SEED), self.drawn)
+        other = scored.draw(-1)
+        self.assertFalse({data.goal_key(base.form) for base, _ in other}
+                         & {data.goal_key(base.form) for base in self.bases})
+
+    def test_an_item_sees_motzkin_choi_lam_and_its_own_lemma_and_closes_with_them(self):
+        new = scored.new(self.view)
+        self.assertEqual([item for item, _ in new], self.items)
+        owner = {item.id: base for base, items in self.drawn for item in items}
+        for item, library in new:
+            pairs = (sos.BASES["motzkin"], sos.BASES["choilam"], owner[item.id])
+            self.assertEqual([entry.id for entry in library.entries],
+                             [lemma.id for pair in pairs
+                              for lemma in (pair.multiplied, pair.affine)])
+            self.assertTrue(closes(item, library), item.id)
+
+    def test_a_view_without_the_new_lemmas_gives_no_set(self):
+        with self.assertRaises(KeyError):
+            scored.new(standing.view())
+
+    def test_the_ban_covers_a_new_form_however_its_variables_are_named_and_signed(self):
+        banned = scored.banned()
+        self.assertEqual(len(banned), 8)
+        for base in self.bases:
+            for order in itertools.permutations(range(3)):
+                for signs in itertools.product((1, -1), repeat=3):
+                    turned = {tuple(power[i] for i in order):
+                              value * math.prod(s ** e for s, e in zip(signs, power, strict=True))
+                              for power, value in base.form.items()}
+                    self.assertIn(data.goal_key(turned), banned)
+        self.assertFalse(banned & {data.goal_key(form) for form in sos.FORMS.values()})
+
+
+class Rules(unittest.TestCase):
+    def test_the_rules_ask_for_half_of_k_and_a_quarter_of_n_at_eight_checks(self):
+        self.assertEqual(scored.RULE_BUDGET, 8)
+        self.assertEqual(scored.KNOWN_PASS, math.ceil(0.50 * 145))
+        self.assertEqual(scored.NEW_PASS, math.ceil(0.25 * 144))
+
+
+def arm(solved, items=40):
+    """One run's outcome on `items` items of which it solved those with these numbers."""
+    return {f"item{number:02}": number in solved for number in range(items)}
+
+
+class Gain(unittest.TestCase):
+    """Resampling 40 items of which 4 gain draws a Binomial(40, 1/10) total. Its 2.5% and 97.5%
+    points are 1 and 8, each more than seven standard errors inside its step."""
+
+    def test_the_interval_is_the_binomial_s_when_one_arm_solves_nothing(self):
+        self.assertEqual(scored.gain([arm({3, 9, 20, 31})], [arm(())]), (1 / 40, 8 / 40))
+
+    def test_only_the_items_where_the_arms_differ_count(self):
+        both = set(range(20, 40))
+        self.assertEqual(scored.gain([arm(both | {1, 2, 3, 4})], [arm(both)]), (1 / 40, 8 / 40))
+
+    def test_the_seeds_of_an_item_are_resampled_together(self):
+        typed, hidden = arm({3, 9, 20, 31}), arm(())
+        self.assertEqual(scored.gain([typed] * 3, [hidden] * 3), scored.gain([typed], [hidden]))
+
+    def test_a_seed_s_runs_are_averaged(self):
+        """T gains the same four items in one seed of two, so half as much."""
+        self.assertEqual(scored.gain([arm({3, 9, 20, 31}), arm(())], [arm(())] * 2),
+                         (1 / 80, 8 / 80))
+
+    def test_arms_that_solve_the_same_items_differ_by_nothing(self):
+        self.assertEqual(scored.gain([arm({1, 2})] * 2, [arm({1, 2})] * 2), (0, 0))
+
+    def test_an_arm_that_solves_everything_the_other_misses_gains_one(self):
+        self.assertEqual(scored.gain([arm(range(40))], [arm(())]), (1, 1))
+
+    def test_exchanging_the_arms_mirrors_the_interval(self):
+        typed, hidden = [arm(range(12)), arm(range(5, 20))], [arm(range(8)), arm(range(12, 30))]
+        low, high = scored.gain(typed, hidden)
+        self.assertLess(low, high)
+        self.assertEqual(scored.gain(hidden, typed), (-high, -low))
+
+    def test_the_same_outcomes_give_the_same_interval_in_whatever_order_the_items_come(self):
+        """Over 400 seeds the interval's ends are fine enough to show any other resampling."""
+        typed, hidden = [arm(range(seed), 400) for seed in range(400)], [arm((), 400)] * 400
+        interval = scored.gain(typed, hidden)
+        self.assertEqual(scored.gain(typed, hidden), interval)
+        self.assertEqual(scored.gain([dict(reversed(run.items())) for run in typed], hidden),
+                         interval)
+
+    def test_runs_that_do_not_pair_up_are_refused(self):
+        with self.assertRaises(ValueError):
+            scored.gain([arm({1})] * 2, [arm({1})])
+        with self.assertRaises(ValueError):
+            scored.gain([arm({1}, 40)], [arm({1}, 39)])
+        with self.assertRaises(ValueError):
+            scored.gain([arm({1}, 39)], [arm({1}, 40)])
 
 
 if __name__ == "__main__":
