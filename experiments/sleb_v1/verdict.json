@@ -1,0 +1,15 @@
+{
+ "G1": {
+  "solved": 0,
+  "of": 145,
+  "needs": 73,
+  "passes": false
+ },
+ "G2": {
+  "solved": 0,
+  "of": 144,
+  "needs": 36,
+  "passes": false
+ },
+ "G3": null
+}

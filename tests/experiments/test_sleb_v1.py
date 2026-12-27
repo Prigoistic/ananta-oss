@@ -30,6 +30,7 @@ from tests.experiments.test_ontology import Accepting
 ROOT = Path(__file__).parents[2]
 RECORD = ROOT / "experiments" / "sleb_v1" / "sets.json"
 SETS = json.loads(RECORD.read_text())
+RUNS = RECORD.parent / "runs"
 PROBE = json.loads((ROOT / "experiments" / "rls_hard" / "slice_probe.json").read_text())
 
 LEAN = None
@@ -348,6 +349,43 @@ class Verdict(unittest.TestCase):
         for missing in runs:
             with self.subTest(missing), self.assertRaisesRegex(FileNotFoundError, missing):
                 self.verdict(runs, **{missing: None})
+
+
+class Registered(unittest.TestCase):
+    """The runs of seed 0, as they were recorded."""
+
+    def test_the_committed_verdict_is_the_one_the_searches_give(self):
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory) / "verdict.json"
+            with (mock.patch.object(sys, "argv", ["verdict", "--runs", str(RUNS), "--out",
+                                                  str(out)]),
+                  mock.patch.object(scored, "validation_items", validation),
+                  contextlib.redirect_stdout(io.StringIO())):
+                verdict.main()
+            self.assertEqual(out.read_text(), (RUNS.parent / "verdict.json").read_text())
+
+    def test_the_kernel_proves_every_solve_that_a_record_counts(self):
+        cases = {"K": scored.known(validation()), "N": scored.new(admit.view())}
+        controls = {"T": {"K, wrong obligations", "N, wrong obligations", "N, lemma removed"}}
+        for arm in data.ARMS:
+            folder = RUNS / f"{arm}0"
+            verdict.settings(folder, arm, 0)
+            record = json.loads((folder / "result.json").read_text())
+            rows = [json.loads(line) for line in (folder / "searches.jsonl").read_text().split("\n")
+                    if line]
+            self.assertEqual(record["final"].keys(), cases.keys() | controls.get(arm, set()))
+            for name, solved in verdict.solved(folder, cases).items():
+                self.assertEqual(record["final"][name],
+                                 {"solved": sum(solved.values()), "of": len(cases[name])})
+            for name in controls.get(arm, ()):
+                proofs = [row["proof"] for row in rows if row["final"] and row["set"] == name]
+                self.assertEqual(proofs, [None] * record["final"][name]["of"])
+            first = {item.id: case for case in cases["K"][:48] for item in case[:1]}
+            for check in record["validations"]:
+                proofs = {row["id"]: row["proof"] for row in rows
+                          if not row["final"] and row["trained_tokens"] == check["tokens"]}
+                solved = scored.solved(list(first.values()), proofs)
+                self.assertEqual(check["known"], {"solved": sum(solved.values()), "of": 48})
 
 
 if __name__ == "__main__":

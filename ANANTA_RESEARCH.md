@@ -580,3 +580,22 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **Pilot** [measured], arm T, 2M tokens, not evidence: 6,233 tokens/s, 6.0 GB of memory at most, loss from 3.60 to 0.94. The end scoring, five sets of searches, took about two minutes. It solved nothing, and three quarters of its samples did not yet spell a step.
 
 **Next.** R3: a pilot, then seed 0 of the three arms.
+
+### 28 December 2026 · Small steps with obligations fail G1 and G2 (R3)
+
+**Question.** Can the model fill a lemma's maps one variable at a time when the ontology's rule tells it what each step must satisfy? The [redesign](docs/design/2026-12-27-phase3-redesign.md) fixed the runs and the rules before training.
+
+**Result** [measured, one seed; [record](experiments/sleb_v1/README.md)]. No. At 8 checks arm T solved **0 of 145** items on known lemmas, where G1 asks for 73, and **0 of 144** on new lemmas, where G2 asks for 36. H, which does not see the obligation, also solved none. F, which writes the whole action as S1 did, solved 3 and 0, and guessing solves an estimated 2 of the first set. Seeds 1 and 2 were not run, and G3 is not read.
+
+**What it learned** [measured, exploratory]. Almost only the spelling of a step. It gives the three lemmas the same chances whatever the goal is. The right goal saves it 3.0 nats on the first action, of the 8.3 it pays with another goal. On 300 fresh items of its own training stream it solves all 35 whose maps are the identity, 4 of the other 265, and none of the 78 of the kind that is scored. H and F do the same. So the task was not learned at all, and the zeros are no gap between training and test.
+
+**What this does and does not say.**
+- Two action formats have now failed at the same place: no model matches the goal to a lemma. All of them name the lemma before they write any map, so the whole match has to happen unseen. That this order is the cause is a guess, and nothing here tests it.
+- Showing the obligation made the labels of known lemmas cheaper, by 1.04 nats an item (95% interval 0.84 to 1.25, one seed), and those of new lemmas not clearly (0.14, −0.12 to 0.38). No solve came of it. With both arms at zero, the runs do not settle whether it helps.
+- It refutes this format, model size and amount of training together, not any one of them.
+- It says nothing about learning from the checker's failures (C1 to C3), which was never trained.
+- The rules, the lemma log, the kernel and the scoring held. The verdict recomputes from the committed searches.
+
+**Independent review.** It recomputed the verdict and every number, and had the kernel prove F's three solves. It found the first version of the exploratory analysis misleading in three places, all fixed above: the control with another goal often asked for another variable, which made the maps look read far more than they are; the fresh solves were not split by kind, which hid that nearly all were the identity map; and the saving from the obligation was left out.
+
+**Decision.** The redesign stops here, as its §7 says. Any new attempt gets its own plan and rule, approved before it trains.

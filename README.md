@@ -22,7 +22,7 @@ rethought.
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
 | Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and two baselines that apply lemmas, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
-| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | First model trained; it failed its stop rule ([S1](experiments/sleb_v0/README.md), [Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
+| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Two designs trained; both failed their stop rules ([S1](experiments/sleb_v0/README.md), [small steps](experiments/sleb_v1/README.md)) |
 
 ## Install
 
@@ -102,6 +102,9 @@ What the repository measures:
 - **The first learner failed.** A 15.3M-parameter model trained from scratch by imitation solved 6
   of 145 one-lemma items at 64 checks. The rule fixed beforehand asked for 15, and a fixed list of
   guesses solves 4 ([experiments/sleb_v0](experiments/sleb_v0/README.md)).
+- **So did the second.** With the lemma applied in small checked steps, each told what it must
+  satisfy, a new model of the same size solved 0 of 145 at 8 checks where 73 were needed. Neither
+  model lets the goal decide which lemma it picks ([experiments/sleb_v1](experiments/sleb_v1/README.md)).
 
 ## Documentation
 
