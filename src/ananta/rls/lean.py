@@ -31,6 +31,7 @@ from .statement import Statement, statement
 
 PROJECT = Path(__file__).resolve().parents[3] / "formal" / "AnantaFormal"
 MATHLIB_BUILD = Path(".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean")
+MEMORY_MB = 6144
 ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
 HEADER = ("import Mathlib\n\nset_option maxHeartbeats 4000000\nset_option maxRecDepth 16384\n"
           "set_option linter.unusedVariables false\n")
@@ -231,8 +232,8 @@ def _run_file(blocks: list[Block], timeout: float) -> list[Verdict]:
     with tempfile.TemporaryDirectory(dir=scratch) as directory:
         path = Path(directory) / "Replay.lean"
         path.write_text("".join(text), encoding="utf-8")
-        proc = subprocess.run([lake, "env", "lean", "--json", str(path)], cwd=PROJECT,
-                              capture_output=True, text=True, timeout=timeout)
+        proc = subprocess.run([lake, "env", "lean", "--json", f"--memory={MEMORY_MB}", str(path)],
+                              cwd=PROJECT, capture_output=True, text=True, timeout=timeout)
     errors: list[list[str]] = [[] for _ in blocks]
     axioms: dict[str, frozenset[str]] = {}
     stray = []
@@ -268,7 +269,7 @@ def _run_file(blocks: list[Block], timeout: float) -> list[Verdict]:
     return verdicts
 
 
-def run_blocks(blocks: list[Block], *, batch: int = 50, jobs: int = 4,
+def run_blocks(blocks: list[Block], *, batch: int = 50, jobs: int = 2,
                timeout: float = 1800) -> list[Verdict]:
     """Check blocks in Lean, `batch` per file and `jobs` files at a time."""
     chunks = [blocks[i:i + batch] for i in range(0, len(blocks), batch)]

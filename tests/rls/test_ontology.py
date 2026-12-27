@@ -1,5 +1,6 @@
 """The verified library: admission, staleness, ablation, freezing and persistence."""
 
+import dataclasses
 import hashlib
 import json
 import random
@@ -22,7 +23,9 @@ from ananta.rls.ontology import (
     Status,
     Store,
     Tampered,
+    load,
 )
+from ananta.rls.rules import APPLY_LEMMA, APPLY_MULTIPLIED_LEMMA
 
 SEEDS = range(25)
 LIBRARY_SIZE = 12
@@ -254,6 +257,67 @@ class Admission(unittest.TestCase):
         with self.assertRaises(Refused):
             store.add(Status.CONJECTURE, AMGM, {}, source=Source.MODEL, round=0)
 
+    def test_an_invalidation_needs_an_entry_of_the_log_and_a_reason(self):
+        store = Store(replay=Replay())
+        guess = store.add(Status.CONJECTURE, AMGM, {}, source=Source.MODEL, round=0)
+        for target, reason in (("0" * 64, "no such entry"), (guess.id, None)):
+            with self.subTest(reason), self.assertRaises(ValueError):
+                store.invalidate(target, reason)
+
+
+class RuleEntries(unittest.TestCase):
+    def test_a_declared_rule_is_read_by_name_and_changes_the_snapshot(self):
+        store = Store(replay=Replay())
+        before = store.freeze()
+        store.declare(APPLY_LEMMA)
+        self.assertEqual(store.view().rule("apply_lemma"), APPLY_LEMMA)
+        self.assertEqual(store.view().rules(), [APPLY_LEMMA])
+        self.assertEqual(store.at(before).rules(), [])
+        with self.assertRaises(KeyError):
+            store.at(before).rule("apply_lemma")
+
+    def test_rules_are_listed_in_log_order(self):
+        store = Store(replay=Replay())
+        for rule in (APPLY_MULTIPLIED_LEMMA, APPLY_LEMMA):
+            store.declare(rule)
+        self.assertEqual(store.view().rules(), [APPLY_MULTIPLIED_LEMMA, APPLY_LEMMA])
+
+    def test_a_rule_discharges_nothing(self):
+        store = Store(replay=Replay())
+        store.declare(APPLY_LEMMA)
+        self.assertNotIn(APPLY_LEMMA.id, store.view())
+        self.assertEqual(store.view().lemmas(), [])
+        with self.assertRaises(Refused):
+            store.add(Status.HEURISTIC, {"try": "sq"}, {}, source=Source.MODEL, round=0,
+                      dependencies=[APPLY_LEMMA.id])
+
+    def test_one_version_of_a_rule_is_active_at_a_time(self):
+        store = Store(replay=Replay())
+        store.declare(APPLY_LEMMA)
+        second = dataclasses.replace(APPLY_LEMMA, version=2)
+        for rule in (APPLY_LEMMA, second):
+            with self.assertRaises(Refused):
+                store.declare(rule)
+        store.invalidate(APPLY_LEMMA.id, "a proof was pruned")
+        self.assertEqual(store.view().rules(), [])
+        with self.assertRaises(KeyError):
+            store.view().rule("apply_lemma")
+        with self.assertRaises(Refused):
+            store.declare(APPLY_LEMMA)
+        store.declare(second)
+        self.assertEqual(store.view().rules(), [second])
+
+    def test_ablation_hides_a_rule_and_keeps_the_lemmas(self):
+        store = Store(replay=Replay())
+        store.declare(APPLY_LEMMA)
+        record = store.prove(AMGM, AMGM_TREE, source=Source.MODEL, round=0)
+        view = store.view().without([APPLY_LEMMA.id])
+        self.assertEqual((view.rules(), view.records()), ([], [record]))
+        with self.assertRaises(KeyError):
+            view.rule("apply_lemma")
+        self.assertEqual(view.without([record.id]).rules(), [])
+        self.assertEqual(store.view().without([record.id]).rules(), [APPLY_LEMMA])
+
 
 class RandomLibraries(unittest.TestCase):
     def test_dependencies_are_the_transitive_closure(self):
@@ -328,6 +392,24 @@ class RandomLibraries(unittest.TestCase):
                 self.assertNotIn(ids[index], view)
             self.assertEqual(len(store.view().records()), len(ids))
 
+    def test_ablating_an_unknown_id_is_an_error(self):
+        """A statement id or a rule's name is a likely slip, and hides nothing."""
+        store = Store(replay=Replay())
+        store.declare(APPLY_LEMMA)
+        record = store.prove(AMGM, AMGM_TREE, source=Source.MODEL, round=0)
+        for slip in (lemma_id(AMGM), APPLY_LEMMA.name):
+            with self.subTest(slip), self.assertRaises(KeyError):
+                store.view().without([slip])
+        view = store.view().without([record.id])
+        self.assertEqual(view.without([record.id]).records(), [])
+
+    def test_an_edit_to_an_exported_lemma_does_not_reach_the_view(self):
+        store = Store(replay=Replay())
+        store.prove(AMGM, AMGM_TREE, source=Source.MODEL, round=0)
+        view = store.view()
+        view.lemmas()[0]["statement"]["terms"].clear()
+        self.assertEqual([lemma["id"] for lemma in view.lemmas()], [lemma_id(AMGM)])
+
     def test_frozen_snapshot_ignores_later_records(self):
         for seed in SEEDS:
             rng = random.Random(seed)
@@ -379,6 +461,38 @@ class Persistence(unittest.TestCase):
                          [after.status(r.id) for r in after.records()])
         self.assertEqual(before.lemmas(), after.lemmas())
         self.assertEqual(store.freeze(), loaded.freeze())
+
+    def test_a_rule_survives_a_reload_and_a_forged_one_does_not(self):
+        rule = dataclasses.replace(APPLY_LEMMA, version=2)
+        Store(self.path, replay=Replay()).declare(rule)
+        self.assertEqual(Store(self.path, replay=Replay()).view().rules(), [rule])
+        genuine = json.loads(self.lines()[0])["entry"]
+        for key, value in {"source": "model", "conclusion": "guess", "version": True,
+                           "obligations": 5, "soundness": None, "extra": 1}.items():
+            entry = genuine | {key: value}
+            canonical = json.dumps(entry, sort_keys=True, separators=(",", ":"))
+            for identifier in (hashlib.sha256(canonical.encode()).hexdigest(), rule.id):
+                self.write(chained([json.dumps({"id": identifier, "entry": entry})]))
+                with self.subTest(key, id=identifier), self.assertRaises(Tampered):
+                    Store(self.path, replay=Replay())
+
+    def test_an_entry_of_an_unknown_type_is_rejected(self):
+        store = Store(self.path, replay=Replay())
+        store.add(Status.CONJECTURE, AMGM, {}, source=Source.MODEL, round=0)
+        entry = json.loads(self.lines()[0])["entry"] | {"type": "rul"}
+        canonical = json.dumps(entry, sort_keys=True, separators=(",", ":"))
+        self.write(chained([json.dumps({"id": hashlib.sha256(canonical.encode()).hexdigest(),
+                                        "entry": entry})]))
+        with self.assertRaises(Tampered):
+            Store(self.path, replay=Replay())
+
+    def test_load_reads_a_log_up_to_its_anchor_and_refuses_any_other(self):
+        store = self.populated()
+        anchor, records = store.freeze(), store.view().records()
+        store.add(Status.CONJECTURE, {"later": "round"}, {}, source=Source.MODEL, round=1)
+        self.assertEqual(load(self.path, anchor).records(), records)
+        with self.assertRaises(Tampered):
+            load(self.path, "f" * 64)
 
     def test_edited_line_is_rejected(self):
         self.populated()

@@ -225,6 +225,9 @@ class _Parser:
              "lemma": _lemma, "cancel": _cancel, "gram": _gram}
 
 
+RULE_NAMES = tuple(_Parser.RULES)
+
+
 def _prove(claim: Statement, proof: Node, lemmas: dict[str, Statement], budget: Budget,
            path: str) -> set[str]:
     scope = Scope(len(claim.variables), lemmas, budget)

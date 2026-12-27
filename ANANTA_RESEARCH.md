@@ -527,3 +527,30 @@ After the fixes, both dead-check paths close and are proved. The reviewer's fuzz
 **What it says.** Given the lemmas, nothing in tiers A to C is hard for classical search. With the training library only, C.robinson_affine stays at 0 and C.robinson_proj at 0.33, so these two test whether a learner can find a lemma. The search's shapes and height limit are the generator's own, so the result measures the benchmark, not the method's reach.
 
 **Effect.** The harness now runs B5 by default, so any new family is measured against it too.
+
+### 27 December 2026 · Redesign approved; rules and the standing lemma log (R1)
+
+The lead approved the [redesign](docs/design/2026-12-27-phase3-redesign.md) with its three rules and its training time.
+
+**Built.** `rls/rules.py` holds typed rules, the axis and face obligations they set, and the diagnostic for a partly filled lemma application. The store logs rules beside lemmas, so one snapshot id names both. The six standing lemmas were admitted through the kernel and Lean into a committed log, and SLEB's scoring library is read from that log. It is the same library S1 was scored with. The training stream still draws its named lemmas from the generator.
+
+**Checked** [measured].
+
+| Check | Result |
+| --- | --- |
+| Slices of the 208 S0 certificates in A.affine and A.proj | every one `met`, on axis and face |
+| One wrong coefficient planted in a slice | never `met` unless the slice is unchanged; 95–96% `dead` on an axis and 98% on a face over three draws, the rest `open` |
+| Completions of a `dead` fill | negative at its witness every time |
+| Lean on the six committed lemmas and a tampered copy of each | 6 accepted, 6 rejected |
+
+**Choice.** Obligations try 64 probe points. With S1's 8, 90–91% of the wrong slices are `dead` on an axis and 93–94% on a face, and 64 cost about twice the evaluations, because judging stops at the first negative point. S1's own dead check keeps its 8, so its searches still replay.
+
+**Independent review.** Separate polynomial code found no completion of a `dead` fill that leaves a nonnegative residual, over 74,245 `dead` verdicts and 296,980 random completions. The review found no change in how the store treats records, and seven faults worth fixing here, all fixed: the text of the second rule did not say that `f` is the base form, and following it rejected every correct fill; hiding an unknown id hid nothing and said nothing; an exported lemma could be edited in the shared view; a log line of an unknown type loaded as a record; a rule took its obligations in any container; Lean could start four capped processes at once; and three sentences claimed more than the code does.
+
+**A limit of the rules.** `dead` rules out this step, not every proof. If the goal is half of a lemma's image, the right maps are `dead`, though a proof that scales the lemma exists. No SLEB action scales a lemma, so nothing it can express is lost.
+
+**Also.** Lean now runs with a 6 GB memory cap set in the code. One uncapped process had taken the machine's memory and disk on 22 December.
+
+**Planted bugs.** Of 110 bugs planted in this code by a separate tester, the first tests caught 79. The tests were extended until all 110 were caught, and replanted after the review fixes.
+
+**Next.** R2: steps, transcripts, data and search. Nothing has trained.

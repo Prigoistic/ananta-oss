@@ -33,6 +33,7 @@ dev = [
 
 [tool.setuptools.package-data]
 "ananta.domains" = ["multiplier_grams.json"]
+"ananta.rls" = ["standing.jsonl"]
 
 [tool.ruff]
 line-length = 100

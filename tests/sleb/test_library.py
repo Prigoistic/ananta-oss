@@ -1,14 +1,30 @@
 """The SLEB lemma library: exact division, multiplied-lemma base forms and citation closure."""
 
 import random
+import shutil
+import tempfile
 import time
 import unittest
 from fractions import Fraction
 from itertools import islice, product
+from pathlib import Path
+from unittest import mock
 
 from ananta.domains import sos
+from ananta.rls import standing
+from ananta.rls.ontology import LeanReplay, Source, Store
 from ananta.rls.polynomial import Budget, LimitExceeded, add, constant, multiply, square
-from ananta.sleb.library import Library, divide, standard
+from ananta.rls.statement import KIND
+from ananta.sleb.library import MAX_SLOTS, Library, divide, standard
+
+
+class Accepting:
+    """Stands for Lean where the kernel's verdict on a constant is enough."""
+
+    version = "none"
+
+    def __call__(self, request):
+        return True
 
 
 def random_poly(rng, arity, size, degree):
@@ -64,6 +80,43 @@ class StandardLibrary(unittest.TestCase):
                     for lemma in (base.multiplied, base.affine)]
         self.assertEqual([lemma.id for lemma in self.library.entries], expected)
 
+    def test_the_ontology_gives_the_library_that_s1_was_scored_with(self):
+        self.assertEqual(self.library, Library.from_bases(sos.BASES.values()))
+
+    def test_a_removed_lemma_takes_the_lemmas_that_cite_it_along(self):
+        view = standing.view()
+        multiplied, affine = (view.theorem(lemma.id) for lemma in self.library.entries[:2])
+        rest = self.library.entries[2:]
+        self.assertEqual(Library.from_view(view.without([multiplied])).entries, rest)
+        self.assertEqual(Library.from_view(view.without([affine])).entries,
+                         (self.library.entries[0], *rest))
+
+    def test_the_standard_library_is_read_from_the_standing_view(self):
+        view = standing.view()
+        rest = view.without([view.theorem(self.library.entries[0].id)])
+        with mock.patch.object(standing, "view", return_value=rest):
+            self.assertEqual(standard().entries, self.library.entries[2:])
+
+    def test_a_stale_lemma_takes_the_lemmas_that_cite_it_along(self):
+        with tempfile.TemporaryDirectory() as directory:
+            store = Store(Path(shutil.copy(standing.LOG, directory)), replay=LeanReplay())
+            store.invalidate(store.view().theorem(self.library.entries[0].id), "premise changed")
+            self.assertEqual(Library.from_view(store.view()).entries, self.library.entries[2:])
+
+    def test_a_view_with_more_lemmas_than_slots_is_refused(self):
+        store = Store(replay=Accepting())
+        for value in range(1, MAX_SLOTS + 2):
+            store.prove({"kind": KIND, "variables": ["a"], "terms": [[[0], [value, 1]]]},
+                        {"rule": "const", "value": [value, 1]}, source=Source.HUMAN, round=0)
+        with self.assertRaises(ValueError):
+            Library.from_view(store.view())
+
+    def test_an_edit_to_a_record_reaches_neither_the_view_nor_the_next_library(self):
+        record = standard().entries[0].record
+        record["statement"]["terms"].clear()
+        record["proof"].clear()
+        self.assertEqual(standard(), Library.from_bases(sos.BASES.values()))
+
     def test_a_multiplied_lemma_exposes_its_base_form(self):
         for slot, form in zip((0, 2, 4), sos.FORMS, strict=True):
             self.assertEqual(self.library.entries[slot].base, sos.FORMS[form])
@@ -80,8 +133,8 @@ class StandardLibrary(unittest.TestCase):
         with self.assertRaises(KeyError):
             self.library.slot("0" * 64)
 
-    def test_a_library_is_small_ordered_and_without_repeats(self):
+    def test_a_library_is_ordered_and_without_repeats(self):
         entries = self.library.entries
-        for broken in ((entries[1], entries[0]), (entries[0], entries[0]), entries * 3):
-            with self.subTest(slots=len(broken)), self.assertRaises(ValueError):
-                Library(broken)
+        for slots in ((1, 0), (0, 0)):
+            with self.subTest(slots), self.assertRaises(ValueError):
+                Library(tuple(entries[slot] for slot in slots))

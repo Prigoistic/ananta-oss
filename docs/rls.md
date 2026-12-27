@@ -123,6 +123,36 @@ python -m ananta.rls.lean request.json      # Python check, then Lean replay; ex
 
 With Mathlib already built, `--selfcheck` took 20 to 47 seconds in three runs on an M4 laptop.
 
+## Ontology
+
+The ontology is a log of two kinds of entry. A **lemma** is a statement that both the kernel and Lean proved. A **rule** is a named way to act on a goal; a person declares it, and it proves nothing.
+
+[`rules.py`](../src/ananta/rls/rules.py) turns a rule and a goal into obligations. Applying a lemma through maps `m` subtracts `f(m)` and leaves the residual `r = p - f(m)`, which must be nonnegative everywhere. For the rule `apply_lemma`, `f` is the lemma's polynomial. For `apply_multiplied_lemma` the lemma is `s·f` for a sum of squares `s` that the step cancels, so `f` is the base form and not the lemma. The maps are filled one variable at a time, and where the unfilled variables are zero, `r` is already exact:
+
+| Kind | Variables not set to zero | Use |
+| --- | --- | --- |
+| `axis` | the one being filled | small enough to show to a policy |
+| `face` | every one filled so far | covers more; judge both, since a wrong fill can be `dead` on the axis and `open` on the face |
+
+`judge` answers `met` (nothing is left), `dead` (negative at the returned `witness`, so no completion can work) or `open`. A `dead` answer is sound; an `open` one may still be hopeless, because only 64 fixed points are tried.
+
+```python
+from ananta.rls import standing
+from ananta.rls.polynomial import Budget, compose
+from ananta.rls.rules import judge, obligations
+from ananta.rls.statement import statement
+
+view = standing.view()                                  # the committed rules and lemmas
+motzkin = statement(view.lemmas()[1]["statement"])      # a^4 b^2 + a^2 b^4 - 3 a^2 b^2 + 1 >= 0
+steps = obligations(view.rule("apply_lemma"), motzkin)  # the goal here is the lemma itself
+axis, face = steps[0]
+image = compose(motzkin.target, [{(1, 0): 1}, {}], 2, Budget())  # a = a, b not filled yet
+print(judge(face, image).code)
+# met
+```
+
+The standing log, [`standing.jsonl`](../src/ananta/rls/standing.jsonl), holds the two rules and the lemmas of the Motzkin, Choi–Lam and Robinson forms. It opens only at the snapshot id in [`standing.py`](../src/ananta/rls/standing.py), so an altered log is refused. `python -m experiments.ontology.admit --out NEW.jsonl` writes the same bytes again through both checkers.
+
 ## Tests
 
 ```sh
