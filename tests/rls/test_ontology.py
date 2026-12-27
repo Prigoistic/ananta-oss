@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from ananta.rls import VERSION, check_proof, lemma_id
-from ananta.rls.lean import LeanUnavailable, lake_path
+from ananta.rls.lean import LeanUnavailable, lake_path, tamper
 from ananta.rls.ontology import (
     POLICY,
     Contradiction,
@@ -599,6 +599,11 @@ class LeanAdmission(unittest.TestCase):
         self.assertEqual(record.provenance.checkers["replay"], LeanReplay().version)
         self.assertEqual(store.view().lemmas(),
                          [{"id": lemma_id(AMGM), "statement": AMGM, "proof": AMGM_TREE}])
+
+    def test_the_replay_refuses_a_proof_of_another_statement(self):
+        request = {"version": VERSION, "problem": AMGM,
+                   "evidence": {"kind": "proof", "lemmas": [], "tree": AMGM_TREE}}
+        self.assertFalse(LeanReplay()(tamper(request)))
 
 
 if __name__ == "__main__":

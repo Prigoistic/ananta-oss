@@ -4,7 +4,15 @@ import random
 import unittest
 from fractions import Fraction
 
-from ananta.rls.polynomial import Budget, add, compose, evaluate, multiply, scale
+from ananta.rls.polynomial import (
+    Budget,
+    LimitExceeded,
+    add,
+    compose,
+    evaluate,
+    multiply,
+    scale,
+)
 from ananta.rls.rules import (
     APPLY_LEMMA,
     APPLY_MULTIPLIED_LEMMA,
@@ -114,9 +122,26 @@ class Judging(unittest.TestCase):
         self.assertEqual((found.code, found.residual, found.witness),
                          ("open", {(2,): Fraction(1)}, None))
 
+    def test_a_fill_is_tried_at_sixty_four_points(self):
+        """More or fewer would change which fills a search prunes."""
+        points = probes(3, 65)
+        squares = {(2, 0, 0): Fraction(1), (0, 2, 0): Fraction(1), (0, 0, 2): Fraction(1)}
+        for place, code in ((63, "dead"), (64, "open")):
+            point = points[place]
+            only_there = add(squares, line(*(-2 * x for x in point),
+                                           sum(x * x for x in point) - Fraction(1, 100)))
+            _, face = obligations(APPLY_LEMMA, Statement(NAMES, only_there))[-1]
+            with self.subTest(place):
+                self.assertEqual(judge(face, {}).code, code)
+
     def test_a_probe_value_past_the_arithmetic_limits_decides_nothing(self):
         (step,) = obligations(APPLY_LEMMA, Statement(("x0",), {(6,): Fraction(1, 2**2040)}))
         self.assertEqual(judge(step[0], {}).code, "open")
+
+    def test_a_residual_past_the_arithmetic_limits_gets_no_verdict(self):
+        (step,) = obligations(APPLY_LEMMA, Statement(("x0",), {(2,): Fraction(1, 2**1500)}))
+        with self.assertRaises(LimitExceeded):
+            judge(step[0], {(2,): Fraction(1, 3**1000)})
 
     def test_terms_off_the_face_are_not_held_against_a_partial_fill(self):
         statement = goal([line(1, 0, 1), line(2, -1, 0)], 2)
