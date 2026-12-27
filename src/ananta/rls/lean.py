@@ -31,7 +31,9 @@ from .statement import Statement, statement
 
 PROJECT = Path(__file__).resolve().parents[3] / "formal" / "AnantaFormal"
 MATHLIB_BUILD = Path(".lake/packages/mathlib/.lake/build/lib/lean/Mathlib.olean")
-MEMORY_MB = 6144
+# Lean's limit is on resident memory. Linux counts all of Mathlib's 6.3 GB of mapped files in it,
+# and macOS only the pages in use.
+MEMORY_MB = 6_144 if sys.platform == "darwin" else 13_312
 ALLOWED_AXIOMS = frozenset({"propext", "Classical.choice", "Quot.sound"})
 HEADER = ("import Mathlib\n\nset_option maxHeartbeats 4000000\nset_option maxRecDepth 16384\n"
           "set_option linter.unusedVariables false\n")

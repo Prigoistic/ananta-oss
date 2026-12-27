@@ -549,7 +549,7 @@ The lead approved the [redesign](docs/design/2026-12-27-phase3-redesign.md) with
 
 **A limit of the rules.** `dead` rules out this step, not every proof. If the goal is half of a lemma's image, the right maps are `dead`, though a proof that scales the lemma exists. No SLEB action scales a lemma, so nothing it can express is lost.
 
-**Also.** Lean now runs with a 6 GB memory cap set in the code. One uncapped process had taken the machine's memory and disk on 22 December.
+**Also.** Lean now runs with a memory cap set in the code: 6 GB on macOS, and 13 GB on Linux, which counts Mathlib's 6.3 GB of mapped files as Lean's own. With 6 GB there, the CI job failed before any proof. One uncapped process had taken the machine's memory and disk on 22 December.
 
 **Planted bugs.** Of 110 bugs planted in this code by a separate tester, the first tests caught 79. The tests were extended until all 110 were caught, and replanted after the review fixes.
 
