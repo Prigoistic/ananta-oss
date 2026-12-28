@@ -112,7 +112,8 @@ What the repository measures:
 - [Research journal](ANANTA_RESEARCH.md): decisions and measurements, dated.
 - [End-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md) and the
   [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its approved
-  [redesign](docs/design/2026-12-27-phase3-redesign.md).
+  [redesign](docs/design/2026-12-27-phase3-redesign.md) and the proposed
+  [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md).
 - [Errata](docs/research/errata/): corrections to each paper, kept current with the code.
 - [Paper digests](docs/research/papers/) and [literature surveys](docs/research/literature/).
   The digests are dated snapshots, and their code references predate the 22 December 2026

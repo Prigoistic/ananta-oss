@@ -12,6 +12,7 @@ The runs of the [Phase 3 redesign](../../docs/design/2026-12-27-phase3-redesign.
 | `verdict.py`, which writes `verdict.json` | Reads rules G1 to G3 from the searches of finished runs, after the kernel has proved every solve again |
 | `runs/T0`, `runs/H0`, `runs/F0` | The record and every search of the three runs of seed 0 |
 | `errors.json`, written by `errors.py` | Exploratory: which part of a step the trained arms cannot read. Needs PyTorch and the checkpoints, which are not committed, so no test recomputes it |
+| `axis_probe.json`, written by `axis_probe.py` | What one axis of a goal tells about its lemma, and what reading only part of it scores, for the [lemma matching plan](../../docs/design/2026-12-28-lemma-matching-plan.md) |
 
 ## Results of seed 0
 
