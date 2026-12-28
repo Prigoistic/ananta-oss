@@ -9,7 +9,8 @@ proof, and Lean 4 replays the accepted ones independently. Every verdict the mod
 comes from the checker, never from another language model.
 
 The checker, its Lean replay, a benchmark with classical baselines and a lossless tokenizer are
-built and tested. The learner is designed but not built yet.
+built and tested. The first learner, trained by imitation, failed its test, and its design is being
+rethought.
 
 ## Components
 
@@ -21,7 +22,7 @@ built and tested. The learner is designed but not built yet.
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
 | Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and a lemma-aware baseline, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
-| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Action language and tokens built (S0); model next ([Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
+| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | First model trained; it failed its stop rule ([S1](experiments/sleb_v0/README.md), [Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
 
 ## Install
 
@@ -70,7 +71,7 @@ src/ananta/
 ├── domains/        RLS-Hard problem generators
 ├── baselines/      classical baselines
 ├── evaluation/     benchmark harness: python -m ananta.evaluation.sos_bench
-├── sleb/           the learner: action language and tokens so far
+├── sleb/           the learner: action language, tokens, training stream, search and model
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
 experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2 and B2 runs),
@@ -97,6 +98,9 @@ What the repository measures:
   lemma-aware baseline then solves every affine and product item (24/24 per family). Projective
   images above height 0 stay almost unsolved: 1 of 18 in A.proj, and none of C.robinson_proj at
   heights 2–3 ([experiments/rls_hard](experiments/rls_hard/README.md)).
+- **The first learner failed.** A 15.3M-parameter model trained from scratch by imitation solved 6
+  of 145 one-lemma items at 64 checks. The rule fixed beforehand asked for 15, and a fixed list of
+  guesses solves 4 ([experiments/sleb_v0](experiments/sleb_v0/README.md)).
 
 ## Documentation
 

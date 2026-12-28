@@ -1,0 +1,300 @@
+{
+ "trained_tokens": 75001679,
+ "exploratory": true,
+ "fresh_chunks": [
+  1000,
+  1012
+ ],
+ "scores": {
+  "gate": {
+   "actions": 145,
+   "nats_per_action": 8.256146709165929,
+   "nats_by_role": {
+    "a linear": 1.7948888219106172,
+    "a offset": 1.4981292263670938,
+    "b linear": 2.1294804634686946,
+    "b offset": 1.4094858810843514,
+    "lemma": 1.0979461838459146,
+    "move": 0.32621613248925785
+   },
+   "first_guess_right": {
+    "a linear": 0.8193103448275862,
+    "a offset": 0.6866485013623979,
+    "b linear": 0.7572413793103449,
+    "b offset": 0.6997319034852547,
+    "lemma": 0.6344827586206897,
+    "move": 0.9379310344827586
+   },
+   "chance_of_one_sample": {
+    "mean": 0.0007272486711403581,
+    "quartiles": [
+     9.638804844392159e-05,
+     0.00023698206866108789,
+     0.0005780146194645154
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.04139333599095977,
+    "lemma free": 0.10393975876023454,
+    "offsets free": 0.3200421658745927,
+    "linear parts free": 0.5783556766988127
+   }
+  },
+  "gate, goals exchanged": {
+   "actions": 145,
+   "nats_per_action": 14.649757169848629,
+   "nats_by_role": {
+    "a linear": 4.6626742710752795,
+    "a offset": 1.9121915689999727,
+    "b linear": 4.733047593459246,
+    "b offset": 1.9176236030624594,
+    "lemma": 1.0980040007624132,
+    "move": 0.32621613248925785
+   },
+   "first_guess_right": {
+    "a linear": 0.6537931034482759,
+    "a offset": 0.5749318801089919,
+    "b linear": 0.6179310344827587,
+    "b offset": 0.5817694369973191,
+    "lemma": 0.6344827586206897,
+    "move": 0.9379310344827586
+   },
+   "chance_of_one_sample": {
+    "mean": 6.080673910556025e-05,
+    "quartiles": [
+     1.918125443517936e-07,
+     2.7367228295472435e-06,
+     3.6195216300756706e-05
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.00377515835528979,
+    "lemma free": 0.010767014613632246,
+    "offsets free": 0.0787568739241982,
+    "linear parts free": 0.3712705427167388
+   }
+  },
+  "fresh named, 2 variables": {
+   "actions": 57,
+   "nats_per_action": 7.1338302759435015,
+   "nats_by_role": {
+    "a linear": 1.6011709570764716,
+    "a offset": 1.129666162505664,
+    "b linear": 1.492209433710709,
+    "b offset": 1.2266134111704192,
+    "lemma": 1.2628449525749474,
+    "move": 0.4213253589052903
+   },
+   "first_guess_right": {
+    "a linear": 0.7929824561403509,
+    "a offset": 0.7768595041322314,
+    "b linear": 0.8631578947368421,
+    "b offset": 0.7421383647798742,
+    "lemma": 0.08771929824561403,
+    "move": 0.9824561403508771
+   },
+   "chance_of_one_sample": {
+    "mean": 0.004057982063488923,
+    "quartiles": [
+     0.00013170807581619972,
+     0.0005103052846965982,
+     0.008969465079924107
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.18881072245898217,
+    "lemma free": 0.3661284045736252,
+    "offsets free": 0.5048955713312416,
+    "linear parts free": 0.6531339798633014
+   }
+  },
+  "fresh named, 3 variables": {
+   "actions": 45,
+   "nats_per_action": 8.71895122670685,
+   "nats_by_role": {
+    "a linear": 2.1733520888458266,
+    "a offset": 1.5263633700524224,
+    "b linear": 2.288169320178632,
+    "b offset": 1.4341098909670513,
+    "lemma": 1.2060444937811958,
+    "move": 0.09091206288172139
+   },
+   "first_guess_right": {
+    "a linear": 0.7733333333333333,
+    "a offset": 0.6347826086956522,
+    "b linear": 0.7777777777777778,
+    "b offset": 0.768595041322314,
+    "lemma": 0.2222222222222222,
+    "move": 1.0
+   },
+   "chance_of_one_sample": {
+    "mean": 0.0007863717133080588,
+    "quartiles": [
+     5.897633821943084e-05,
+     0.00014697130887974014,
+     0.0004611555302789797
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.043219570721122966,
+    "lemma free": 0.11033913350809962,
+    "offsets free": 0.2929674491891243,
+    "linear parts free": 0.5956611670263633
+   }
+  },
+  "fresh synthetic, 2 variables": {
+   "actions": 227,
+   "nats_per_action": 7.6980875172948595,
+   "nats_by_role": {
+    "a linear": 1.8544762538808695,
+    "a offset": 1.239429323743786,
+    "b linear": 1.8855570560641868,
+    "b offset": 1.235893278386597,
+    "lemma": 0.9938049760158891,
+    "move": 0.4889266292035317
+   },
+   "first_guess_right": {
+    "a linear": 0.8129675810473815,
+    "a offset": 0.7486631016042781,
+    "b linear": 0.8166804293971924,
+    "b offset": 0.7421731123388582,
+    "lemma": 0.5154185022026432,
+    "move": 0.9251101321585903
+   },
+   "chance_of_one_sample": {
+    "mean": 0.0019446937534378164,
+    "quartiles": [
+     7.93844989590777e-05,
+     0.0010845139200082092,
+     0.0028701367470035533
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.10568003818175147,
+    "lemma free": 0.22860974348321073,
+    "offsets free": 0.43720875165839646,
+    "linear parts free": 0.7097096157151728
+   }
+  },
+  "fresh synthetic, 3 variables": {
+   "actions": 251,
+   "nats_per_action": 8.542073882271191,
+   "nats_by_role": {
+    "a linear": 2.643107310556194,
+    "a offset": 1.1974091467244548,
+    "b linear": 2.380759102927309,
+    "b offset": 1.1967743305710077,
+    "lemma": 1.02921819805624,
+    "move": 0.0948057934359844
+   },
+   "first_guess_right": {
+    "a linear": 0.7371987951807228,
+    "a offset": 0.7308319738988581,
+    "b linear": 0.764750378214826,
+    "b offset": 0.7355371900826446,
+    "lemma": 0.4900398406374502,
+    "move": 0.9960159362549801
+   },
+   "chance_of_one_sample": {
+    "mean": 0.001102569702181152,
+    "quartiles": [
+     4.454972970971528e-05,
+     0.0003088452453886332,
+     0.0009192594679870577
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.05770280599321322,
+    "lemma free": 0.12851550533353878,
+    "offsets free": 0.2614696357374532,
+    "linear parts free": 0.8046789741799307
+   }
+  },
+  "gate, 2 variables": {
+   "actions": 62,
+   "nats_per_action": 7.861410080488337,
+   "nats_by_role": {
+    "a linear": 1.5240256691303653,
+    "a offset": 1.4180953736682684,
+    "b linear": 1.738956046252673,
+    "b offset": 1.4859046739478683,
+    "lemma": 1.1212276893277322,
+    "move": 0.5732006281614304
+   },
+   "first_guess_right": {
+    "a linear": 0.8290322580645161,
+    "a offset": 0.6866666666666666,
+    "b linear": 0.8032258064516129,
+    "b offset": 0.691358024691358,
+    "lemma": 0.5967741935483871,
+    "move": 0.9032258064516129
+   },
+   "chance_of_one_sample": {
+    "mean": 0.0008696725969693983,
+    "quartiles": [
+     0.0001821175524833015,
+     0.00034106076143759713,
+     0.0006574317541769996
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.04955801255197197,
+    "lemma free": 0.12415844341754818,
+    "offsets free": 0.3957468947471225,
+    "linear parts free": 0.5052269317840707
+   }
+  },
+  "gate, 3 variables": {
+   "actions": 83,
+   "nats_per_action": 8.551010214925094,
+   "nats_by_role": {
+    "a linear": 1.9972203336259862,
+    "a offset": 1.5579135500698305,
+    "b linear": 2.4211974980156024,
+    "b offset": 1.3524019635236522,
+    "lemma": 1.080555179751063,
+    "move": 0.1417216899389603
+   },
+   "first_guess_right": {
+    "a linear": 0.8120481927710843,
+    "a offset": 0.6866359447004609,
+    "b linear": 0.7228915662650602,
+    "b offset": 0.7061611374407583,
+    "lemma": 0.6626506024096386,
+    "move": 0.963855421686747
+   },
+   "chance_of_one_sample": {
+    "mean": 0.0006208597144969788,
+    "quartiles": [
+     6.557772399081699e-05,
+     0.00019899169807082462,
+     0.0004263752782068368
+    ]
+   },
+   "expected_within_64": {
+    "as it is": 0.03529442096948078,
+    "lemma free": 0.08883664491983155,
+    "offsets free": 0.2634916455119801,
+    "linear parts free": 0.6329819680809092
+   }
+  }
+ },
+ "sampled": {
+  "items": 145,
+  "samples": 9280,
+  "share_of_samples": {
+   "use, two maps": 0.7369612068965518,
+   "right lemma": 0.2490301724137931,
+   "one linear part right": 0.08599137931034483,
+   "both linear parts right": 0.008405172413793103,
+   "all right": 0.0007543103448275862
+  },
+  "items_with_any": {
+   "use, two maps": 145,
+   "right lemma": 145,
+   "one linear part right": 141,
+   "both linear parts right": 48,
+   "all right": 7
+  }
+ }
+}

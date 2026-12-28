@@ -474,3 +474,18 @@ The [plan](docs/design/2026-12-22-phase3-s0-plan.md) fixes seven choices the des
 After the fixes, both dead-check paths close and are proved. The reviewer's fuzzers decoded 1,095 spellings, each re-encoding to the same tokens, and closed 1,105 paths, all proved. The gate gives the same results apart from timings. Tests: 49; all 15 planted bugs caught.
 
 **Decision.** S0 stands under the stronger contract. S1 builds on `extend` and on one spelling per action.
+
+### 24 December 2026 · Phase 3 S1: imitation fails the stop rule
+
+**Question.** Can a 15.3M-parameter model trained from scratch read a lemma application off a goal polynomial? The [S1 plan](docs/design/2026-12-23-phase3-s1-plan.md) fixed the run and the rule before training.
+
+**Result** [measured, one seed; [record](experiments/sleb_v0/README.md)]. Policy-only search at checker budget 64 solved **6 of 145** held-in A.affine items of height 2: 4.1%, 95% interval 1.9% to 8.7%. The rule asked for more than 10%. A fixed list of guesses that never sees the goal solves 4. At budgets 1 and 4 the model solved none.
+
+**What it learned** [measured, exploratory]. It spells valid actions: 2% of its steps are `syntax`. It reads part of the maps' linear coefficients. It picks the lemma at chance among the three, and reads almost nothing of the offsets. Fresh problems from its own training distribution go little better.
+
+**What this does and does not say.**
+- It refutes this representation, model size, action format and amount of training together. It does not say which of them is at fault.
+- It says nothing about SLEB's energy, value or diagnostic heads, or about claims C1 to C3. None of them was trained.
+- The kernel, the data stream and the scoring held: no checker disagreement, no crash, and the verdict recomputes from the committed searches.
+
+**Decision.** Phase 3 stops at S1, as its design says. Design §4 (representation) and §5 (model) are rethought before any search work. Any new attempt gets its own plan and rule, fixed before it trains.

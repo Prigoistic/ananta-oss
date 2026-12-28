@@ -88,7 +88,8 @@ def _linear_factors(form: Poly, gens: Symbols) -> list[tuple[list[Fraction], int
 
 
 def _form(name: str) -> Form:
-    poly = sos.dehomogenized(name)
+    base = sos.BASES[name]
+    poly = sos.dehomogenized(base.form)
     top = degree(poly)
     lines = _linear_factors(_part(poly, top), sp.symbols("a b"))
     if len(lines) < 2 or _part(poly, top - 1):
@@ -97,10 +98,9 @@ def _form(name: str) -> Form:
     (first, m1), (second, m2) = lines[:2]
     det = first[0] * second[1] - first[1] * second[0]
     inverse = ((second[1] / det, -first[1] / det), (-second[0] / det, first[0] / det))
-    lemma = sos.affine_lemma(name)
-    records = json.dumps([sos.multiplied_lemma(name).record(), lemma.record()])
+    records = json.dumps([base.multiplied.record(), base.affine.record()])
     anchored = compose(poly, [linear([*row, 0], 2) for row in inverse], 2)
-    return Form(name, poly, lemma.id, records, (m1, m2), inverse, anchored)
+    return Form(name, poly, base.affine.id, records, (m1, m2), inverse, anchored)
 
 
 def _section(p: list[Fraction], q: list[Fraction]) -> list[Poly]:

@@ -60,8 +60,8 @@ class StandardLibrary(unittest.TestCase):
         cls.library = standard()
 
     def test_slots_hold_each_form_multiplied_then_affine(self):
-        expected = [lemma.id for form in sos.FORMS
-                    for lemma in (sos.multiplied_lemma(form), sos.affine_lemma(form))]
+        expected = [lemma.id for base in sos.BASES.values()
+                    for lemma in (base.multiplied, base.affine)]
         self.assertEqual([lemma.id for lemma in self.library.entries], expected)
 
     def test_a_multiplied_lemma_exposes_its_base_form(self):
