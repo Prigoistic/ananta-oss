@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-28 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) is proposed and waits for the lead's approval: it trains small models on the match alone, with pass marks M1 to M3. It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #27 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-28 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) is approved: it trains small models on the match alone, with pass marks M1 to M3. L0, the question with its data and scoring, is built, and L1 trains. It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #29 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -100,8 +100,8 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
    checker budget 8. It drops the comparison with classical baselines. **Approved by the
    lead on 2026-12-27.** Order: R0 baseline, R1 rules and store (both train nothing), R2 steps,
    data and search, R3 the runs. **Stopped at R3 on 2026-12-28:** T solved nothing, so G1 and G2
-   fail. Two action formats have now failed to match a goal to a lemma. **Next, proposed on
-   2026-12-28 and not approved:** the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md).
+   fail. Two action formats have now failed to match a goal to a lemma. **Next, approved
+   on 2026-12-28:** the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md).
    On one axis of the goal the right lemma is the only one that fits on 135 of K's 145 items and on
    all of the new-lemma items [measured, [record](experiments/sleb_v1/axis_probe.json)], and T saw
    only 39,168 items. So the plan asks for that one match alone, about a million times, before any
@@ -120,6 +120,7 @@ in the history of #11.
 
 | Branch | Base | Worktree | Contents | PR |
 |---|---|---|---|---|
+| `feat/lemma-matching` | `docs/lemma-matching-plan` | `ananta-worktrees/lemma-matching` | Lemma matching L0: the question, its stream, its scoring, the runner and the verdict | #29 |
 | `docs/lemma-matching-plan` | `feat/sleb-v1-runs` | `ananta-worktrees/lemma-matching-plan` | The lemma matching plan for approval, with the axis probe it rests on | #28 |
 | `feat/sleb-v1-runs` | `feat/sleb-steps` | `ananta-worktrees/sleb-v1-runs` | Redesign R3: the runs of seed 0, their verdict and what the arms read | #27 |
 | `feat/sleb-steps` | `feat/rls-rules` | `ananta-worktrees/sleb-steps` | Redesign R2: small steps with obligations, their search, the stream of arms T, H and F, frozen sets K and N, the runner and the verdict on G1 to G3 | #26 |

@@ -599,3 +599,24 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **Independent review.** It recomputed the verdict and every number, and had the kernel prove F's three solves. It found the first version of the exploratory analysis misleading in three places, all fixed above: the control with another goal often asked for another variable, which made the maps look read far more than they are; the fresh solves were not split by kind, which hid that nearly all were the identity map; and the saving from the obligation was left out.
 
 **Decision.** The redesign stops here, as its §7 says. Any new attempt gets its own plan and rule, approved before it trains.
+
+### 28 December 2026 · The lemma matching question, its data and its scoring (L0)
+
+**Built.** The [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) is approved. `sleb/matching.py` holds its question (a lemma and the goal on one axis), the training stream, sets K and U, and rules M1 to M3. `sleb/matcher.py` trains an arm and asks it the questions, and `experiments/matching/verdict.py` reads the rules from the answers and names the next step. Nothing has trained beyond tiny test models.
+
+**Measured before any training.**
+
+| Check | Result |
+| --- | --- |
+| Training items of seed 0 drawn ahead, for both arms | 506,880, more than either run reads; each has exactly one lemma that fits |
+| Tokens for each item | 233 in arm P, 155 in arm C; the longest row has 237 |
+| The probe's best fixed slice for each lemma, and naming by the t⁶ coefficient, through the real scoring | the probe's own figures on U: 13 of 144, and 78% |
+| Small models taught 66 questions, one for each arm | every slice met, every lemma named |
+
+**Choices.** An item is drawn again when a second lemma fits its axis or when the axis is constant, so each question has one answer. The axis variable is always written x0. Because of the redraws, the right lemma is a named one on 43% of items and not half.
+
+**Independent review.** Its own parser and arithmetic agreed with every label of 491,520 items, and its own scorer with the score of all 625 slices on all 289 items. It found no fault that would spoil a run. What it changed: the verdict gave a false reason for stopping when only M3 is missed; it read one arm without the other; it accepted answers that do not belong to their record; K's lemmas stood in one fixed order. It also showed that `none` is a harsher miss for arm P than anything arm C can say. Two tiny models said `none` to all 145 right lemmas of K, and wrote 49 and 41 good slices when told that the lemma fits. The rule stays as approved, and that second count is now recorded beside it.
+
+**Planted bugs.** A separate tester planted 242 bugs. The first tests caught 176, and 60 of the others mattered: arm C could be shown the same lemma three times, the stream could show a banned lemma, sets K and U could be swapped. With its tests all but six are caught, and those six change nothing. After the review fixes, 260 bugs were planted again, the ones for changed code rewritten and new ones added for new code, and all were caught.
+
+**Next.** L1: a pilot, then seed 0 of both arms.

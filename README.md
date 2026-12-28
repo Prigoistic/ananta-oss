@@ -75,7 +75,8 @@ src/ananta/
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
 experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2, B2 and B5 runs),
-                    sleb_v0/ and sleb_v1/ (Phase 3 runs), ontology/ (admits the standing lemmas)
+                    sleb_v0/ and sleb_v1/ (Phase 3 runs), matching/ (lemma matching),
+                    ontology/ (admits the standing lemmas)
 formal/             Lean 4 + Mathlib project for the replay
 docs/               rls.md, hmtt.md, design/, research/
 archive/            retired code, kept for reference and not run
@@ -112,7 +113,7 @@ What the repository measures:
 - [Research journal](ANANTA_RESEARCH.md): decisions and measurements, dated.
 - [End-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md) and the
   [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its approved
-  [redesign](docs/design/2026-12-27-phase3-redesign.md) and the proposed
+  [redesign](docs/design/2026-12-27-phase3-redesign.md) and the
   [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md).
 - [Errata](docs/research/errata/): corrections to each paper, kept current with the code.
 - [Paper digests](docs/research/papers/) and [literature surveys](docs/research/literature/).

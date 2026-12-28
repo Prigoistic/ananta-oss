@@ -65,7 +65,7 @@ def steps(tree: dict, arity: int, library: Library, order: tuple[int, ...]) -> l
     choices = [split(kind(slot, turned), order)
                for turned in _turns(maps, library.entries[slot].target)]
     return max(choices, key=lambda choice: [
-        [_spelled(part) for part in (step.use.maps if isinstance(step, Open) else step.parts)]
+        [spelled(part) for part in (step.use.maps if isinstance(step, Open) else step.parts)]
         for step in choice])
 
 
@@ -82,7 +82,7 @@ def _unit_squares(factor: dict, arity: int) -> tuple[Polynomial, ...]:
 def _canonical(maps: tuple[Polynomial, ...], form: Polynomial) -> tuple[Polynomial, ...]:
     """Of the reorderings and sign flips of `maps` that are symmetries of `form`, so that they
     leave form(maps) as it is, the one that spells largest. Its free signs are positive."""
-    return max(_turns(maps, form), key=lambda choice: [_spelled(poly) for poly in choice])
+    return max(_turns(maps, form), key=lambda choice: [spelled(poly) for poly in choice])
 
 
 def _turns(maps: tuple[Polynomial, ...], form: Polynomial) -> list[tuple[Polynomial, ...]]:
@@ -105,5 +105,6 @@ def _keeps(form: Polynomial, order, signs) -> bool:
     return True
 
 
-def _spelled(poly: Polynomial) -> list:
+def spelled(poly: Polynomial) -> list:
+    """A key that puts the polynomial whose leading term is larger last, then the next term's."""
     return [(graded(power), poly[power]) for power in sorted(poly, key=graded, reverse=True)]

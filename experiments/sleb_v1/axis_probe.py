@@ -16,7 +16,6 @@ Needs the baselines extra: pip install -e '.[baselines]'.
 import argparse
 import itertools
 import json
-import random
 from collections import Counter
 from pathlib import Path
 
@@ -25,7 +24,6 @@ import numpy as np
 from ananta.baselines.slices import values
 from ananta.rls.statement import statement
 from ananta.sleb import scored, tokens
-from ananta.sleb.library import Library
 from ananta.sleb.steps import Walk
 
 from . import admit
@@ -48,25 +46,6 @@ BINOMIALS = [{one: c, other: d} for one, other in itertools.combinations(CUBICS,
 
 def degree(poly) -> int:
     return max(map(sum, poly))
-
-
-def unseen() -> list[tuple]:
-    """Set U: every item of N with its own lemma and the two other new ones nearest in degree,
-    the draw deciding between equals, in random order."""
-    drawn = scored.draw()
-    rng = random.Random("ananta.sleb_v1.axis_probe.unseen")
-    cases = []
-    for base, items in drawn:
-        others = [other for other, _ in drawn if other is not base]
-        for item in items:
-            rng.shuffle(others)
-            near = sorted(others, key=lambda other: abs(
-                degree(statement(other.affine.statement).target)
-                - degree(statement(base.affine.statement).target)))[:2]
-            shown = [base, *near]
-            rng.shuffle(shown)
-            cases.append((item, Library.from_bases(shown)))
-    return cases
 
 
 def question(item, library) -> tuple:
@@ -165,9 +144,9 @@ def study(cases) -> dict:
 
 
 def record() -> dict:
-    known = scored.known(scored.validation_items())
+    known, unseen = scored.known(scored.validation_items()), scored.unseen()
     return {"slices": len(SLICES), "K": study(known), "N": study(scored.new(admit.view())),
-            "U": study(unseen()) | {"axis_met_without_lemma": met_without_lemma(unseen())}}
+            "U": study(unseen) | {"axis_met_without_lemma": met_without_lemma(unseen)}}
 
 
 def main():

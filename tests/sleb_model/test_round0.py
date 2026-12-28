@@ -249,6 +249,13 @@ class Fit(unittest.TestCase):
         self.assertEqual([entry for entry in logged if "loss" in entry], trainer.curve)
         self.assertEqual([entry for entry in logged if "loss" not in entry], trainer.validations)
 
+    def test_a_milestone_is_read_once_beside_the_multiples(self):
+        trainer = Trainer(LOOP, "cpu")
+        with tempfile.TemporaryDirectory() as folder:
+            fit(trainer, stream(20), lambda: {"chunks": trainer.chunk}, Path(folder),
+                frozenset({2, 3}))
+        self.assertEqual([entry["chunks"] for entry in trainer.validations], [2, 3, 6])
+
     def test_a_run_that_dies_goes_on_from_its_last_checkpoint_to_the_same_end(self):
         """It dies for want of chunk 4, one chunk after a checkpoint that holds a validation."""
         def goes_on(out, most):
