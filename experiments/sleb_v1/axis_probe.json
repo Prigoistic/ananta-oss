@@ -1,0 +1,63 @@
+{
+ "slices": 625,
+ "K": {
+  "items": 145,
+  "items_by_lemmas_that_fit": {
+   "1": 135,
+   "2": 6,
+   "3": 4
+  },
+  "lemma_named_by_degree_alone": 0.333,
+  "lemma_named_by_coefficients": {
+   "constant": 0.572,
+   "t^6": 0.863,
+   "both": 0.972
+  },
+  "slices_that_fit_mean": 5.41,
+  "axis_met_by_best_fixed_slice_per_lemma": 7,
+  "mean_tokens": {
+   "arm T's first state": 690,
+   "one lemma and the axis": 66,
+   "three lemmas and the axis": 154
+  }
+ },
+ "N": {
+  "items": 144,
+  "items_by_lemmas_that_fit": {
+   "1": 144
+  },
+  "lemma_named_by_degree_alone": 0.5,
+  "lemma_named_by_coefficients": {
+   "constant": 0.802,
+   "t^6": 0.899,
+   "both": 0.948
+  },
+  "slices_that_fit_mean": 2.0,
+  "axis_met_by_best_fixed_slice_per_lemma": 13,
+  "mean_tokens": {
+   "arm T's first state": 685,
+   "one lemma and the axis": 76,
+   "three lemmas and the axis": 134
+  }
+ },
+ "U": {
+  "items": 144,
+  "items_by_lemmas_that_fit": {
+   "1": 144
+  },
+  "lemma_named_by_degree_alone": 0.375,
+  "lemma_named_by_coefficients": {
+   "constant": 0.878,
+   "t^6": 0.781,
+   "both": 0.958
+  },
+  "slices_that_fit_mean": 2.0,
+  "axis_met_by_best_fixed_slice_per_lemma": 13,
+  "mean_tokens": {
+   "arm T's first state": 808,
+   "one lemma and the axis": 76,
+   "three lemmas and the axis": 150
+  },
+  "axis_met_without_lemma": 32.6
+ }
+}
