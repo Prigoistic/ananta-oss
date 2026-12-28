@@ -20,7 +20,7 @@ rethought.
 | Lean replay | [`lean.py`](src/ananta/rls/lean.py), [`formal/`](formal/AnantaFormal/README.md) | Replays every kernel proof in Lean 4 + Mathlib and audits its axioms. Statements are built from the raw request, not by kernel code. | Built |
 | Ontology store | [`ontology.py`](src/ananta/rls/ontology.py) | Content-addressed record log, hash-chained, that admits a result only when both checkers agree and alarms on contradictions. | Built |
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
-| Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and a lemma-aware baseline, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
+| Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and two baselines that apply lemmas, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
 | SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | First model trained; it failed its stop rule ([S1](experiments/sleb_v0/README.md), [Phase 3](docs/design/2026-12-22-phase3-sleb-v0-design.md)) |
 
@@ -74,7 +74,7 @@ src/ananta/
 ├── sleb/           the learner: action language, tokens, training stream, search and model
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
-experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2 and B2 runs),
+experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2, B2 and B5 runs),
                     sleb_v0/ (Phase 3 runs)
 formal/             Lean 4 + Mathlib project for the replay
 docs/               rls.md, hmtt.md, design/, research/
@@ -96,8 +96,8 @@ What the repository measures:
 - **RLS-Hard baselines.** Four classical baselines together solve tier A 0.12, B 0.06, C 0.44,
   D 0.60 and E 1.00 of items at a 20 s cap, with no wrong verdict in 1,536 attempts. A
   lemma-aware baseline then solves every affine and product item (24/24 per family). Sums,
-  quadratic substitutions and projective images looked hard until a probe on 2026-12-27 that
-  enumerates a lemma's maps one variable at a time solved every one of them, each in under 0.2 s
+  quadratic substitutions and projective images looked hard until 2026-12-27, when a baseline that
+  enumerates a lemma's maps one variable at a time solved every one of them, each in under 0.1 s
   ([experiments/rls_hard](experiments/rls_hard/README.md)).
 - **The first learner failed.** A 15.3M-parameter model trained from scratch by imitation solved 6
   of 145 one-lemma items at 64 checks. The rule fixed beforehand asked for 15, and a fixed list of

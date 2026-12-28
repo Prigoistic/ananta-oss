@@ -5,38 +5,38 @@
   "A.proj": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.021,
-   "max_seconds": 0.143
+   "median_seconds": 0.009,
+   "max_seconds": 0.051
   },
   "A.affine": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.006,
-   "max_seconds": 0.045
+   "median_seconds": 0.004,
+   "max_seconds": 0.018
   },
   "B.sum": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.029,
-   "max_seconds": 0.112
+   "median_seconds": 0.013,
+   "max_seconds": 0.047
   },
   "B.substitution": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.017,
-   "max_seconds": 0.098
+   "median_seconds": 0.01,
+   "max_seconds": 0.084
   },
   "C.robinson_proj": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.037,
-   "max_seconds": 0.184
+   "median_seconds": 0.014,
+   "max_seconds": 0.059
   },
   "C.robinson_affine": {
    "items": 24,
    "proved": 24,
-   "median_seconds": 0.01,
-   "max_seconds": 0.045
+   "median_seconds": 0.006,
+   "max_seconds": 0.02
   }
  },
  "gate_items": 145,

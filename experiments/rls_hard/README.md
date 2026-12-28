@@ -8,7 +8,7 @@ judged every answer.
 
 Python 3.12 with the pinned solver stack: `pip install -e '.[baselines]'`. The runs name their four
 baselines, because `run` defaults to every registered baseline, which now includes B2's `lemma`
-and `lemma_all`.
+and `lemma_all` and B5's `slices` and `slices_all`.
 
 ```bash
 OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
@@ -108,12 +108,16 @@ baselines at the cap, these stayed unsolved: B.sum 2/24, B.substitution 1/24, an
 heights 2–3 (A.proj 0/12, C.robinson_proj 0/14).
 
 **Corrected on 2026-12-27: those are not hard either** [measured,
-[`slice_probe.json`](slice_probe.json)]. With all variables but one set to zero, a goal and its lemma
-application still agree, so small integer maps can be enumerated one variable at a time.
-[`slice_probe.py`](slice_probe.py) does that, told nothing about the family, and the kernel proves
-its answer on every item: 24/24 in each of A.proj, A.affine, B.sum, B.substitution,
-C.robinson_proj and C.robinson_affine, each in under 0.2 s. It is a probe, not yet a baseline in the
-harness. No family of tiers A to C is now known to separate a learner from classical search.
+[`slice_baseline/README.md`](slice_baseline/README.md)]. With all variables but one set to zero, a
+goal and its lemma application still agree, so small integer maps can be enumerated one variable at
+a time. B5 does that, told nothing about the family, and the kernel proves every answer:
+- Citing only the training lemmas, it solves A.proj, A.affine, B.sum and B.substitution, 24/24 each.
+- With the Robinson lemma added, it also solves C.robinson_proj and C.robinson_affine, 24/24 each.
+- In 768 attempts there was no wrong verdict, and no solve took longer than 58 ms.
+
+Over all eight baselines at the cap, only the D.rational_weights (0.29) and D.real_zeros (0.50)
+traps stay open. No family of tiers A to C is now known to separate a learner from classical search
+with the same lemmas.
 
 **2. Not yet replayed in Lean.** The design requires Python and Lean to agree on every item, and
 no item has been replayed. The splits also do not yet hold out multiplier degrees.
@@ -141,3 +145,8 @@ per family, the 21 with at most 3 variables.
 
 **`lemma_factor_probe.py` → `lemma_factor_probe.json`.** The factorization test of caveat 1, on
 seeds 0–2.
+
+**`slice_probe.py` → `slice_probe.json`.** What checked slices leave for a policy to learn, on the
+145 S1 gate items. Its solves come from B5's `slices_all`.
+- A policy that never reads the goal solves at most 69 at 64 checks, and at most 2 at 8.
+- One that reads each slice perfectly solves 143 at 8.

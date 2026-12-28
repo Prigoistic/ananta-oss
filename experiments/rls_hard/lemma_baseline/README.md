@@ -144,8 +144,9 @@ For the learner [inferred]:
 - C.robinson_affine separates them only through the library, by testing whether the learner can
   discover the Robinson lemma.
 
-Unsolved by the portfolio with the training library, at the cap over seeds 0–2 (on 2026-12-27 an
-[enumeration by slices](../README.md) solved all but the D traps, in under 0.2 s an item):
+Unsolved by the portfolio with the training library, at the cap over seeds 0–2 (on 2026-12-27
+[B5](../slice_baseline/README.md), an enumeration by slices, solved all but the D traps, the
+C.robinson images only with Robinson's lemma):
 - B.sum 0.08, B.substitution 0.04 and C.robinson_affine 0;
 - projective images above height 0: A.proj 1/18, and C.robinson_proj 0/14 at heights 2–3;
 - the D traps: D.rational_weights 0.29 and D.real_zeros 0.50.

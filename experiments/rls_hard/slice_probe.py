@@ -1,12 +1,10 @@
-"""Can enumeration recover an item's lemma maps one variable at a time, and what would that
-leave for a policy to learn?
+"""What do checked slices leave for a policy to learn?
 
-An application of a lemma f to maps m proves p when p = f(m). Setting variables to zero keeps the
-identity, so a map's constant and its coefficient of one variable can be tested on that variable's
-axis alone, before the other coefficients are known. Three measurements rest on that:
+The registered baseline `slices_all` (src/ananta/baselines/slices.py) recovers an item's lemma maps
+one variable at a time, because a goal and its lemma application still agree where the other
+variables are zero. Three measurements rest on that:
 
-    solve    enumerate small integer maps slice by slice on the committed items of the six families
-             that apply a lemma directly. The kernel proves every answer.
+    solve    the baseline on the committed items of the six families that apply a lemma directly.
     blind    how many S1 gate items a policy that never reads the goal could solve with such checks.
              An upper bound: it knows the item's size, plays the likeliest slices first and never
              follows a wrong one.
@@ -23,31 +21,23 @@ import json
 import platform
 import random
 import statistics
-import time
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
-from fractions import Fraction
 from pathlib import Path
 
 import numpy as np
 
+from ananta.baselines import BASELINES, Budget, attempt
+from ananta.baselines.slices import AXIS, values
 from ananta.domains import sos
-from ananta.rls import VERSION, check_request
 from ananta.rls.statement import statement
 from ananta.sleb import scored
-from ananta.sleb.actions import Step, Use, UseCancel, evidence, replay
-from ananta.sleb.library import standard
 
 FAMILIES = ("A.proj", "A.affine", "B.sum", "B.substitution", "C.robinson_proj",
             "C.robinson_affine")
 SEEDS = (0, 1, 2)
 PER_FAMILY = 8
 CAP = 20.0
-HEIGHTS = (1, 2, 3)
-# (homogeneous lemma, quadratic maps, number of images), tried in this order for every item.
-SHAPES = ((False, False, 1), (False, True, 1), (True, False, 1), (False, False, 2),
-          (False, False, 3))
-AXIS = np.arange(-4, 5)
 BUDGETS = (2, 3, 4, 8, 16, 32, 64)
 BLIND_DRAWS = 30_000
 READER_RUNS = 10
@@ -64,121 +54,11 @@ def reordered(target, order) -> dict:
     return {tuple(power[i] for i in order): value for power, value in target.items()}
 
 
-def values(poly, points) -> np.ndarray:
-    return sum(int(c) * np.prod(points ** np.array(power), axis=1) for power, c in poly.items())
-
-
-def form_values(form, maps) -> np.ndarray:
-    return sum(int(c) * maps[0] ** i * maps[1] ** j * maps[2] ** k
-               for (i, j, k), c in form.items())
-
-
-def slices(arity: int, quadratic: bool):
-    """(the map monomials a slice adds, the variables it leaves free), constants first."""
-    def monomial(*places):
-        return tuple(places.count(i) for i in range(arity))
-    square = (lambda i: (i, i)) if quadratic else (lambda i: (i,))
-    yield [monomial(), monomial(*square(0))], [0]
-    for i in range(1, arity):
-        yield [monomial(*square(i))], [i] if quadratic else list(range(i + 1))
-        if quadratic:
-            for j in range(i):
-                yield [monomial(i, j)], list(range(i + 1)) if j == i - 1 else [j, i]
-
-
-def search(target, arity, forms, homogeneous, quadratic, height, deadline):
-    """Maps with coefficients up to `height` whose images under `forms` sum to `target` on every
-    slice, or None. All arithmetic is modulo 2^64, so a true answer is never lost; a false one
-    is left for the kernel to refuse."""
-    rng = np.random.default_rng(0)
-    size = 3 if homogeneous else 2
-    plan = []
-    for monomials, free in slices(arity, quadratic):
-        points = np.zeros((24 if len(free) == 1 else 48, arity), dtype=np.int64)
-        for i in free:
-            points[:, i] = rng.integers(-3, 4, len(points))
-        if len(free) == 1:
-            points[:, free[0]] = np.resize(AXIS, len(points))
-        weights = rng.integers(1, 2**62, len(points), dtype=np.int64)
-        grid = itertools.product(range(-height, height + 1), repeat=len(monomials) * size)
-        options = np.array(list(grid), dtype=np.int64).reshape(-1, size, len(monomials))
-        if len(monomials) == 2:  # every form is even, so each map's sign is free once
-            lead = np.where(options[:, :, 1] != 0, options[:, :, 1], options[:, :, 0])
-            options = options[(lead >= 0).all(axis=1)]
-        basis = np.stack([np.prod(points ** np.array(m), axis=1) for m in monomials])
-        plan.append((monomials, points, weights, (values(target, points) * weights).sum(),
-                     options, options @ basis))
-
-    def fill(at, images):
-        if time.monotonic() > deadline:
-            raise TimeoutError
-        if at == len(plan):
-            yield images
-            return
-        monomials, points, weights, want, options, moves = plan[at]
-        sums = []
-        for form, image in zip(forms, images, strict=True):
-            maps = moves + sum((c[:, None] * np.prod(points ** np.array(m), axis=1)
-                                for m, c in image.items()), np.zeros((size, 1), dtype=np.int64))
-            rows = [maps[:, i] for i in range(size)] + [np.ones_like(maps[:, 0])] * (3 - size)
-            sums.append((form_values(form, rows) * weights).sum(axis=1))
-        order = np.argsort(sums[-1])
-        ranked = sums[-1][order]
-        shape = tuple(len(s) for s in sums[:-1])
-        need = want - sum(np.ix_(*sums[:-1]), np.int64(0)).ravel() if shape else np.array([want])
-        low, high = np.searchsorted(ranked, need), np.searchsorted(ranked, need, "right")
-        for head in np.flatnonzero(high > low):
-            for tail in order[low[head]:high[head]]:
-                picks = (*np.unravel_index(head, shape), tail) if shape else (tail,)
-                yield from fill(at + 1, [image | {m: options[p, :, i]
-                                                  for i, m in enumerate(monomials)}
-                                         for image, p in zip(images, picks, strict=True)])
-
-    return next(fill(0, [{} for _ in forms]), None)
-
-
-def proved(claim, order, names, images, homogeneous) -> bool:
-    """Whether the kernel proves `claim` by the found maps, through SLEB's own actions."""
-    library = standard()
-    actions = []
-    for name, image in zip(names, images, strict=True):
-        maps = tuple({tuple(m[order.index(i)] for i in range(len(order))): Fraction(int(c[k]))
-                      for m, c in image.items() if c[k]} for k in range(3 if homogeneous else 2))
-        pair = sos.BASES[name]
-        slot = library.slot((pair.multiplied if homogeneous else pair.affine).id)
-        actions.append((UseCancel if homogeneous else Use)(slot, maps))
-    steps = replay(claim, actions, library)
-    if len(steps) < len(actions) or not (isinstance(steps[-1], Step) and steps[-1].closed):
-        return False
-    result = check_request({"version": VERSION, "problem": claim.record(),
-                            "evidence": evidence(steps, library)})
-    return result["verdict"] == "PROVED"
-
-
-def attempt(problem: dict) -> tuple[bool, float]:
-    """Whether the enumeration proves the problem, told nothing about its family, and its time."""
-    claim, start = statement(problem), time.monotonic()
-    arity = len(claim.variables)
-    order = richest_first(claim.target, arity)
-    target = reordered(claim.target, order)
-    try:
-        for height in HEIGHTS:
-            for homogeneous, quadratic, count in SHAPES:
-                for names in itertools.combinations_with_replacement(sos.FORMS, count):
-                    images = search(target, arity, [sos.FORMS[n] for n in names], homogeneous,
-                                    quadratic, height, start + CAP)
-                    if images and proved(claim, order, names, images, homogeneous):
-                        return True, time.monotonic() - start
-    except TimeoutError:
-        pass
-    return False, time.monotonic() - start
-
-
 def solve(family: str) -> dict:
-    tries = [attempt(item.problem) for seed in SEEDS
+    tries = [attempt(BASELINES["slices_all"], item.problem, Budget(CAP)) for seed in SEEDS
              for item in sos.generate(seed, PER_FAMILY, [family])]
-    times = [seconds for _, seconds in tries]
-    return {"items": len(tries), "proved": sum(ok for ok, _ in tries),
+    times = [t.seconds for t in tries]
+    return {"items": len(tries), "proved": sum(t.verdict == "PROVED" for t in tries),
             "median_seconds": round(statistics.median(times), 3),
             "max_seconds": round(max(times), 3)}
 
@@ -231,7 +111,7 @@ def reader() -> dict:
     solved, fits = Counter(), []
 
     def image(form, one, two):
-        return form_values(form, [one, two, np.ones_like(one)])
+        return values(form, np.stack([one, two, np.ones_like(one)], axis=-1))
 
     for item in gate():
         claim = statement(item.problem)

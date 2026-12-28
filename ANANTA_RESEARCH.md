@@ -511,3 +511,21 @@ After the fixes, both dead-check paths close and are proved. The reviewer's fuzz
 **Ontology.** An audit found that no code outside its own tests uses the ontology store, and that S1's lemmas came from a fixed list. So S1 says nothing for or against ontologies in the reasoning loop.
 
 **Decision, pending the lead.** The [redesign](docs/design/2026-12-27-phase3-redesign.md) makes a typed rule turn each goal into obligations that the model sees and the checker tests, reads lemmas from the store, and compares the model with a copy that takes the same steps without seeing the obligations. C5 leaves Phase 3 until a benchmark exists that enumeration does not solve.
+
+### 27 December 2026 · Redesign R0: enumeration by slices is a registered baseline
+
+**What was built** [measured; [record](experiments/rls_hard/slice_baseline/README.md)]. The search inside the slice probe is now two baselines: `slices`, which may cite only the training lemmas, and `slices_all`, which adds Robinson's. The harness ran both on the Phase 2 items of 12 families (E.broken only tests the kernel), seeds 0–2, at the 20 s cap. The probe keeps its bounds for a policy, which did not change, and takes its solves from the baseline.
+
+| Result | Value |
+| --- | --- |
+| `slices_all` on the six families that only apply lemmas | 144 of 144 |
+| `slices` on the four of them that need only the training lemmas | 96 of 96 |
+| Wrong verdicts | 0 in 768 attempts |
+| Slowest solve, slowest attempt | 58 ms, 1.3 s |
+| All eight baselines together at the cap | 1.00 on every family except D.rational_weights (0.29) and D.real_zeros (0.50) |
+
+**What it says.** Given the lemmas, nothing in tiers A to C is hard for classical search. With the training library only, C.robinson_affine stays at 0 and C.robinson_proj at 0.33, so these two test whether a learner can find a lemma. The search's shapes and height limit are the generator's own, so the result measures the benchmark, not the method's reach.
+
+**Independent review.** It reran all 288 items with the same verdicts, and found no wrong answer and no match lost, against its own enumeration of about 25,600 small goals and 8,133 random ones. The record had overstated the reach: projective maps that vanish together, some slow goals inside the shapes, and quadratic maps with a linear term all end without an answer, and it now says so. Of 75 planted bugs the first tests missed 22; the tests now miss 3, all of which leave the answers as they are.
+
+**Effect.** The harness now runs B5 by default, so any new family is measured against it too.

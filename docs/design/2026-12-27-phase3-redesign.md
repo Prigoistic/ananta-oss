@@ -30,12 +30,12 @@ It also **withdraws a claim**. The problem families that Phase 3 was meant to wi
 
 | Family | Best of the six earlier baselines | Enumeration by slices | Slowest item |
 |---|---|---|---|
-| A.proj, all heights | 7 of 24 | 24 of 24 | 0.14 s |
-| A.affine | 24 of 24 | 24 of 24 | 0.05 s |
-| B.sum | 2 of 24 | 24 of 24 | 0.11 s |
-| B.substitution | 1 of 24 | 24 of 24 | 0.10 s |
-| C.robinson_proj, all heights | 8 of 24 | 24 of 24 | 0.18 s |
-| C.robinson_affine | 24 of 24, with Robinson's lemma | 24 of 24 | 0.05 s |
+| A.proj, all heights | 7 of 24 | 24 of 24 | 0.05 s |
+| A.affine | 24 of 24 | 24 of 24 | 0.02 s |
+| B.sum | 2 of 24 | 24 of 24 | 0.05 s |
+| B.substitution | 1 of 24 | 24 of 24 | 0.08 s |
+| C.robinson_proj, all heights | 8 of 24 | 24 of 24 | 0.06 s |
+| C.robinson_affine | 24 of 24, with Robinson's lemma | 24 of 24 | 0.02 s |
 
 The old gate asked SLEB to beat the classical portfolio on C.robinson_proj or on B.sum at 4 variables. With this solver in the portfolio, no model can pass it. The old design named this risk as B5. **So this plan makes no claim against classical methods (C5).** That needs a harder benchmark (§9).
 
