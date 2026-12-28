@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-28 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan waits for the lead. It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-29 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan waits for the lead. It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 were merged on 2026-12-29). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -115,23 +115,27 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 
 Conventional Commits for every commit and PR title. One topic branch per logical change, cut from
 `origin/master`, each in its own worktree under `../ananta-worktrees/`. PRs merge only after the
-lead approves.
+lead approves. A merged branch is deleted at once, with its worktree and its remote copy.
+
+On 2026-12-29 the stack was merged into `master` in its order, one merge commit each, after every
+suite passed on its tip: #11, #12, #20, #23, #24, #25, #26, #27, #28, #29, #30. After each merge
+`master` held exactly the files that were tested. The table lists what each one brought.
 
 On 2026-12-22 the eight stacked PRs were merged into one branch in their recorded order
 (#3, #6, #5, #8, #10, #7, #9, #4), one merge commit each, and the repository restructure was built
 on top. That branch is PR #11. PRs #3–#10 are closed as superseded, and every commit they held is
 in the history of #11.
 
-| Branch | Base | Worktree | Contents | PR |
-|---|---|---|---|---|
-| `feat/lemma-matching-runs` | `feat/lemma-matching` | `ananta-worktrees/lemma-matching-runs` | Lemma matching L1: the runs of seed 0, their verdict and whether the arms read a lemma | #30 |
-| `feat/lemma-matching` | `docs/lemma-matching-plan` | `ananta-worktrees/lemma-matching` | Lemma matching L0: the question, its stream, its scoring, the runner and the verdict | #29 |
-| `docs/lemma-matching-plan` | `feat/sleb-v1-runs` | `ananta-worktrees/lemma-matching-plan` | The lemma matching plan for approval, with the axis probe it rests on | #28 |
-| `feat/sleb-v1-runs` | `feat/sleb-steps` | `ananta-worktrees/sleb-v1-runs` | Redesign R3: the runs of seed 0, their verdict and what the arms read | #27 |
-| `feat/sleb-steps` | `feat/rls-rules` | `ananta-worktrees/sleb-steps` | Redesign R2: small steps with obligations, their search, the stream of arms T, H and F, frozen sets K and N, the runner and the verdict on G1 to G3 | #26 |
-| `feat/rls-rules` | `feat/slice-baseline` | `ananta-worktrees/rls-rules` | Redesign R1: typed rules, obligations and diagnostics; rules in the store; the committed lemma log, read by SLEB's scoring | #25 |
-| `feat/slice-baseline` | `docs/phase3-redesign` | `ananta-worktrees/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family but the kernel's own controls | #24 |
-| `docs/phase3-redesign` | `feat/sleb-s1` | `ananta-worktrees/phase3-redesign` | Phase 3 redesign for approval, with the slice probe it rests on | #23 |
-| `feat/sleb-s1` | `feat/sleb-s0` | `ananta-worktrees/sleb-s1` | Phase 3 S1: training stream, blind control, search, model, training loop, the registered run and its result | #20 |
-| `feat/sleb-s0` | `refactor/repo-structure` | `ananta-worktrees/sleb-s0` | Phase 3 S0: action language, library, tokens, certificate paths and the S0 run | #12 |
-| `refactor/repo-structure` | `master` | `ananta-worktrees/repo-restructure` | PRs #3–#10; one installable `ananta` package; tests per package; one CI workflow plus Lean replay; README and reference docs rewritten; LoRA pipeline and HMTT v1 material archived | #11 |
+| PR | Branch, deleted | Contents |
+|---|---|---|
+| #30 | `feat/lemma-matching-runs` | Lemma matching L1: the runs of seed 0, their verdict and whether the arms read a lemma |
+| #29 | `feat/lemma-matching` | Lemma matching L0: the question, its stream, its scoring, the runner and the verdict |
+| #28 | `docs/lemma-matching-plan` | The lemma matching plan for approval, with the axis probe it rests on |
+| #27 | `feat/sleb-v1-runs` | Redesign R3: the runs of seed 0, their verdict and what the arms read |
+| #26 | `feat/sleb-steps` | Redesign R2: small steps with obligations, their search, the stream of arms T, H and F, frozen sets K and N, the runner and the verdict on G1 to G3 |
+| #25 | `feat/rls-rules` | Redesign R1: typed rules, obligations and diagnostics; rules in the store; the committed lemma log, read by SLEB's scoring |
+| #24 | `feat/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family but the kernel's own controls |
+| #23 | `docs/phase3-redesign` | Phase 3 redesign for approval, with the slice probe it rests on |
+| #20 | `feat/sleb-s1` | Phase 3 S1: training stream, blind control, search, model, training loop, the registered run and its result |
+| #12 | `feat/sleb-s0` | Phase 3 S0: action language, library, tokens, certificate paths and the S0 run |
+| #11 | `refactor/repo-structure` | PRs #3–#10; one installable `ananta` package; tests per package; one CI workflow plus Lean replay; README and reference docs rewritten; LoRA pipeline and HMTT v1 material archived |
