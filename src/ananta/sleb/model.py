@@ -176,7 +176,11 @@ def proposer(model: Model, temperature: float = 1.0, generator: torch.Generator 
     at `temperature`, over the whole vocabulary. An action ends at its [END], or after
     ACTION_ROOM tokens without one. A seeded `generator` fixes the draws.
 
-    Sampling builds no gradients and leaves the model in the mode it found it in."""
+    Sampling builds no gradients and leaves the model in the mode it found it in. Raises
+    ValueError unless the temperature is above zero."""
+    if not temperature > 0:
+        raise ValueError(f"a temperature must be above zero, not {temperature}")
+
     def propose(state: list[str], count: int) -> list[list[str]]:
         training = model.training
         model.eval()

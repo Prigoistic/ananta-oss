@@ -243,7 +243,10 @@ def _cut(tokens: list[str], room: int) -> list[str]:
 
 
 def encode_problem(library: Library, goal: Polynomial, arity: int) -> list[str]:
-    """`[LIB] lemmas [GOAL] goal`, which every state and transcript starts with."""
+    """`[LIB] lemmas [GOAL] goal`, which every state and transcript starts with. Raises Overflow
+    for a goal of more variables than the vocabulary names."""
+    if arity > len(GOAL_VARIABLES):
+        raise Overflow(f"the goal has {arity} variables and {len(GOAL_VARIABLES)} have names")
     tokens = ["[LIB]"]
     for slot, lemma in enumerate(library.entries):
         tokens += [SLOTS[slot], *lemma.variables, ":",

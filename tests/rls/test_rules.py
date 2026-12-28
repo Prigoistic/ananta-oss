@@ -143,6 +143,14 @@ class Judging(unittest.TestCase):
         with self.assertRaises(LimitExceeded):
             judge(step[0], {(2,): Fraction(1, 3**1000)})
 
+    def test_an_image_over_other_variables_is_refused_even_where_the_goal_vanishes(self):
+        only_mixed = Statement(NAMES[:2], {(1, 1): Fraction(1)})
+        for step in obligations(APPLY_LEMMA, only_mixed):
+            for obligation in step:
+                for arity in (1, 3):
+                    with self.subTest(obligation.kind, arity=arity), self.assertRaises(ValueError):
+                        judge(obligation, {(0,) * arity: Fraction(1)})
+
     def test_terms_off_the_face_are_not_held_against_a_partial_fill(self):
         statement = goal([line(1, 0, 1), line(2, -1, 0)], 2)
         axis, face = obligations(APPLY_LEMMA, statement)[0]

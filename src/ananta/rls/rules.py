@@ -82,13 +82,14 @@ class Obligation:
     """Where the variables outside `free` are zero, what is left of the goal must be nonnegative.
 
     An `axis` frees only the variable being filled, a `face` every variable filled so far.
-    `shown` is the goal there.
+    `shown` is the goal there, over all `arity` variables of the goal.
     """
 
     rule: str
     goal: str
     kind: str
     free: tuple[int, ...]
+    arity: int
     shown: Polynomial
 
 
@@ -138,7 +139,7 @@ def obligations(rule: Rule, goal: Statement) -> list[tuple[Obligation, ...]]:
     for place, variable in enumerate(turn):
         free = {"axis": (variable,), "face": tuple(sorted(turn[:place + 1]))}
         steps.append(tuple(Obligation(rule.id, identifier, kind, free[kind],
-                                      _restrict(goal.target, free[kind]))
+                                      len(turn), _restrict(goal.target, free[kind]))
                            for kind in rule.obligations))
     return steps
 
@@ -146,11 +147,14 @@ def obligations(rule: Rule, goal: Statement) -> list[tuple[Obligation, ...]]:
 def judge(obligation: Obligation, image: Polynomial) -> Diagnostic:
     """Judge a fill by `image`, which is f(m) for the maps m as filled so far. For a multiplied
     lemma f is the base form, not the lemma. Raises LimitExceeded when the residual is too large
-    for the kernel's arithmetic."""
+    for the kernel's arithmetic, and ValueError for an image that is not over the goal's
+    variables."""
+    if any(len(power) != obligation.arity for power in image):
+        raise ValueError(f"the image must be over the goal's {obligation.arity} variables")
     residual = add(obligation.shown, scale(_restrict(image, obligation.free), Fraction(-1)))
     if not residual:
         return Diagnostic("met", obligation, residual)
-    for probe in probes(len(next(iter(residual))), PROBES):
+    for probe in probes(obligation.arity, PROBES):
         point = tuple(x if i in obligation.free else Fraction(0) for i, x in enumerate(probe))
         if negative(residual, point):
             return Diagnostic("dead", obligation, residual, point)

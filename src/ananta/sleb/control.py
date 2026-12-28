@@ -11,6 +11,7 @@ state alone, so it cannot carry an answer from one sample to the next.
 """
 
 import itertools
+import math
 from collections import defaultdict
 from fractions import Fraction
 from functools import cache
@@ -75,7 +76,7 @@ def tail(chances: list[float], above: float) -> float:
     for chance in chances:
         counts = [(counts[k] if k < len(counts) else 0.0) * (1 - chance)
                   + (counts[k - 1] * chance if k else 0.0) for k in range(len(counts) + 1)]
-    return sum(share for solved, share in enumerate(counts) if solved > above)
+    return math.fsum(share for solved, share in enumerate(counts) if solved > above)
 
 
 def table(items) -> dict:
@@ -102,7 +103,7 @@ def table(items) -> dict:
     most = scored.BUDGETS[-1]
     return {"groups": groups,
             "gate": {"items": len(gate),
-                     "expected_rate": {str(budget): sum(chance[budget] for _, chance in gate)
+                     "expected_rate": {str(budget): math.fsum(chance[budget] for _, chance in gate)
                                        / len(gate) for budget in scored.BUDGETS if gate},
                      "solved": _within([at for at, _ in gate]),
                      "threshold": scored.THRESHOLD,

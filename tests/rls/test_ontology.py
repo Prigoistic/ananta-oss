@@ -476,6 +476,20 @@ class Persistence(unittest.TestCase):
                 with self.subTest(key, id=identifier), self.assertRaises(Tampered):
                     Store(self.path, replay=Replay())
 
+    def test_a_line_that_cannot_be_read_is_tampering_and_names_the_line(self):
+        store = Store(self.path, replay=Replay())
+        store.add(Status.CONJECTURE, AMGM, {}, source=Source.MODEL, round=0)
+        (first,) = self.lines()
+        entry = json.loads(first)["entry"]
+        odd = {f"dependencies {value}": json.dumps(
+                   {"id": "0" * 64, "entry": entry | {"dependencies": value}, "head": "0" * 64})
+               .encode() for value in ([1, "a"], [{}], [[]], [None])}
+        for name, line in {**odd, "not UTF-8": b'{"id": "\xff"}', "too deep": b"[" * 200_000,
+                           "cut short": first.encode()[:-5]}.items():
+            self.path.write_bytes(first.encode() + b"\n" + line + b"\n")
+            with self.subTest(name), self.assertRaisesRegex(Tampered, "^line 2 of "):
+                Store(self.path, replay=Replay())
+
     def test_an_entry_of_an_unknown_type_is_rejected(self):
         store = Store(self.path, replay=Replay())
         store.add(Status.CONJECTURE, AMGM, {}, source=Source.MODEL, round=0)

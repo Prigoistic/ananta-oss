@@ -492,6 +492,11 @@ class Sampling(unittest.TestCase):
         self.assertEqual(draw(), draw(temperature=1.0))
         self.assertNotEqual(draw(), draw(temperature=0.5))
 
+    def test_a_temperature_that_is_not_above_zero_is_refused(self):
+        for temperature in (0, -1.0, float("nan")):
+            with self.subTest(temperature), self.assertRaises(ValueError):
+                proposer(Model(TINY), temperature=temperature)
+
     def test_a_low_temperature_follows_the_most_likely_token_of_a_full_forward(self):
         model = Model(TINY)
         state = EXAMPLES[1].state
