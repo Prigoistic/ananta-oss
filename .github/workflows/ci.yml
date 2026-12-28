@@ -37,6 +37,8 @@ jobs:
         run: python -m unittest discover -s tests/rls -t . -v
       - name: RLS-Hard generators
         run: python -m unittest discover -s tests/domains -t . -v
+      - name: SLEB action language and tokens
+        run: python -m unittest discover -s tests/sleb -t . -v
 
   baselines:
     runs-on: ubuntu-latest

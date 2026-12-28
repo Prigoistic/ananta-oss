@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-22 |
-| Status | Proposed; needs the project lead's approval before any implementation |
+| Status | Approved by the project lead on 2026-12-22. S0: [implementation plan](2026-12-22-phase3-s0-plan.md) |
 | Parent | [End-to-end design](2026-12-22-ananta-end-to-end-design.md) §6, §7, §10–§12 |
 | Inputs | RLS-Hard Phase 2 results (`experiments/rls_hard/README.md`, PR #7); B2 lemma-aware baseline (`experiments/rls_hard/lemma_baseline/README.md`, PR #9) |
 
@@ -66,14 +66,15 @@ A state is one open goal: a polynomial p over x0…x(n−1), together with the f
 | Action | Arguments | Effect | Kernel rules | Families it serves |
 |---|---|---|---|---|
 | `use` | lemma id; one polynomial per lemma variable | Subgoal r = p − lemma∘map; closes when r = 0. B.sum needs two or three in sequence | `lemma`, `add` | A.affine, B.sum, B.substitution, C.robinson_affine |
-| `use_cancel` | multiplied-lemma id; a map whose squared norm is the multiplier | Closes when ‖map‖²·p = lemma∘map | `cancel`, `lemma`, weighted squares for the multiplier | A.proj, C.robinson_proj |
+| `use_cancel` | multiplied-lemma id; a map whose squared norm is the multiplier | Subgoal r = p − f∘map, where the lemma states (u² + v² + w²)·f; closes when r = 0, which is when ‖map‖²·p = lemma∘map. The action code computes the multiplier's certificate | `cancel`, `lemma`, `add`, weighted squares for the multiplier | A.proj, C.robinson_proj |
 | `divide` | weight-1 factor 1 + Σ squares; p = m·q exactly | Subgoal q | `mul`, `add`, `sq` | B.product |
 
 - **Cost and diagnostics.** Each application costs one unit of checker budget. It returns a typed diagnostic:
   - `closed`;
-  - `residual`, with the exact residual and a probe flag when the residual is negative at a probe point, which makes the branch dead;
+  - `residual`, with the exact residual and a probe flag when the residual is negative at a probe point, which makes the branch dead. A probe value past the kernel's 2,048-bit arithmetic limit decides nothing;
   - `invalid`, with the rule and the reason.
-- **Final check.** The assembled proof goes to the kernel once more, and only that verdict counts, as in Phase 2's `attempt()`.
+- **Step check.** The kernel's own parser and rules conclude each step's node on a fresh kernel budget. A node the kernel could not read or afford is `invalid` with code `limit`, before any search builds on it.
+- **Final check.** A step that closes the goal stands only when the kernel proves the whole assembled path, as in Phase 2's `attempt()`, and only that verdict counts. This check also enforces the limits no single step sees: one budget of term products, 2,048 nodes and depth 32 per proof. A path that breaks one ends in `limit`.
 - **Out of scope for v0.** Squares, Gram closing and refutation are not actions here. SLEB v0 scores 0 on D, E and C.planted_sparse, and the results say so. These tiers are not targets.
 
 ## 4. Representation
@@ -86,9 +87,11 @@ A fixed vocabulary of about 64 tokens:
 
 A parallel structured channel gives each token its type, term index and digit position from the right, as in end-to-end §8. This is the RLS half of the HMTT v2 contract. HMTT's BPE and region routing are left out, because RLS-Hard inputs contain no prose or code.
 
-- **Lengths** [measured on seeds 0–2]:
-  - Targets are 59–402 tokens at the family median and at most 1,231.
-  - The six lemma statements, including Robinson's, take 17–48 tokens each.
+- **Numbers** are written least significant digit first. A digit's place value is then its offset in its number, so the channel is known for generated tokens too.
+- **Lengths** [measured in S0, seeds 0–2 and 1000–1009, 104 items per family; [result](../../experiments/sleb_v0/README.md)]:
+  - The six lemma statements take 25–80 tokens each, and the library takes 361.
+  - A first state, library included, takes 522–862 tokens at the family median and at most 1,839. An action takes at most 28 of the 64 tokens it may use. The decoder refuses a longer one, and any spelling other than the one the encoder writes, so each action has one spelling.
+  - A later state that also shows its residual under `[DIAG]` can hit the cap: 24 of B.sum's 130 later states were cut. That residual is already the goal, so S2 decides what `[DIAG]` shows.
 - **Layout.** `[LIB] lemmas [GOAL] p [DIAG] last diagnostic [ACT] action`, with a 2,048-token context.
 - **Long residuals.** A residual over 512 tokens is cut to its top-degree part, with a truncation marker.
 
@@ -155,7 +158,7 @@ It trains on its proved samples. This is end-to-end §10's C1 control at v0 scal
 |---|---|
 | Training | At about 14M parameters, roughly 15–20k tok/s, from the measured 19.9k at 11M. That is about 60M tokens/hour |
 | Round 0 | About 40k items × about 500 tokens: 20M tokens per epoch, roughly 20 min per epoch |
-| One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. To be measured in S0 before sizes are fixed |
+| One search round | 5k problems × K = 8 × ≤64 checks. Kernel checks run in a CPU process pool. S0 measured single-threaded costs on v0 certificates. An open step takes 0.75–4.0 ms at the median, depending on machine load; timed back to back on the same steps, it costs what the step code did before the S0 review. A closing step adds the kernel's check of the whole path: 7.9 ms at the median and at most 76 ms at a load average near 21. A wrong `divide` can spend the whole product budget: x0¹² in 8 variables takes 5.2 s before it is refused |
 | One arm, one seed | A few hours; 2 learned arms × 3 seeds fit within about two days of M4 time |
 
 The estimates are inferred from end-to-end §11 and are not yet measured. Rent no GPU unless a model exceeds 50M parameters (lead's decision, 2026-12-22).
@@ -164,7 +167,7 @@ The estimates are inferred from end-to-end §11 and are not yet measured. Rent n
 
 | ID | Deliverable | Refuted / stop if |
 |---|---|---|
-| S0 | Serializer, action language and `apply`. Generator certificates round-trip to action sequences and back to proofs the kernel PROVES, on every train family | Any certificate fails the round trip |
+| S0 | Serializer and action language (`extend`). Generator certificates round-trip to action sequences and back to proofs the kernel PROVES, on every train family | Any certificate fails the round trip |
 | S1 | Model and heads; round-0 imitation; policy-only sampling on held-in validation items (fresh seeds, train-split knobs) | After round 0, policy-only sampling at budget 64 solves ≤ 10% of held-in A.affine validation items, so the representation cannot read maps. Stop and rethink §4–§5 before any search work |
 | S2 | Search with energy, value and diagnostics; expert-iteration rounds; the control arm | — |
 | S3 | Evaluation: 3 seeds, curves, the gate answer recorded in the journal and the planner | — |
