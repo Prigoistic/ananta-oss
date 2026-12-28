@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-28 |
-| Status | **Approved by the project lead on 2026-12-28**, with its pass marks and up to about 4 hours of training |
+| Status | **Stopped on 2026-12-28 by its own rule:** both arms pass M1 and fail M2 and M3 ([result](../../experiments/matching/README.md)). Approved by the project lead the same day, with its pass marks and up to about 4 hours of training |
 | Follows | The [redesign](2026-12-27-phase3-redesign.md), which stopped at R3 ([result](../../experiments/sleb_v1/README.md)) |
 | Evidence | [`axis_probe.py`](../../experiments/sleb_v1/axis_probe.py) and its [record](../../experiments/sleb_v1/axis_probe.json); [error analysis](../../experiments/sleb_v1/errors.json) |
 

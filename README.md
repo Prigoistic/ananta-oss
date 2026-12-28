@@ -9,8 +9,8 @@ proof, and Lean 4 replays the accepted ones independently. Every verdict the mod
 comes from the checker, never from another language model.
 
 The checker, its Lean replay, a benchmark with classical baselines and a lossless tokenizer are
-built and tested. The first learner, trained by imitation, failed its test, and its design is being
-rethought.
+built and tested. The learner has failed every test so far: three designs, trained by imitation, do
+not match a goal to a lemma that they have not memorised.
 
 ## Components
 
@@ -22,7 +22,7 @@ rethought.
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
 | Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and two baselines that apply lemmas, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
-| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Two designs trained; both failed their stop rules ([S1](experiments/sleb_v0/README.md), [small steps](experiments/sleb_v1/README.md)) |
+| SLEB | [`src/ananta/sleb/`](src/ananta/sleb/) | The learner: a small decoder with policy, energy and value heads, trained by expert iteration on kernel verdicts. | Three designs trained; all failed their stop rules ([S1](experiments/sleb_v0/README.md), [small steps](experiments/sleb_v1/README.md), [lemma matching](experiments/matching/README.md)) |
 
 ## Install
 
@@ -106,6 +106,9 @@ What the repository measures:
 - **So did the second.** With the lemma applied in small checked steps, each told what it must
   satisfy, a new model of the same size solved 0 of 145 at 8 checks where 73 were needed. Neither
   model lets the goal decide which lemma it picks ([experiments/sleb_v1](experiments/sleb_v1/README.md)).
+- **Asked for one match alone, small models memorise two lemmas.** Two 3.9M-parameter models write
+  the first step right on 145 of 145 items of the lemmas they trained on most, and on 17 and 14 of
+  144 with a new lemma, where 87 were needed ([experiments/matching](experiments/matching/README.md)).
 
 ## Documentation
 

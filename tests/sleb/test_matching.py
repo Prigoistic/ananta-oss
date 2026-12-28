@@ -141,7 +141,7 @@ class Stream(unittest.TestCase):
     def test_a_banned_lemma_never_appears(self):
         """With one of its own lemmas banned, an item is drawn again with other lemmas."""
         shown = data.goal_key(sos.FORMS["motzkin"])
-        flat = matching._affine(sos.FORMS["motzkin"])
+        flat = matching.affine(sos.FORMS["motzkin"])
         self.assertTrue(any(flat in item.forms for item in drawn()))
         for number in range(40):
             self.assertNotIn(flat, matching.draw(f"test:{number}", BANNED | {shown}).forms)

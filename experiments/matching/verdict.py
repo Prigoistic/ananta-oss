@@ -74,21 +74,25 @@ def follows(runs: dict[str, dict]) -> str:
     return f"arm {arm} passes" if all(later) else f"confirm arm {arm} on seeds 1 and 2"
 
 
+def record(folder: Path) -> dict:
+    """The marks of every finished run under `folder`, the next step, and the scores by lemma."""
+    sets = matching.sets()
+    found = {name: read(folder, name, sets) for name in RUNS
+             if (folder / name / "result.json").exists()}
+    runs = {name: marks for name, (_, _, marks) in found.items()}
+    return {"runs": runs, "next": follows(runs),
+            "by_lemma": {name: by_lemma(arm, rows, sets) for name, (arm, rows, _) in found.items()}}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    sets = matching.sets()
-    found = {name: read(args.runs, name, sets) for name in RUNS
-             if (args.runs / name / "result.json").exists()}
-    runs = {name: marks for name, (_, _, marks) in found.items()}
-    record = {"runs": runs, "next": follows(runs),
-              "by_lemma": {name: by_lemma(arm, rows, sets)
-                           for name, (arm, rows, _) in found.items()}}
-    args.out.write_text(json.dumps(record, indent=1) + "\n")
-    print(json.dumps({"runs": runs, "next": record["next"]}))
+    found = record(args.runs)
+    args.out.write_text(json.dumps(found, indent=1) + "\n")
+    print(json.dumps({"runs": found["runs"], "next": found["next"]}))
 
 
 if __name__ == "__main__":

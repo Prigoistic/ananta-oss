@@ -1,0 +1,118 @@
+{
+ "exploratory": true,
+ "fresh_chunk": 1000,
+ "runs": {
+  "P0": {
+   "tokens": 75002654,
+   "lemmas_shown": 255511,
+   "K": {
+    "items": 145,
+    "met": 145.0,
+    "right_at_zero": 145.0,
+    "named": 145.0,
+    "without_named_lemmas": {
+     "items": 0,
+     "named": 0.0
+    }
+   },
+   "U": {
+    "items": 144,
+    "met": 20.0,
+    "right_at_zero": 35.0,
+    "named": 95.0,
+    "without_named_lemmas": {
+     "items": 144,
+     "named": 95.0
+    }
+   },
+   "named": {
+    "items": 1304,
+    "met": 1304.0,
+    "right_at_zero": 1304.0,
+    "named": 1304.0,
+    "without_named_lemmas": {
+     "items": 0,
+     "named": 0.0
+    }
+   },
+   "synthetic, shown": {
+    "items": 994,
+    "met": 122.0,
+    "right_at_zero": 289.0,
+    "named": 818.0,
+    "without_named_lemmas": {
+     "items": 238,
+     "named": 164.0
+    },
+    "met_with_another_lemma_shown": 56.0
+   },
+   "synthetic, new": {
+    "items": 702,
+    "met": 68.0,
+    "right_at_zero": 197.0,
+    "named": 561.0,
+    "without_named_lemmas": {
+     "items": 176,
+     "named": 109.0
+    },
+    "met_with_another_lemma_shown": 36.0
+   }
+  },
+  "C0": {
+   "tokens": 75000368,
+   "lemmas_shown": 357302,
+   "K": {
+    "items": 145,
+    "met": 145.0,
+    "right_at_zero": 145.0,
+    "named": 145.0,
+    "without_named_lemmas": {
+     "items": 0,
+     "named": 0.0
+    }
+   },
+   "U": {
+    "items": 144,
+    "met": 14.3,
+    "right_at_zero": 41.3,
+    "named": 59.7,
+    "without_named_lemmas": {
+     "items": 144,
+     "named": 59.7
+    }
+   },
+   "named": {
+    "items": 1304,
+    "met": 1302.3,
+    "right_at_zero": 1303.7,
+    "named": 1303.0,
+    "without_named_lemmas": {
+     "items": 0,
+     "named": 0.0
+    }
+   },
+   "synthetic, shown": {
+    "items": 1071,
+    "met": 83.3,
+    "right_at_zero": 303.0,
+    "named": 707.7,
+    "without_named_lemmas": {
+     "items": 263,
+     "named": 106.3
+    },
+    "met_with_another_lemma_shown": 68.0
+   },
+   "synthetic, new": {
+    "items": 625,
+    "met": 59.0,
+    "right_at_zero": 152.3,
+    "named": 414.3,
+    "without_named_lemmas": {
+     "items": 151,
+     "named": 63.7
+    },
+    "met_with_another_lemma_shown": 48.7
+   }
+  }
+ }
+}
