@@ -1,0 +1,67 @@
+{
+ "machine": "arm64",
+ "cap_seconds": 20.0,
+ "solve": {
+  "A.proj": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.021,
+   "max_seconds": 0.143
+  },
+  "A.affine": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.006,
+   "max_seconds": 0.045
+  },
+  "B.sum": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.029,
+   "max_seconds": 0.112
+  },
+  "B.substitution": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.017,
+   "max_seconds": 0.098
+  },
+  "C.robinson_proj": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.037,
+   "max_seconds": 0.184
+  },
+  "C.robinson_affine": {
+   "items": 24,
+   "proved": 24,
+   "median_seconds": 0.01,
+   "max_seconds": 0.045
+  }
+ },
+ "gate_items": 145,
+ "blind_upper_bound": {
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "8": 2,
+  "16": 9,
+  "32": 29,
+  "64": 69
+ },
+ "reader": {
+  "solved": {
+   "2": 45.2,
+   "3": 109.6,
+   "4": 127.0,
+   "8": 142.7,
+   "16": 145.0,
+   "32": 145.0,
+   "64": 145.0
+  },
+  "first_slices_that_fit": {
+   "median": 1,
+   "max": 5
+  }
+ }
+}

@@ -489,3 +489,25 @@ After the fixes, both dead-check paths close and are proved. The reviewer's fuzz
 - The kernel, the data stream and the scoring held: no checker disagreement, no crash, and the verdict recomputes from the committed searches.
 
 **Decision.** Phase 3 stops at S1, as its design says. Design §4 (representation) and §5 (model) are rethought before any search work. Any new attempt gets its own plan and rule, fixed before it trains.
+
+### 27 December 2026 · The Phase 3 targets are not hard, and a redesign around obligations
+
+**Question.** Before S1's successor gets a rule: would small checked steps make the task solvable without any learning?
+
+**Method** [measured; [`slice_probe.py`](experiments/rls_hard/slice_probe.py), [record](experiments/rls_hard/slice_probe.json)]. With all variables but one set to zero, a goal p = f(m) and its lemma application still agree. So small integer maps can be enumerated one variable at a time and tested exactly on each slice. The kernel then proves the whole answer.
+
+| Result | Value |
+| --- | --- |
+| Committed items solved, no family hint, integer maps up to height 3 | 144 of 144: A.proj, A.affine, B.sum, B.substitution, C.robinson_proj, C.robinson_affine |
+| Slowest item | under 0.2 s |
+| S1's 145 gate items at budget 64, slices checked, goal never read (estimated upper bound) | 69 |
+| The same at budget 8 | 2 |
+| A policy that reads each slice perfectly, budget 8 | 143 |
+
+**What this corrects.** The entry on B2 said that B.sum, B.substitution and projective images at heights 2–3 were left for a learner to win. They are not: they were unsolved by the baselines we had, not hard. The Phase 3 gate against the classical portfolio could never have been passed.
+
+**What it says about small steps.** They would have passed S1's 10% rule at budget 64 with no learning at all. A fair rule reads a budget where guessing fails, so the redesign reads budget 8.
+
+**Ontology.** An audit found that no code outside its own tests uses the ontology store, and that S1's lemmas came from a fixed list. So S1 says nothing for or against ontologies in the reasoning loop.
+
+**Decision, pending the lead.** The [redesign](docs/design/2026-12-27-phase3-redesign.md) makes a typed rule turn each goal into obligations that the model sees and the checker tests, reads lemmas from the store, and compares the model with a copy that takes the same steps without seeing the obligations. C5 leaves Phase 3 until a benchmark exists that enumeration does not solve.

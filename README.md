@@ -95,9 +95,10 @@ What the repository measures:
   checkers rejected all 106 tampered copies ([journal](ANANTA_RESEARCH.md)).
 - **RLS-Hard baselines.** Four classical baselines together solve tier A 0.12, B 0.06, C 0.44,
   D 0.60 and E 1.00 of items at a 20 s cap, with no wrong verdict in 1,536 attempts. A
-  lemma-aware baseline then solves every affine and product item (24/24 per family). Projective
-  images above height 0 stay almost unsolved: 1 of 18 in A.proj, and none of C.robinson_proj at
-  heights 2–3 ([experiments/rls_hard](experiments/rls_hard/README.md)).
+  lemma-aware baseline then solves every affine and product item (24/24 per family). Sums,
+  quadratic substitutions and projective images looked hard until a probe on 2026-12-27 that
+  enumerates a lemma's maps one variable at a time solved every one of them, each in under 0.2 s
+  ([experiments/rls_hard](experiments/rls_hard/README.md)).
 - **The first learner failed.** A 15.3M-parameter model trained from scratch by imitation solved 6
   of 145 one-lemma items at 64 checks. The rule fixed beforehand asked for 15, and a fixed list of
   guesses solves 4 ([experiments/sleb_v0](experiments/sleb_v0/README.md)).
@@ -107,7 +108,8 @@ What the repository measures:
 - [Planner](directions.md): open questions, the claims under test and the order of work.
 - [Research journal](ANANTA_RESEARCH.md): decisions and measurements, dated.
 - [End-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md) and the
-  [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md).
+  [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its proposed
+  [redesign](docs/design/2026-12-27-phase3-redesign.md).
 - [Errata](docs/research/errata/): corrections to each paper, kept current with the code.
 - [Paper digests](docs/research/papers/) and [literature surveys](docs/research/literature/).
   The digests are dated snapshots, and their code references predate the 22 December 2026
