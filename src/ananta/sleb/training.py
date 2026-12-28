@@ -154,10 +154,11 @@ class Trainer:
 
 
 def fit(trainer: Trainer, fetch: Callable[[int], list[Example]], validate: Callable[[], dict],
-        out: Path) -> None:
+        out: Path, milestones: frozenset[int] = frozenset()) -> None:
     """Train on the chunks that `fetch` gives by number until the token budget is spent, and save
     the checkpoint under `out`. Each time the run passes a multiple of `validate_every` tokens,
-    `validate` gives an entry for `trainer.validations`. `out/progress.jsonl` is a log to watch a
+    or has trained on as many chunks as one of `milestones` says, `validate` gives an entry for
+    `trainer.validations`. `out/progress.jsonl` is a log to watch a
     run by: a resumed run repeats the entries since its checkpoint there."""
     settings, checkpoint = trainer.settings, out / "checkpoint.pt"
 
@@ -175,7 +176,8 @@ def fit(trainer: Trainer, fetch: Callable[[int], list[Example]], validate: Calla
             before = trainer.tokens
             trainer.train(examples)
             report(trainer.curve[-1])
-            if before // settings.validate_every != trainer.tokens // settings.validate_every:
+            if (before // settings.validate_every != trainer.tokens // settings.validate_every
+                    or trainer.chunk in milestones):
                 trainer.validations.append({"tokens": trainer.tokens, **validate()})
                 report(trainer.validations[-1])
             if before // settings.checkpoint_every != trainer.tokens // settings.checkpoint_every:

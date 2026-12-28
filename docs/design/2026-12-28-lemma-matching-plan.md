@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-28 |
-| Status | **Proposed.** Nothing trains until the project lead approves it |
+| Status | **Approved by the project lead on 2026-12-28**, with its pass marks and up to about 4 hours of training |
 | Follows | The [redesign](2026-12-27-phase3-redesign.md), which stopped at R3 ([result](../../experiments/sleb_v1/README.md)) |
 | Evidence | [`axis_probe.py`](../../experiments/sleb_v1/axis_probe.py) and its [record](../../experiments/sleb_v1/axis_probe.json); [error analysis](../../experiments/sleb_v1/errors.json) |
 
@@ -143,6 +143,16 @@ If that last stop comes, the lead chooses between two ways on: the rule finds th
 
 Each is one pull request that reverts on its own. L0 trains nothing but the tiny test model.
 
+**Settled while building L0, before any run.** The pass marks and the runs are unchanged.
+
+- **In arm P, `none` on the right lemma is a miss for M1 and M2.** P's answer is a slice or `none`, so this is the rule of §5 as written. It is harder on P than on C, which is told the right lemma. Every reading therefore also records the slice that P writes when it is told that the lemma fits (`met_when_told`). That figure decides nothing, but the lead should see it before acting on "stop asking a small model to write maps".
+- **If M3 alone is missed, we stop too.** The table in §7 gives a reason that would then be false, so the verdict names the marks that each arm missed.
+- **K shows its lemmas in a random order,** as U does. With a fixed first order, Motzkin stands before Choi–Lam in two of C's three orders.
+- **Scores are also reported for each lemma.** U has eight lemmas with 18 items each, and M3 allows 14 misses, so one lemma that a model cannot read fails M3.
+- **What passing M2 shows.** A policy that reads the lemma's monomials and only the signs of its coefficients would get 135 of 144 (the reviewer's figure). So a pass means that the model used the new lemma, and not that it read every coefficient.
+- **Resuming is tested on the first run of seed 0,** which is stopped once after its first checkpoint. The pilot is too short to write one before its end.
+- **Two settings differ from S1 beside the padding:** a chunk holds 768 items, and checkpoints come every 5M tokens. Both follow from the shorter rows.
+
 ## 9. What this does not settle
 
 - **The cause of the earlier failures.** The question, the model's size and the number of examples all change at once from T. A pass shows that a match can be learned, not which change did it.
@@ -152,7 +162,7 @@ Each is one pull request that reverts on its own. L0 trains nothing but the tiny
 - **Affine maps only.** Projective maps (A.proj) are left out.
 - **N's items were scored before**, by T, H and F, and its error analysis was read in aggregate. U uses the same items with other choices.
 
-## 10. Decisions for the lead
+## 10. Decisions for the lead, approved on 2026-12-28
 
 1. The two arms and the pass marks in §5.
 2. Up to about 3 hours of training if an arm passes, and up to about 4 if the larger run is needed.

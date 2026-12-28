@@ -164,6 +164,28 @@ def new(view: View) -> list[tuple[sos.Item, Library]]:
     return found
 
 
+def unseen() -> list[tuple[sos.Item, Library]]:
+    """Set U of the lemma matching plan: every item of N with its own lemma and the two other new
+    ones nearest in degree, the draw deciding between equals, in random order. Beside Motzkin's
+    and Choi-Lam's, a policy that knows only those two finds the new lemma by elimination."""
+    drawn = draw()
+    rng = random.Random("ananta.sleb_v1.axis_probe.unseen")
+    cases = []
+    for base, items in drawn:
+        others = [other for other, _ in drawn if other is not base]
+        for item in items:
+            rng.shuffle(others)
+            near = sorted(others, key=lambda other: abs(_degree(other) - _degree(base)))[:2]
+            shown = [base, *near]
+            rng.shuffle(shown)
+            cases.append((item, Library.from_bases(shown)))
+    return cases
+
+
+def _degree(base: sos.Base) -> int:
+    return max(map(sum, statement(base.affine.statement).target))
+
+
 def banned() -> frozenset[str]:
     """The lemmas that training may not show: the `goal_key` of each new lemma's form f(u, v, w),
     which the form keeps whatever its variables are called and whatever their signs."""
