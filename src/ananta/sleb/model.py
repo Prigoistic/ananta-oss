@@ -6,7 +6,6 @@ that imports PyTorch.
 """
 
 import itertools
-from collections.abc import Callable
 from copy import deepcopy
 from dataclasses import dataclass
 
@@ -14,6 +13,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 
+from .rollout import Propose
 from .tokens import (
     ACTION_ROOM,
     CONTEXT,
@@ -145,9 +145,9 @@ class Model(nn.Module):
 
 
 def collate(examples, length: int | None = None) -> Batch:
-    """A batch of examples, each with `tokens`, a state then its action through [END], and
-    `start`, the index of the action's first token. Rows are padded to `length` tokens, or to
-    the longest example when none is given."""
+    """A batch of examples, each with its `tokens` and `spans`, which give the index of every
+    action's first token and the index after its [END]. Rows are padded to `length` tokens, or
+    to the longest example when none is given."""
     if length is None:
         length = max(len(example.tokens) for example in examples)
     tokens = torch.full((len(examples), length), INDEX["[PAD]"])
@@ -157,7 +157,8 @@ def collate(examples, length: int | None = None) -> Batch:
         size = len(example.tokens)
         tokens[row, :size] = torch.tensor([INDEX[token] for token in example.tokens])
         lanes[row, :size] = torch.tensor(channel(example.tokens))
-        targets[row, example.start - 1:size - 1] = tokens[row, example.start:size]
+        for start, end in example.spans:
+            targets[row, start - 1:end - 1] = tokens[row, start:end]
     return Batch(tokens, lanes, targets)
 
 
@@ -170,7 +171,7 @@ def policy_loss(model: Model, batch: Batch) -> Tensor:
 
 
 def proposer(model: Model, temperature: float = 1.0, generator: torch.Generator | None = None
-             ) -> Callable[[list[str], int], list[list[str]]]:
+             ) -> Propose:
     """A `propose(state, count)` that draws `count` actions for a state's tokens from the policy
     at `temperature`, over the whole vocabulary. An action ends at its [END], or after
     ACTION_ROOM tokens without one. A seeded `generator` fixes the draws.

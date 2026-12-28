@@ -4,7 +4,7 @@ import json
 import random
 import tempfile
 import unittest
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -17,27 +17,37 @@ from ananta.sleb import data, imitation, rollout, scored
 from ananta.sleb.actions import replay
 from ananta.sleb.library import standard
 from ananta.sleb.model import Config
-from ananta.sleb.round0 import (
-    Settings,
-    Trainer,
-    batches,
-    padded,
-    rate,
-    rates,
-    run,
-    search,
-    wilson,
-)
+from ananta.sleb.round0 import Settings, rates, run, search, wilson
 from ananta.sleb.tokens import CONTEXT
+from ananta.sleb.training import Trainer, batches, fit, padded, rate, start
 
 TINY = Settings(config=Config(width=32, layers=1, heads=2), tokens=60_000, batch_tokens=4_096,
                 chunk_items=16, warmup_steps=5, budget=4, validation_seeds=(2000,),
                 validation_per_family=24, validate_every=30_000, gate_items_during=2,
                 other_items_at_end=1, checkpoint_every=20_000)
+LOOP = replace(TINY, tokens=4_900, batch_tokens=640, validate_every=2_000, checkpoint_every=1_000)
+RECORD = Path(__file__).parents[2] / "experiments" / "sleb_v0" / "s1_round0.json"
 
 
 def of_length(length):
     return SimpleNamespace(tokens=("0",) * length)
+
+
+def numbered(index):
+    """A chunk of ten rows of 70 tokens, each of which spells the chunk's number and its own."""
+    return [data.Example("", ("[ACT]", *f"{index:034}{row:034}", "[END]")) for row in range(10)]
+
+
+def stream(most):
+    """Gives `numbered` chunks, `most` of them in all, so that no loop over them runs forever."""
+    left = iter(range(most))
+
+    def fetch(index):
+        if next(left, None) is None:
+            raise EOFError(f"the stream ended before chunk {index}")
+        return numbered(index)
+
+    return fetch
 
 
 class Batches(unittest.TestCase):
@@ -79,6 +89,12 @@ class Batches(unittest.TestCase):
         self.assertNotEqual(first, batches(examples, 2_000, 64, random.Random(4)))
 
 
+class Registered(unittest.TestCase):
+    def test_the_defaults_are_the_settings_that_s1_ran_with(self):
+        ran = json.loads(RECORD.read_text())["settings"]
+        self.assertEqual(json.loads(json.dumps(asdict(Settings()))), ran)
+
+
 class Schedule(unittest.TestCase):
     def test_the_rate_warms_up_over_steps_then_decays_over_the_token_budget(self):
         settings = replace(TINY, warmup_steps=10, tokens=1_000)
@@ -115,11 +131,12 @@ class Separation(unittest.TestCase):
     def test_a_run_never_trains_on_a_scored_problem(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.object(
                 data, "chunk", side_effect=data.chunk) as chunk:
-            run(replace(TINY, tokens=1_000), Path(folder), "cpu")
-        validation = scored.validation_items(TINY.validation_seeds, TINY.validation_per_family)
-        self.assertTrue(chunk.call_args_list)
+            run(replace(TINY, tokens=1_000, seed=1), Path(folder), "cpu")
+        withheld = scored.withheld(scored.validation_items(TINY.validation_seeds,
+                                                           TINY.validation_per_family))
+        self.assertEqual(chunk.call_args_list[0].args, (1, 0, TINY.chunk_items, withheld))
         for call in chunk.call_args_list:
-            self.assertEqual(call.args[3], scored.withheld(validation))
+            self.assertEqual(call.args[3], withheld)
 
 
 class Resume(unittest.TestCase):
@@ -183,6 +200,86 @@ class Resume(unittest.TestCase):
         self.assertLess(trainer.tokens, sum(len(example.tokens) for example in examples))
 
 
+class Recipe(unittest.TestCase):
+    """What the settings do to one optimizer step."""
+
+    def test_a_step_takes_the_rate_of_the_schedule_and_a_gradient_within_the_clip(self):
+        settings = replace(LOOP, batch_tokens=TINY.batch_tokens, tokens=2_000, clip=1e-3)
+        trainer = Trainer(settings, "cpu")
+        for index in range(2):
+            before = trainer.step, trainer.tokens
+            trainer.train(numbered(index))
+        self.assertEqual(before, (1, 700))
+        self.assertEqual({group["lr"] for group in trainer.optimizer.param_groups},
+                         {rate(settings, *before)})
+        gradients = [weights.grad.norm() for weights in trainer.model.parameters()
+                     if weights.grad is not None]
+        self.assertAlmostEqual(torch.stack(gradients).norm().item(), settings.clip, places=6)
+
+    def test_weight_decay_falls_on_matrices_and_tables_and_on_no_vector(self):
+        trainer = Trainer(TINY, "cpu")
+        decay = {id(weights): group["weight_decay"] for group in trainer.optimizer.param_groups
+                 for weights in group["params"]}
+        for name, weights in trainer.model.named_parameters():
+            self.assertEqual(decay[id(weights)], TINY.weight_decay if weights.dim() > 1 else 0.0,
+                             name)
+
+    def test_another_seed_starts_from_other_weights(self):
+        first, second = (Trainer(replace(TINY, seed=seed), "cpu").model.token.weight
+                         for seed in (0, 1))
+        self.assertFalse(torch.equal(first, second))
+
+
+class Fit(unittest.TestCase):
+    """The loop over chunks. A chunk of `numbered` holds 700 tokens, so a run of LOOP is seven
+    chunks and passes a multiple of 2,000 in its third and its sixth."""
+
+    def test_a_run_takes_each_chunk_once_in_order_and_validates_where_it_passes_a_multiple(self):
+        trainer = Trainer(LOOP, "cpu")
+        with (tempfile.TemporaryDirectory() as folder, mock.patch.object(
+                Trainer, "train", autospec=True, side_effect=Trainer.train) as train):
+            fit(trainer, stream(20), lambda: {"chunks": trainer.chunk}, Path(folder))
+            lines = (Path(folder) / "progress.jsonl").read_text().splitlines()
+        self.assertEqual([call.args[1] for call in train.call_args_list],
+                         [numbered(index) for index in range(7)])
+        self.assertEqual(trainer.validations, [{"tokens": 2_100, "chunks": 3},
+                                               {"tokens": 4_200, "chunks": 6}])
+        self.assertGreater(trainer.waited, 0)
+        logged = [json.loads(line) for line in lines]
+        self.assertEqual([entry for entry in logged if "loss" in entry], trainer.curve)
+        self.assertEqual([entry for entry in logged if "loss" not in entry], trainer.validations)
+
+    def test_a_run_that_dies_goes_on_from_its_last_checkpoint_to_the_same_end(self):
+        """It dies for want of chunk 4, one chunk after a checkpoint that holds a validation."""
+        def goes_on(out, most):
+            trainer = start(LOOP, out, "cpu")
+            begun = trainer.chunk
+            fit(trainer, stream(most), lambda: {"chunks": trainer.chunk}, out)
+            return begun, trainer.validations, [entry["loss"] for entry in trainer.curve]
+
+        with tempfile.TemporaryDirectory() as folder:
+            whole, dies = Path(folder) / "whole", Path(folder) / "dies"
+            expected = goes_on(whole, 20)
+            self.assertTrue(start(LOOP, whole, "cpu").done)
+            with self.assertRaises(EOFError):
+                goes_on(dies, 4)
+            self.assertEqual(goes_on(dies, 20), (3, *expected[1:]))
+
+    def test_a_save_that_dies_leaves_the_last_checkpoint_as_it_was(self):
+        def dies(_, path):
+            Path(path).write_bytes(b"half of it")
+            raise OSError("no space left on device")
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "checkpoint.pt"
+            trainer = Trainer(TINY, "cpu")
+            trainer.save(path)
+            saved = path.read_bytes()
+            with mock.patch.object(torch, "save", dies), self.assertRaises(OSError):
+                trainer.save(path)
+            self.assertEqual(path.read_bytes(), saved)
+
+
 class Scoring(unittest.TestCase):
     def test_a_path_that_proves_another_problem_is_refused(self):
         library = standard()
@@ -210,7 +307,10 @@ class TinyRun(unittest.TestCase):
             progress = [json.loads(line) for line in lines]
         self.assertGreaterEqual(record["tokens"], TINY.tokens)
         self.assertLess(record["curve"][-1]["loss"], record["curve"][0]["loss"])
-        self.assertEqual(len(record["validations"]), TINY.tokens // TINY.validate_every)
+        self.assertEqual((record["chunks"], record["steps"]),
+                         (len(record["curve"]), record["curve"][-1]["step"]))
+        self.assertEqual([list(entry["gate"]) for entry in record["validations"]],
+                         [["1", "4"]] * (TINY.tokens // TINY.validate_every))
         self.assertEqual(set(record["final"]), set(data.FAMILIES))
         rule = record["stop_rule"]
         sizes = record["final"]["A.affine"]["by_size"]

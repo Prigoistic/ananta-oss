@@ -7,6 +7,7 @@ on:
       - "src/ananta/rls/**"
       - "tests/rls/**"
       - "formal/**"
+      - "experiments/sleb_v1/new_lemmas.jsonl"
       - ".github/workflows/lean.yml"
   push:
     branches: [master]
@@ -14,6 +15,7 @@ on:
       - "src/ananta/rls/**"
       - "tests/rls/**"
       - "formal/**"
+      - "experiments/sleb_v1/new_lemmas.jsonl"
       - ".github/workflows/lean.yml"
 
 permissions:
@@ -46,3 +48,5 @@ jobs:
         run: python -m ananta.rls.lean --selfcheck
       - name: RLS kernel with Lean replay
         run: python -m unittest discover -s tests/rls -t . -v
+      - name: The lemmas that SLEB is scored on and never trained on
+        run: python -m unittest -v tests.experiments.test_sleb_v1.Log

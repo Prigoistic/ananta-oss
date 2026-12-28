@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-27 (a [redesign of Phase 3](docs/design/2026-12-27-phase3-redesign.md) is approved: typed obligations from the ontology drive small checked steps. A probe shows that the families Phase 3 was meant to win are easy for classical search, so C5 leaves Phase 3. The rules, obligations and the lemma log it needs are built (R1). PRs #11, #12 and #20 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-27 (a [redesign of Phase 3](docs/design/2026-12-27-phase3-redesign.md) is approved: typed obligations from the ontology drive small checked steps. A probe shows that the families Phase 3 was meant to win are easy for classical search, so C5 leaves Phase 3. The rules, obligations and lemma log it needs are built (R1), and so are the small steps, their training stream, the frozen scored sets and the runner (R2). Only a pilot has trained. PRs #11, #12, #20 and #23 to #25 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -114,6 +114,7 @@ in the history of #11.
 
 | Branch | Base | Worktree | Contents | PR |
 |---|---|---|---|---|
+| `feat/sleb-steps` | `feat/rls-rules` | `ananta-worktrees/sleb-steps` | Redesign R2: small steps with obligations, their search, the stream of arms T, H and F, frozen sets K and N, the runner and the verdict on G1 to G3 | #26 |
 | `feat/rls-rules` | `feat/slice-baseline` | `ananta-worktrees/rls-rules` | Redesign R1: typed rules, obligations and diagnostics; rules in the store; the committed lemma log, read by SLEB's scoring | #25 |
 | `feat/slice-baseline` | `docs/phase3-redesign` | `ananta-worktrees/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family but the kernel's own controls | #24 |
 | `docs/phase3-redesign` | `feat/sleb-s1` | `ananta-worktrees/phase3-redesign` | Phase 3 redesign for approval, with the slice probe it rests on | #23 |

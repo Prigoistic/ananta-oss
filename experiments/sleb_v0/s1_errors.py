@@ -8,6 +8,8 @@ canonical action token by token on the gate items and on fresh A.affine training
 the run never reached. It scores the gate items again with their goals exchanged, which shows how
 much the policy takes from the goal, then samples each gate item 64 times and says how much of each
 action is right.
+
+S1's checkpoint loads only at a revision with S1's vocabulary of 63 words, up to 7d89689.
 """
 
 import argparse
@@ -44,7 +46,13 @@ def gate_examples(items):
         arity = len(claim.variables)
         (action,) = imitation.path(item.evidence["tree"], arity, library)
         state = tokens.encode_state(library, claim.target, arity)
-        yield data.Example(item.family, (*state, *tokens.encode_action(action, arity)), len(state))
+        yield data.Example(item.family, (*state, *tokens.encode_action(action, arity)))
+
+
+def cut(example) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """The state and the action of an example that holds one action."""
+    ((start, _),) = example.spans
+    return example.tokens[:start], example.tokens[start:]
 
 
 def arity_of(example) -> int:
@@ -53,7 +61,8 @@ def arity_of(example) -> int:
 
 
 def named(example) -> bool:
-    slot = example.tokens[example.start + 1]
+    _, action = cut(example)
+    slot = action[1]
     at = example.tokens.index(slot)
     end = next(i for i in range(at + 1, len(example.tokens))
                if example.tokens[i] in tokens.SLOTS or example.tokens[i] == "[GOAL]")
@@ -61,7 +70,7 @@ def named(example) -> bool:
     return any(body == tokens.encode_poly(form, sos.AFFINE) for form in NAMED.values())
 
 
-def roles(action: list[str]) -> list[str]:
+def roles(action: tuple[str, ...]) -> list[str]:
     """What each token of `use Lk map , map [END]` says: the move, the lemma, a map's linear part,
     or its offset. The token that ends a map belongs to the offset: it says there is no more."""
     found = ["move", "lemma"]
@@ -93,10 +102,10 @@ def scores(model, examples) -> dict:
             hidden, _ = model(batch.tokens.to(device), batch.lanes.to(device))
             logs = F.log_softmax(model.policy(hidden).float(), dim=-1).cpu()
             for row, example in enumerate(group):
-                action = list(example.tokens[example.start:])
+                state, action = cut(example)
                 cost_of = defaultdict(float)
                 for offset, (token, role) in enumerate(zip(action, roles(action), strict=True)):
-                    line = logs[row, example.start - 1 + offset]
+                    line = logs[row, len(state) - 1 + offset]
                     cost = -line[tokens.INDEX[token]].item()
                     cost_of[role] += cost
                     nats[role] += cost
@@ -125,12 +134,10 @@ def exchanged(examples) -> list:
     """Each action after the state of the next example with as many variables and another goal."""
     found = []
     for at, example in enumerate(examples):
-        others = [other for other in examples[at + 1:] + examples[:at]
-                  if arity_of(other) == arity_of(example)
-                  and other.tokens[:other.start] != example.tokens[:example.start]]
-        state = others[0].tokens[:others[0].start]
-        found.append(data.Example(example.family, (*state, *example.tokens[example.start:]),
-                                  len(state)))
+        state, action = cut(example)
+        others = [cut(other)[0] for other in examples[at + 1:] + examples[:at]
+                  if arity_of(other) == arity_of(example) and cut(other)[0] != state]
+        found.append(data.Example(example.family, (*others[0], *action)))
     return found
 
 
@@ -153,11 +160,12 @@ def sampled(model, examples) -> dict:
     count, items = defaultdict(int), defaultdict(int)
     for example in examples:
         arity = arity_of(example)
-        truth = tokens.decode_action(list(example.tokens[example.start:]), arity)
+        state, spelling = cut(example)
+        truth = tokens.decode_action(list(spelling), arity)
         form = library.entries[truth.slot].target
         writings = list(turns(truth.maps, form))
         hits = defaultdict(bool)
-        for spelled in propose(list(example.tokens[:example.start]), SAMPLES):
+        for spelled in propose(list(state), SAMPLES):
             count["samples"] += 1
             try:
                 action = tokens.decode_action(spelled, arity)

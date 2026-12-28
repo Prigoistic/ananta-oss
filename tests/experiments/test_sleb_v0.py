@@ -8,13 +8,14 @@ from pathlib import Path
 from ananta.domains import sos
 from ananta.rls.statement import statement
 from ananta.sleb import control, rollout, scored
+from tests.experiments.registered import validation
 
 RESULTS = Path(__file__).parents[2] / "experiments" / "sleb_v0"
 
 
 class BlindControl(unittest.TestCase):
     def test_the_committed_control_is_the_one_the_code_computes(self):
-        affine = scored.validation_items()["A.affine"]
+        affine = validation()["A.affine"]
         self.assertEqual(json.loads((RESULTS / "blind_control.json").read_text()),
                          control.table(affine))
 
@@ -45,7 +46,7 @@ class Round0(unittest.TestCase):
         record = json.loads((RESULTS / "s1_round0.json").read_text())
         rows = [json.loads(line) for line in
                 (RESULTS / "s1_searches.jsonl").read_text().splitlines()]
-        gate = {item.id for item in scored.validation_items()["A.affine"] if scored.gated(item)}
+        gate = {item.id for item in validation()["A.affine"] if scored.gated(item)}
         read = [row for row in rows if row["final"] and row["id"] in gate]
         self.assertEqual({row["id"] for row in read}, gate)
         self.assertEqual(len(read), len(gate))

@@ -2,13 +2,16 @@
 
 A rollout starts at the claim and takes one sample at each state it reaches. A state with no
 sample left asks the proposer for more: up to 64 at the claim, up to 8 at a later state, and
-never more than the checks left in the budget. Judging a sample costs one check: decode it, then
-`extend` the path. A sample that repeats one already judged after the same steps costs nothing
-and goes where that one went.
+never more than the checks left in the budget. Judging a sample costs one check, whatever comes
+of it. A sample that repeats one already judged after the same steps costs nothing and goes where
+that one went.
 
-A step that closes the claim ends the search: `extend` lets a step close only when the kernel
-proves the whole path. An invalid or dead step ends its rollout, and so does a fourth step. Any
-other step leaves a residual, and the rollout goes on from the state that shows it.
+`solve` samples whole actions, and `solve_in_steps` the small steps that fill one lemma
+application. One engine runs both, so their checks and samples count alike. A sample that closes
+the claim ends the search: `extend` lets a step close only when the kernel proves the whole path.
+An invalid or dead one ends its rollout, and so does the last that a path has room for: the
+fourth action, or the step that fills the last variable. After any other, the rollout goes on
+from the state it leaves.
 """
 
 from collections import deque
@@ -17,16 +20,30 @@ from dataclasses import dataclass, field
 
 from ananta.rls.statement import Statement
 
-from .actions import Invalid, Step, diagnose, extend
+from . import transcript
+from .actions import Action, Invalid, Step, diagnose, extend
 from .library import Library
-from .tokens import ACTION_ROOM, INDEX, Malformed, Overflow, decode_action, encode_state
+from .steps import Fill, Open, Partial, Walk
+from .tokens import (
+    ACTION_ROOM,
+    INDEX,
+    Malformed,
+    Overflow,
+    decode_action,
+    decode_step,
+    encode_state,
+)
 
 _CLAIM_SAMPLES = 64
 _LATER_SAMPLES = 8
 _DEPTH = 4
 _TAKEN_PER_CHECK = 4
+_GOES_ON = ("residual", "met", "open")
 
 Propose = Callable[[list[str], int], list[list[str]]]
+_Path = tuple[tuple[Action | Open | Fill, Step | Partial], ...]
+_Show = Callable[[_Path], list[str]]
+_Judge = Callable[[_Path, list[str]], tuple[Action | Open | Fill, Step | Partial | Invalid]]
 
 
 @dataclass(frozen=True)
@@ -36,8 +53,9 @@ class Attempt:
     `steps` is the path the kernel proved, empty when the claim was not solved. `checks` counts
     the proposals judged, and `taken` the samples the search took from its states, each judged
     or found to repeat a judged one. `samples` and `tokens` count everything the proposer
-    returned, taken or not. `codes` counts the judged proposals by diagnostic code and, under
-    "overflow", the states too long for the context, which cost no check.
+    returned, taken or not. `codes` counts the judged proposals by diagnostic code, where a small
+    step that goes on is "met" or "open", and under "overflow" the states too long for the
+    context, which cost no check.
     """
 
     steps: tuple[Step, ...]
@@ -54,10 +72,11 @@ class Attempt:
 
 @dataclass
 class _Node:
-    """A state the search reached: the steps to it, the tokens that show it, its samples not yet
-    taken, and where each judged sample led, which is None when it ended the rollout."""
+    """A state the search reached: the path to it, each action with its outcome, the tokens that
+    show it, its samples not yet taken, and where each judged sample led, which is None when it
+    ended the rollout."""
 
-    steps: tuple[Step, ...]
+    path: _Path
     state: list[str]
     queue: deque[tuple[str, ...]] = field(default_factory=deque)
     judged: dict[tuple[str, ...], "_Node | None"] = field(default_factory=dict)
@@ -77,18 +96,56 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
     and never taken count toward neither limit. A state too long for the context ends its
     rollout and is counted once, under "overflow".
     """
+    arity = len(claim.variables)
+
+    def show(path):
+        if not path:
+            return encode_state(library, claim.target, arity)
+        _, last = path[-1]
+        return encode_state(library, last.rest, arity, diagnose(last))
+
+    def judge(path, sample):
+        action = decode_action(sample, arity)
+        return action, extend(claim, [step for _, step in path], action, library)
+
+    return _search(propose, show, judge, _DEPTH, budget)
+
+
+def solve_in_steps(propose: Propose, walk: Walk, budget: int, visible: bool) -> Attempt:
+    """Search as `solve` does, by one lemma application that is filled in small steps.
+
+    A state is the transcript of the steps accepted so far, so a step that failed is never shown
+    to the ones sampled after it. A step that leaves its obligation met or open goes on to the
+    next variable. `visible` says whether the transcript shows the obligations' polynomials. It
+    changes the tokens that the proposer reads, and with them whether a state fits the context,
+    but never a verdict or what a step costs.
+    """
+    arity = len(walk.order)
+
+    def show(path):
+        return transcript.state(walk, [step for step, _ in path], visible)
+
+    def judge(path, sample):
+        step = decode_step(sample, arity)
+        return step, walk.take(path[-1][1] if path else None, step)
+
+    return _search(propose, show, judge, arity, budget)
+
+
+def _search(propose: Propose, show: _Show, judge: _Judge, depth: int, budget: int) -> Attempt:
+    """The search that `solve` describes, over paths of at most `depth` actions of any kind.
+    `show` spells the state after a path, or raises Overflow. `judge` reads the sample taken
+    there as an action and gives it with its outcome, or raises Malformed."""
     if budget < 0:
         raise ValueError(f"a budget counts checks, so it cannot be {budget}")
-    arity = len(claim.variables)
     codes: dict[str, int] = {}
 
     def count(code: str) -> None:
         codes[code] = codes.get(code, 0) + 1
 
-    def reach(steps: tuple[Step, ...]) -> _Node | None:
-        goal, shown = (steps[-1].rest, diagnose(steps[-1])) if steps else (claim.target, None)
+    def reach(path: _Path) -> _Node | None:
         try:
-            return _Node(steps, encode_state(library, goal, arity, shown))
+            return _Node(path, show(path))
         except Overflow:
             count("overflow")
             return None
@@ -97,7 +154,7 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
     root = node = reach(())
     while node and checks < budget and taken < _TAKEN_PER_CHECK * budget:
         if not node.queue:
-            most = _LATER_SAMPLES if node.steps else _CLAIM_SAMPLES
+            most = _LATER_SAMPLES if node.path else _CLAIM_SAMPLES
             batch = _draw(propose, node.state, min(budget - checks, most))
             samples += len(batch)
             tokens += sum(map(len, batch))
@@ -105,15 +162,19 @@ def solve(propose: Propose, claim: Statement, library: Library, budget: int) -> 
         sample = node.queue.popleft()
         taken += 1
         if sample not in node.judged:
-            outcome = _judge(claim, node.steps, sample, library)
+            try:
+                action, outcome = judge(node.path, list(sample))
+            except Malformed:
+                action, outcome = None, Invalid("syntax")
             checks += 1
-            code = diagnose(outcome).code
+            code = outcome.code if isinstance(outcome, Partial) else diagnose(outcome).code
             count(code)
-            steps = (*node.steps, outcome)
+            path = (*node.path, (action, outcome))
             if code == "closed":
+                steps = tuple(outcome for _, outcome in path if isinstance(outcome, Step))
                 return Attempt(steps, checks, taken, samples, tokens, codes)
-            live = code == "residual" and len(steps) < _DEPTH
-            node.judged[sample] = reach(steps) if live else None
+            live = code in _GOES_ON and len(path) < depth
+            node.judged[sample] = reach(path) if live else None
         node = node.judged[sample] or root
     return Attempt((), checks, taken, samples, tokens, codes)
 
@@ -123,9 +184,11 @@ def within(budget: int, checks: int, taken: int) -> bool:
     its check number `checks` and took as its sample number `taken`.
 
     A budget decides where a search stops, not which samples it takes or in what order, as long
-    as the samples dealt after the same steps do not depend on the sizes of the batches. So for
-    samples drawn independently from a distribution over each state, a search at `budget` solves
-    as often as a larger one solves with `within(budget, attempt.checks, attempt.taken)`.
+    as the samples dealt after the same steps do not depend on the sizes of the batches. That
+    holds in whole actions and in small steps: where a sample leads depends on the sample and on
+    the path before it, never on the budget. So for samples drawn independently from a
+    distribution over each state, a search at `budget` solves as often as a larger one solves
+    with `within(budget, attempt.checks, attempt.taken)`.
     """
     return checks <= budget and taken <= _TAKEN_PER_CHECK * budget
 
@@ -140,12 +203,3 @@ def _draw(propose: Propose, state: list[str], count: int) -> list[tuple[str, ...
             raise ValueError("a sample must be vocabulary tokens that end at their only [END] or "
                              f"number {ACTION_ROOM} without one, not: {' '.join(map(str, sample))}")
     return batch
-
-
-def _judge(claim: Statement, steps: tuple[Step, ...], sample: tuple[str, ...],
-           library: Library) -> Step | Invalid:
-    try:
-        action = decode_action(list(sample), len(claim.variables))
-    except Malformed:
-        return Invalid("syntax")
-    return extend(claim, steps, action, library)
