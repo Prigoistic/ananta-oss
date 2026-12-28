@@ -497,6 +497,16 @@ class Overflowing(unittest.TestCase):
         self.assertEqual(attempt, Attempt((), 0, 0, 0, 0, {"overflow": 1}))
         self.assertEqual(script.asked, [])
 
+    def test_a_claim_over_more_variables_than_have_names_is_counted_and_costs_nothing(self):
+        """The kernel reads sixteen variables, and the vocabulary names eight."""
+        names, script = [f"x{i}" for i in range(9)], Script([ONE])
+        claim = statement(problem(names, {(2,) + (0,) * 8: Fraction(1)}))
+        nothing = Attempt((), 0, 0, 0, 0, {"overflow": 1})
+        self.assertEqual(solve(script, claim, LIBRARY, 4), nothing)
+        for visible in (True, False):
+            self.assertEqual(solve_in_steps(script, Walk(claim, LIBRARY), 4, visible), nothing)
+        self.assertEqual(script.asked, [])
+
     def test_a_later_state_with_no_room_ends_its_rollout_and_is_counted_once(self):
         claim = claim_of_length(CONTEXT - ACTION_ROOM)
         script = Script([ONE])

@@ -170,7 +170,8 @@ def _parse(entry) -> Entry:
         raise ValueError("round must be a nonnegative integer")
     if type(provenance["checkers"]) is not dict or type(entry["evidence"]) is not dict:
         raise ValueError("checkers and evidence must be objects")
-    if type(dependencies) is not list or dependencies != sorted(set(dependencies)):
+    if (type(dependencies) is not list or any(type(d) is not str for d in dependencies)
+            or dependencies != sorted(set(dependencies))):
         raise ValueError("dependencies must be a sorted list of distinct record ids")
     return Record(identifier, Status(entry["status"]), entry["statement"], entry["evidence"],
                   Provenance(Source(provenance["source"]), provenance["round"],
@@ -362,9 +363,9 @@ class Store:
                            "rewritten")
 
     def _load(self, path: Path) -> None:
-        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        for number, line in enumerate(path.read_bytes().splitlines(), 1):
             try:
-                stored = json.loads(line)
+                stored = json.loads(line.decode("utf-8"))
                 fields(stored, ("id", "entry", "head"), "line")
                 entry = _parse(stored["entry"])
                 if entry.id != stored["id"]:
@@ -373,7 +374,7 @@ class Store:
                     raise ValueError("head does not continue the chain: a line was moved, "
                                      "dropped or inserted")
                 self._append(entry, fresh=False)
-            except (ValueError, Refused) as exc:
+            except (ValueError, RecursionError) as exc:
                 raise Tampered(f"line {number} of {path}: {exc}") from exc
 
     def _append(self, entry: Entry, *, fresh: bool) -> None:
