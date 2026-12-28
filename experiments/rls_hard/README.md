@@ -150,3 +150,16 @@ seeds 0–2.
 145 S1 gate items. Its solves come from B5's `slices_all`.
 - A policy that never reads the goal solves at most 69 at 64 checks, and at most 2 at 8.
 - One that reads each slice perfectly solves 143 at 8.
+
+## Lean replay
+
+**`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every
+recorded answer? The 302 distinct items of seeds 0–2 and the 530 answers that the eight baselines got
+right give 832 answers and 549 distinct requests with a proof or a Gram matrix.
+- Lean accepts all 525 that the kernel proved, and none of the 24 broken ones.
+- Three of those 24 are too large on purpose. The kernel refuses them at its limits, and Lean runs
+  out of memory at 13 GB.
+- All 530 answers reproduce their recorded verdict, size and trace on the machine that made the runs.
+  On an x86 machine 78 do not, because the solvers round differently. So the requests are committed.
+- The replay took 36 minutes on a GitHub runner. The `Lean replay` workflow repeats it when started
+  by hand.

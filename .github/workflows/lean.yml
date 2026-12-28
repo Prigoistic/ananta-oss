@@ -50,3 +50,34 @@ jobs:
         run: python -m unittest discover -s tests/rls -t . -v
       - name: The lemmas that SLEB is scored on and never trained on
         run: python -m unittest -v tests.experiments.test_sleb_v1.Log
+
+  rls-hard:
+    name: Lean replay of the recorded RLS-Hard answers
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      OMP_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install elan
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Fetch the prebuilt Mathlib
+        working-directory: formal/AnantaFormal
+        run: lake exe cache get
+      - run: python -m pip install -e ".[baselines]"
+      - name: Replay every recorded answer
+        run: >
+          python -m experiments.rls_hard.lean_replay replay
+          experiments/rls_hard/lean_requests.json.gz --out lean_replay.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean_replay
+          path: lean_replay.json
