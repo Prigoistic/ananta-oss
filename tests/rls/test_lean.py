@@ -2,8 +2,10 @@
 
 import json
 import random
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import ExitStack, contextmanager
 from fractions import Fraction
@@ -214,6 +216,60 @@ class AxiomAudit(unittest.TestCase):
         accepted = {v.label: v.accepted for v in run_blocks(blocks)}
         self.assertEqual(accepted, {"sorry": False, "axiom": False, "missing": False,
                                     "honest": True})
+
+
+def replay_processes():
+    """Command lines of running processes that check a replay file of this checkout."""
+    scratch = str(lean.PROJECT / ".lake" / "rls-replay")
+    listing = subprocess.run(["ps", "-Ao", "command"], capture_output=True, text=True,
+                             check=True).stdout
+    return [line for line in listing.splitlines() if scratch in line]
+
+
+@unittest.skipIf(LEAN, LEAN)
+class Timeout(unittest.TestCase):
+    def test_a_file_past_its_timeout_is_killed_and_each_block_reported(self):
+        blocks = [
+            Block("slow", "theorem slow (x y z : ℝ) : (x + y + z + 1) ^ 24 = (1 + z + y + x) ^ 24"
+                  " := by ring\n#print axioms slow\n", ("slow",)),
+            Block("honest", "theorem fine : (0 : ℝ) ≤ 1 := by norm_num\n#print axioms fine\n",
+                  ("fine",)),
+        ]
+        started = time.monotonic()
+        verdicts = run_blocks(blocks, batch=2, jobs=1, timeout=30)
+        self.assertLess(time.monotonic() - started, 60)
+        self.assertEqual([v.label for v in verdicts], ["slow", "honest"])
+        for verdict in verdicts:
+            self.assertFalse(verdict.accepted, verdict.label)
+            self.assertRegex(verdict.errors[0], r"^timeout: ", verdict.label)
+        self.assertEqual(replay_processes(), [])
+
+
+class EvidenceWithoutLeanProof(unittest.TestCase):
+    """The kernel's reasons to reject that no Lean term carries; Lean is never run."""
+
+    def test_each_request_is_rejected_unrun_with_its_reason(self):
+        amgm = examples()["amgm_instance"]
+        tree = amgm["evidence"]["tree"]
+
+        def proof(**changes):
+            return dict(amgm, evidence=dict(amgm["evidence"], **changes))
+
+        cases = {
+            "unknown lemma": proof(lemmas=[]),
+            "map lacks a variable": proof(tree=dict(tree, map={"a": tree["map"]["a"]})),
+            "map adds a variable": proof(tree=dict(tree, map={**tree["map"],
+                                                              "c": [[[1, 0], [1, 1]]]})),
+            "unknown rule": proof(tree={"rule": "guess"}),
+            "indefinite Gram matrix": {
+                "version": VERSION, "problem": problem(["x"], [[[2], [-1, 1]]]),
+                "evidence": {"kind": "gram", "basis": [[1]], "matrix": [[[-1, 1]]]}},
+        }
+        verdicts = run_requests(cases)
+        for label, request in cases.items():
+            self.assertNotEqual(check_request(request)["verdict"], "PROVED", label)
+            self.assertFalse(verdicts[label].accepted, label)
+            self.assertRegex(verdicts[label].errors[0], r"^proof: ", label)
 
 
 BUGS = {
