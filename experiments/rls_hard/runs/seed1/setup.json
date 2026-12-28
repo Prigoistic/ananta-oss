@@ -1,0 +1,35 @@
+{
+ "seed": 1,
+ "per_family": 8,
+ "cap_seconds": 20.0,
+ "baselines": [
+  "sdp_full",
+  "sdp_newton",
+  "enumerate",
+  "refute"
+ ],
+ "repeat_timing": 0,
+ "machine": "macOS-27.2-arm64-arm-64bit",
+ "python": "3.12.11",
+ "omp_num_threads": "1",
+ "load_average_at_end": [
+  10.44921875,
+  17.0595703125,
+  25.1259765625
+ ],
+ "items": 104,
+ "kernel_controls": {
+  "broken_trees": 8,
+  "rejected_as_expected": 8,
+  "by_corruption": [
+   "arity",
+   "budget",
+   "coefficient",
+   "lemma_id",
+   "negative_weight",
+   "not_psd",
+   "strictness",
+   "unknown_lemma"
+  ]
+ }
+}
