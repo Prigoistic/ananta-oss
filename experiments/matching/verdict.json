@@ -1,0 +1,231 @@
+{
+ "runs": {
+  "P0": {
+   "M1": {
+    "met": 145.0,
+    "met_when_told": 145.0,
+    "of": 145,
+    "needs": 116,
+    "passes": true
+   },
+   "M2": {
+    "met": 17.0,
+    "met_when_told": 20.0,
+    "of": 144,
+    "needs": 87,
+    "passes": false
+   },
+   "M3": {
+    "named": {
+     "K": 145.0,
+     "U": 95.0
+    },
+    "of": {
+     "K": 145,
+     "U": 144
+    },
+    "needs": 0.9,
+    "passes": false
+   },
+   "passes": false
+  },
+  "C0": {
+   "M1": {
+    "met": 145.0,
+    "met_when_told": 145.0,
+    "of": 145,
+    "needs": 116,
+    "passes": true
+   },
+   "M2": {
+    "met": 14.333,
+    "met_when_told": 14.333,
+    "of": 144,
+    "needs": 87,
+    "passes": false
+   },
+   "M3": {
+    "named": {
+     "K": 145.0,
+     "U": 59.667
+    },
+    "of": {
+     "K": 145,
+     "U": 144
+    },
+    "needs": 0.9,
+    "passes": false
+   },
+   "passes": false
+  }
+ },
+ "next": "stop: P0 misses M2 and M3, C0 misses M2 and M3",
+ "by_lemma": {
+  "P0": {
+   "K": [
+    {
+     "lemma": "1 a ^ 6 - 1 a ^ 4 b ^ 2 - 1 a ^ 2 b ^ 4 + 1 b ^ 6 - 1 a ^ 4 + 3 a ^ 2 b ^ 2 - 1 b ^ 4 - 1 a ^ 2 - 1 b ^ 2 + 1",
+     "items": 0,
+     "met": 0.0,
+     "named": 0.0,
+     "picked": 0.0
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 + 1 a ^ 2 b ^ 4 - 3 a ^ 2 b ^ 2 + 1",
+     "items": 53,
+     "met": 53.0,
+     "named": 53.0,
+     "picked": 51.0
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 - 3 a ^ 2 b ^ 2 + 1 b ^ 4 + 1 a ^ 2",
+     "items": 92,
+     "met": 92.0,
+     "named": 92.0,
+     "picked": 94.0
+    }
+   ],
+   "U": [
+    {
+     "lemma": "5 b ^ 6 - 8 a ^ 2 b ^ 3 + 4 b ^ 5 + 4 a ^ 4 + 4 b ^ 4",
+     "items": 18,
+     "met": 1.0,
+     "named": 14.0,
+     "picked": 25.0
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 + 6 a ^ 2 b ^ 2 + 4 b ^ 4 - 6 1 a b ^ 2 + 4 a ^ 2 + 5 b ^ 2",
+     "items": 18,
+     "met": 2.0,
+     "named": 14.0,
+     "picked": 18.0
+    },
+    {
+     "lemma": "1 a ^ 6 + 4 a ^ 2 b ^ 4 + 4 b ^ 6 - 2 a ^ 5 + 8 a ^ 2 b ^ 3 + 5 a ^ 4 - 4 a b ^ 2 + 1",
+     "items": 18,
+     "met": 3.0,
+     "named": 12.0,
+     "picked": 21.0
+    },
+    {
+     "lemma": "4 a ^ 6 + 4 a ^ 3 b + 1 a ^ 2 b ^ 2 + 4 a b + 1 b ^ 2 + 4",
+     "items": 18,
+     "met": 3.0,
+     "named": 15.0,
+     "picked": 18.0
+    },
+    {
+     "lemma": "4 a ^ 6 + 4 a ^ 4 b ^ 2 + 4 b ^ 6 + 4 a ^ 5 + 8 a ^ 3 b ^ 2 + 4 a ^ 2 b ^ 3 + 2 a ^ 4 + 4 a ^ 2 b ^ 2",
+     "items": 18,
+     "met": 0.0,
+     "named": 10.0,
+     "picked": 13.0
+    },
+    {
+     "lemma": "1 a ^ 6 + 4 b ^ 6 + 8 a b ^ 4 + 4 a ^ 2 b ^ 2 + 4 a ^ 3 + 4",
+     "items": 18,
+     "met": 5.0,
+     "named": 9.0,
+     "picked": 13.0
+    },
+    {
+     "lemma": "1 a ^ 2 b ^ 2 + 1 b ^ 4 - 4 a b + 4 b ^ 2 + 8",
+     "items": 18,
+     "met": 2.0,
+     "named": 18.0,
+     "picked": 33.0
+    },
+    {
+     "lemma": "2 1 a ^ 4 + 6 b ^ 2",
+     "items": 18,
+     "met": 1.0,
+     "named": 3.0,
+     "picked": 3.0
+    }
+   ]
+  },
+  "C0": {
+   "K": [
+    {
+     "lemma": "1 a ^ 6 - 1 a ^ 4 b ^ 2 - 1 a ^ 2 b ^ 4 + 1 b ^ 6 - 1 a ^ 4 + 3 a ^ 2 b ^ 2 - 1 b ^ 4 - 1 a ^ 2 - 1 b ^ 2 + 1",
+     "items": 0,
+     "met": 0.0,
+     "named": 0.0,
+     "picked": 0.0
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 + 1 a ^ 2 b ^ 4 - 3 a ^ 2 b ^ 2 + 1",
+     "items": 53,
+     "met": 53.0,
+     "named": 53.0,
+     "picked": 51.0
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 - 3 a ^ 2 b ^ 2 + 1 b ^ 4 + 1 a ^ 2",
+     "items": 92,
+     "met": 92.0,
+     "named": 92.0,
+     "picked": 94.0
+    }
+   ],
+   "U": [
+    {
+     "lemma": "5 b ^ 6 - 8 a ^ 2 b ^ 3 + 4 b ^ 5 + 4 a ^ 4 + 4 b ^ 4",
+     "items": 18,
+     "met": 0.0,
+     "named": 7.0,
+     "picked": 22.667
+    },
+    {
+     "lemma": "1 a ^ 4 b ^ 2 + 6 a ^ 2 b ^ 2 + 4 b ^ 4 - 6 1 a b ^ 2 + 4 a ^ 2 + 5 b ^ 2",
+     "items": 18,
+     "met": 4.0,
+     "named": 7.0,
+     "picked": 14.0
+    },
+    {
+     "lemma": "1 a ^ 6 + 4 a ^ 2 b ^ 4 + 4 b ^ 6 - 2 a ^ 5 + 8 a ^ 2 b ^ 3 + 5 a ^ 4 - 4 a b ^ 2 + 1",
+     "items": 18,
+     "met": 1.0,
+     "named": 10.0,
+     "picked": 23.333
+    },
+    {
+     "lemma": "4 a ^ 6 + 4 a ^ 3 b + 1 a ^ 2 b ^ 2 + 4 a b + 1 b ^ 2 + 4",
+     "items": 18,
+     "met": 2.333,
+     "named": 9.0,
+     "picked": 18.333
+    },
+    {
+     "lemma": "4 a ^ 6 + 4 a ^ 4 b ^ 2 + 4 b ^ 6 + 4 a ^ 5 + 8 a ^ 3 b ^ 2 + 4 a ^ 2 b ^ 3 + 2 a ^ 4 + 4 a ^ 2 b ^ 2",
+     "items": 18,
+     "met": 0.333,
+     "named": 9.333,
+     "picked": 20.667
+    },
+    {
+     "lemma": "1 a ^ 6 + 4 b ^ 6 + 8 a b ^ 4 + 4 a ^ 2 b ^ 2 + 4 a ^ 3 + 4",
+     "items": 18,
+     "met": 4.333,
+     "named": 7.0,
+     "picked": 24.333
+    },
+    {
+     "lemma": "1 a ^ 2 b ^ 2 + 1 b ^ 4 - 4 a b + 4 b ^ 2 + 8",
+     "items": 18,
+     "met": 0.0,
+     "named": 8.0,
+     "picked": 15.333
+    },
+    {
+     "lemma": "2 1 a ^ 4 + 6 b ^ 2",
+     "items": 18,
+     "met": 2.333,
+     "named": 2.333,
+     "picked": 5.333
+    }
+   ]
+  }
+ }
+}

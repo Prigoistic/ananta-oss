@@ -118,5 +118,20 @@ class Reading(unittest.TestCase):
                          for name in runs}})
 
 
+class Committed(unittest.TestCase):
+    def test_the_committed_verdict_and_control_are_what_the_committed_answers_give(self):
+        folder, sets = Path(verdict.__file__).parent, matching.sets()
+        with mock.patch.object(matching, "sets", return_value=sets):
+            self.assertEqual(verdict.record(folder / "runs"),
+                             json.loads((folder / "verdict.json").read_text()))
+        for name in ("P0", "C0"):
+            arm, rows, _ = verdict.read(folder / "runs", name, sets)
+            control = {label: round(float(matching.slices_met(arm, items, [
+                row for row in rows if row["set"] == f"{label}, another axis"])), 3)
+                for label, items in sets.items()}
+            self.assertEqual(control, json.loads(
+                (folder / "runs" / name / "result.json").read_text())["met_with_another_axis"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -620,3 +620,22 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **Planted bugs.** A separate tester planted 242 bugs. The first tests caught 176, and 60 of the others mattered: arm C could be shown the same lemma three times, the stream could show a banned lemma, sets K and U could be swapped. With its tests all but six are caught, and those six change nothing. After the review fixes, 260 bugs were planted again, the ones for changed code rewritten and new ones added for new code, and all were caught.
 
 **Next.** L1: a pilot, then seed 0 of both arms.
+
+### 28 December 2026 · The arms remember two lemmas and do not read a new one (L1)
+
+**Question.** Can a 3.9M model learn one lemma match when it is asked for nothing else? The [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) fixed the runs and the rules before training.
+
+**Result** [measured, one seed; [record](experiments/matching/README.md)]. Not for a lemma it does not know. After 75M tokens each, both arms write the right first slice on all **145 of 145** items of the two trained lemmas (M1 asks for 116). With a new lemma P gets **17 of 144** and C **14.3**, where M2 asks for 87 and one fixed slice for each lemma would get 13. P names a fitting new lemma on 95 of 144 and C on 59.7, where M3 asks for 90%. The plan's rule for this case is to stop, without the larger model.
+
+**What it learned** [measured, exploratory]. Two lemmas by heart. Over every slice that training draws, Motzkin's lemma has 75 distinct axes and Choi–Lam's 149, and one of the two is the right lemma on 43% of the items. On 1,304 fresh items of the arms' own stream with one of them, P is right every time and C on all but a few. With a synthetic lemma as the right one, P writes a met slice on 12% if training had shown it that lemma and on 10% if not. C gets 8% and 9%. So the match was not learned in training either, and U's scores are no gap between training and test.
+
+**What this does and does not say.**
+- The two earlier designs solved almost nothing on K, and a short question with one step does not. That shows only that the first step of these two lemmas can be memorised once it is asked for alone.
+- P reads a little of the lemma and C hardly any: with another lemma shown in its place, P's met slices on synthetic items fall from 11.2% to 5.4% and C's from 8.4% to 6.9%. A policy that sees only the axis would meet 18.5%, more than either arm.
+- Asking for one lemma at a time (P) names lemmas better than choosing first (C), in one seed. Told the right lemma, both arms still write few right maps for a lemma that is not one of the two.
+- It does not say whether more training, a larger model or another way to write the question would teach the match. The loss was still falling slowly. P's score on U rose from 6 to 17 in the last fifth of the run, or from 12 to 20 when told that the lemma fits, which may be noise.
+- A stream in which 43% of the items ask about two lemmas rewards memory. Any next plan should count what a memory of the training set would score, on every set.
+
+**Independent review.** Its own scorer gave the same marks and the same scores for each lemma, and the checkpoints gave all 3,468 answers again. It corrected the first version of this entry: the evidence that something is read rested on too weak a comparison, now replaced by the swap of lemmas and the policy that sees only the axis; the count of axes included a constant one that training never draws; and one sentence drew a cause from one seed.
+
+**Decision.** The plan stops here, as its §7 says. The next plan is about reading lemmas, and nothing trains before it is approved.

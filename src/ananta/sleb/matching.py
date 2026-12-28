@@ -165,7 +165,7 @@ def draw(name: str, banned: frozenset[str]) -> Item:
         slopes = (0, 0)
         while not any(slopes):
             slopes = rng.choice(_SMALL), rng.choice(_SMALL)
-        lemmas = tuple(map(_affine, forms))
+        lemmas = tuple(map(affine, forms))
         axis = image(lemmas[right], _maps(slopes, (rng.choice(_SMALL), rng.choice(_SMALL))))
         if not any(power for (power,) in axis):
             continue
@@ -185,7 +185,7 @@ def _forms(rng: random.Random) -> list[Polynomial]:
     return forms
 
 
-def _affine(form: Polynomial) -> Polynomial:
+def affine(form: Polynomial) -> Polynomial:
     """f(a, b, 1). A sextic keeps its terms apart."""
     return {power[:2]: value for power, value in form.items()}
 
