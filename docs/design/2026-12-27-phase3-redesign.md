@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-27 |
-| Status | **Approved by the project lead on 2026-12-27.** R0, R1 and R2 are built. Nothing has trained |
+| Status | **Approved by the project lead on 2026-12-27.** **Stopped at R3 on 2026-12-28**: arm T solved 0 of 145 and 0 of 144, so G1 and G2 fail ([result](../../experiments/sleb_v1/README.md)) |
 | Replaces | §1 (gate), §3–§5 and §11 of the [Phase 3 design](2026-12-22-phase3-sleb-v0-design.md), which stopped at S1 ([result](../../experiments/sleb_v0/README.md)) |
 | Answers | Issue #21 |
 | Evidence | [`slice_probe.py`](../../experiments/rls_hard/slice_probe.py) and its [record](../../experiments/rls_hard/slice_probe.json); [S1 errors](../../experiments/sleb_v0/s1_errors.json) |
