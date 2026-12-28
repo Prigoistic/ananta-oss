@@ -5,10 +5,8 @@ and a path closes only when the kernel proves the proof it assembles into, so th
 verdict is the only one that counts.
 """
 
-import random
 from dataclasses import dataclass
 from fractions import Fraction
-from functools import cache
 
 from ananta.domains.algebra import (
     add_node,
@@ -26,10 +24,10 @@ from ananta.rls.polynomial import (
     Polynomial,
     add,
     compose,
-    evaluate,
     scale,
 )
 from ananta.rls.proof import Rejected, Scope, parse
+from ananta.rls.rules import negative, probes
 from ananta.rls.statement import Statement
 
 from .library import Library, divide, graded
@@ -96,14 +94,6 @@ class Diagnostic:
 
     code: str
     poly: Polynomial | None = None
-
-
-@cache
-def probes(arity: int) -> tuple[tuple[Fraction, ...], ...]:
-    """Fixed rational points. A residual negative at any of them can never be proved."""
-    rng = random.Random(f"ananta.sleb.probes:{arity}")
-    return tuple(tuple(Fraction(rng.randint(-6, 6), 3) for _ in range(arity))
-                 for _ in range(PROBES))
 
 
 def extend(claim: Statement, steps, action: Action, library: Library) -> Step | Invalid:
@@ -203,17 +193,8 @@ def _divide(goal, action, library):
 
 
 def _step(node, join, rest, arity, slots) -> Step:
-    dead = any(_negative(rest, point) for point in probes(arity))
+    dead = any(negative(rest, point) for point in probes(arity, PROBES))
     return Step(node, join, rest, dead, frozenset(slots))
-
-
-def _negative(poly: Polynomial, point) -> bool:
-    """Whether `poly` is negative at `point`. A value past the kernel's arithmetic limits
-    decides nothing: the kernel never evaluates at probes, so no proof depends on it."""
-    try:
-        return evaluate(poly, point) < 0
-    except LimitExceeded:
-        return False
 
 
 def _proves(claim: Statement, steps: list[Step], library: Library) -> bool:

@@ -61,7 +61,7 @@ families in <0.1 s [measured, `compute-and-domains.md` §4].
 |---|---|---|---|
 | RLS kernel | `src/ananta/rls/{polynomial,statement,proof,checker}.py` | Exact verdicts for one domain. Trusted. | v2 done: 28 tests, 7,756/7,756 pilot replay [measured] |
 | Lean replay | `src/ananta/rls/lean.py`, `formal/AnantaFormal` | Independent second check, axiom audit. | done: Lean accepted 503/503 kernel-proved requests and rejected 63/63 tampered statements [measured, one run] |
-| Ontology store | `src/ananta/rls/ontology.py` | Records, statuses, rules, provenance, use policy. | done: records, statuses, policy, admission through both checkers, freeze, invalidation, removal views; 22 tests [measured]. Rule/Obligation/Diagnostic/Relation records not yet built |
+| Ontology store | `src/ananta/rls/ontology.py` | Records, statuses, rules, provenance, use policy. | done: records, statuses, policy, admission through both checkers, freeze, invalidation, removal views; 22 tests [measured]. Since 2026-12-27 also typed rules with the obligations and diagnostics they produce (`rules.py`), and a committed log of rules and lemmas (`standing.py`). `Relation` and `CheckerRun` are not built |
 | Domain environments | `src/ananta/domains/{sos,lyapunov}.py` | Generators, action sets, splits. | to build |
 | Baselines | `src/ananta/baselines/` | SDP + rounding, enumeration, symbolic filter. | prototypes in survey scratch [measured] |
 | HMTT v2 | `src/ananta/hmtt/` | Lossless text ↔ ids, structured channel. | P0 lossless done: 47 tests [measured] |

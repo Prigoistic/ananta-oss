@@ -10,6 +10,7 @@ from ananta.domains.algebra import monomials, problem
 from ananta.rls import VERSION, check_request
 from ananta.rls.polynomial import Budget, add, compose, polynomial, scale
 from ananta.rls.proof import Rejected
+from ananta.rls.rules import probes
 from ananta.rls.statement import statement
 from ananta.sleb.actions import (
     Diagnostic,
@@ -76,6 +77,20 @@ class UseAction(unittest.TestCase):
         self.assertEqual(step.rest, add(claim.target, scale(image, Fraction(-1))))
         self.assertFalse(step.closed or step.dead)
         self.assertEqual(diagnose(step), Diagnostic("residual", step.rest))
+
+    def test_a_residual_is_probed_at_the_eight_points_s1_used(self):
+        """More or fewer points would change what the S1 records replay to."""
+        points = probes(2, 9)
+        self.assertEqual(len(set(points)), 9)
+        maps = (x(0, 2), x(1, 2))
+        image = compose(LIBRARY.entries[MOTZKIN_AFFINE].target, list(maps), 2, Budget())
+        for place, dead in ((7, True), (8, False)):
+            a, b = points[place]
+            only_there = {(2, 0): Fraction(1), (0, 2): Fraction(1), (1, 0): -2 * a, (0, 1): -2 * b,
+                          (0, 0): a * a + b * b - Fraction(1, 100)}
+            step = first_step(claim_of(add(image, only_there), 2), Use(MOTZKIN_AFFINE, maps))
+            with self.subTest(place):
+                self.assertEqual(step.dead, dead)
 
     def test_the_wrong_lemma_leaves_a_dead_residual(self):
         item, claim = first("A.affine", base="motzkin")

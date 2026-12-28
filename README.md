@@ -18,7 +18,7 @@ rethought.
 | --- | --- | --- | --- |
 | RLS kernel | [`src/ananta/rls/`](src/ananta/rls/) | Decides whether a rational polynomial is nonnegative for all real inputs, from counterexamples, sums of squares, Gram matrices or proof trees with lemmas. Exact arithmetic, standard library only. | Built ([reference](docs/rls.md)) |
 | Lean replay | [`lean.py`](src/ananta/rls/lean.py), [`formal/`](formal/AnantaFormal/README.md) | Replays every kernel proof in Lean 4 + Mathlib and audits its axioms. Statements are built from the raw request, not by kernel code. | Built |
-| Ontology store | [`ontology.py`](src/ananta/rls/ontology.py) | Content-addressed record log, hash-chained, that admits a result only when both checkers agree and alarms on contradictions. | Built |
+| Ontology | [`ontology.py`](src/ananta/rls/ontology.py), [`rules.py`](src/ananta/rls/rules.py) | Content-addressed, hash-chained log of rules and lemmas. A lemma enters only when both checkers agree. A rule turns a goal into small obligations that a partly filled proof step must satisfy. | Built ([reference](docs/rls.md#ontology)); the learner's scoring library is read from it; its training stream and its steps do not use it yet |
 | RLS-Hard | [`src/ananta/domains/`](src/ananta/domains/) | 13 seeded problem families in tiers A–E, with held-out splits and kernel-checked ground truth. | Built ([results](experiments/rls_hard/README.md)) |
 | Baselines | [`src/ananta/baselines/`](src/ananta/baselines/) | SDP with exact rounding, enumeration, refutation and two baselines that apply lemmas, run by the [harness](src/ananta/evaluation/sos_bench.py). | Built |
 | HMTT | [`src/ananta/hmtt/`](src/ananta/hmtt/) | Lossless tokenizer for mixed prose, LaTeX and code: `decode(encode(s)) == s` for every string. | Built, not yet used by a model ([docs](docs/hmtt.md)) |
@@ -67,7 +67,7 @@ resource limits and the Lean replay.
 
 ```
 src/ananta/
-├── rls/            exact checker, Lean replay, ontology store
+├── rls/            exact checker, Lean replay, ontology: rules, store and standing lemmas
 ├── domains/        RLS-Hard problem generators
 ├── baselines/      classical baselines
 ├── evaluation/     benchmark harness: python -m ananta.evaluation.sos_bench
@@ -75,7 +75,7 @@ src/ananta/
 └── hmtt/           tokenizer: python -m ananta.hmtt.cli
 tests/              one folder per package; kernel fixtures in tests/rls/fixtures/
 experiments/        sos_pilot/ (December 2026 pilot), rls_hard/ (Phase 2, B2 and B5 runs),
-                    sleb_v0/ (Phase 3 runs)
+                    sleb_v0/ (Phase 3 runs), ontology/ (admits the standing lemmas)
 formal/             Lean 4 + Mathlib project for the replay
 docs/               rls.md, hmtt.md, design/, research/
 archive/            retired code, kept for reference and not run
@@ -108,7 +108,7 @@ What the repository measures:
 - [Planner](directions.md): open questions, the claims under test and the order of work.
 - [Research journal](ANANTA_RESEARCH.md): decisions and measurements, dated.
 - [End-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md) and the
-  [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its proposed
+  [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its approved
   [redesign](docs/design/2026-12-27-phase3-redesign.md).
 - [Errata](docs/research/errata/): corrections to each paper, kept current with the code.
 - [Paper digests](docs/research/papers/) and [literature surveys](docs/research/literature/).

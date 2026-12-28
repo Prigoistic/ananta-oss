@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-27 (a [redesign of Phase 3](docs/design/2026-12-27-phase3-redesign.md) is proposed and waits for the lead: typed obligations from the ontology drive small checked steps. A probe shows that the families Phase 3 was meant to win are easy for classical search, so C5 leaves Phase 3. PRs #11, #12 and #20 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-27 (a [redesign of Phase 3](docs/design/2026-12-27-phase3-redesign.md) is approved: typed obligations from the ontology drive small checked steps. A probe shows that the families Phase 3 was meant to win are easy for classical search, so C5 leaves Phase 3. The rules, obligations and the lemma log it needs are built (R1). PRs #11, #12 and #20 wait for the lead). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -23,7 +23,7 @@ repo, **[verified]** checked against a primary source, **[planned]** not started
 | HMTT lossless pipeline (`src/ananta/hmtt/`) | P0 done | 47 tests; `decode(encode(s)) == s` on 300 generated cases [measured] | `fix/hmtt-lossless`, PR #3 |
 | RLS v2 kernel (`src/ananta/rls/`) | Done | 43 tests on Python 3.11, standard library only; pilot replay 7,756/7,756 [measured] | `feat/rls-exact-kernel`, PR #5 |
 | Lean replay (`src/ananta/rls/lean.py`) | Done; statements independent of the kernel (PR #8) | Lean accepted 546/546 kernel-proved requests (4 examples, 250 random trees, 250 pilot witnesses, 42 Gram certificates) and both checkers rejected 106/106 tampered statements, allowed axioms only; Python 3.11, standard library only, 70 tests in 624 s [measured, one run]. Reports a missing Mathlib build instead of starting a download. With PR #8, statements and lemma names come from a standard-library-only module. Lean rejects every proof that two injected kernel bugs PROVE (the old replay accepted 3 of 4) and all 128 tampers in 6 classes [measured] | `feat/rls-exact-kernel`, PR #5; `fix/lean-statement-independence`, PR #8 |
-| Ontology record store (`src/ananta/rls/ontology.py`) | Done; log anchored (PR #10) | 22 tests incl. a real Lean admission; 9/9 mutants caught [measured]. PR #10: a chained log rejects moved, dropped and inserted lines, `anchor=` catches truncation and rewrites, and a THEOREM/REFUTED conflict raises `Contradiction`; 28 tests, 9/9 mutants caught [measured] | `feat/rls-exact-kernel`, PR #5; `feat/ontology-anchor`, PR #10 |
+| Ontology record store (`src/ananta/rls/ontology.py`) | Done; log anchored (PR #10) | 22 tests incl. a real Lean admission; 9/9 mutants caught [measured]. PR #10: a chained log rejects moved, dropped and inserted lines, `anchor=` catches truncation and rewrites, and a THEOREM/REFUTED conflict raises `Contradiction`; 28 tests, 9/9 mutants caught [measured]. Redesign R1: typed rules set axis and face obligations; on the 208 S0 certificates of A.affine and A.proj every slice is `met`, and of the wrong slices planted in them over 94% are `dead`, the rest `open`, none `met` [measured]. The six standing lemmas are in a committed log that the kernel and Lean admitted, and SLEB's scoring library is read from it | `feat/rls-exact-kernel`, PR #5; `feat/ontology-anchor`, PR #10; `feat/rls-rules`, PR #25 |
 | Gram/PSD evidence in the kernel | Done | 15 tests incl. 300 random PSD and 300 indefinite matrices with re-checked witnesses; the 21×21 SDP certificate (287-bit LDLᵀ squares, UNKNOWN as flat `sos`) is PROVED as `gram` in ~12 ms and replays in Lean in ~64 s [measured] | `feat/rls-exact-kernel`, PR #5 |
 | RLS-Hard benchmark + classical baselines | Phase 2 measured | 13 families in tiers A–E, 3 seeds; four classical baselines together solve A 0.12, B 0.06, C 0.44, D 0.60, E 1.00 at a 20 s cap; 0 wrong verdicts in 1,536 attempts; all 312 items' ground truth re-checked by the kernel [measured]. The lemma-aware B2 (PR #9) solves A.affine and B.product 24/24 with the training lemmas, and C.robinson_affine 24/24 only with Robinson's; all six baselines fail B.sum (2/24), B.substitution (1/24) and projective images at heights 2–3 (A.proj 0/12, C.robinson_proj 0/14) [measured]. **B5, an enumeration by slices, solves all of these, 24/24 per family in under 0.1 s an item**; all eight baselines together leave only D.rational_weights (0.29) and D.real_zeros (0.50) open, with 0 wrong verdicts in B5's 768 attempts [measured, 2026-12-27, [record](experiments/rls_hard/slice_baseline/README.md)]. Not yet replayed in Lean (B3) | `feat/rls-hard-benchmark`, PR #7 (stacked on #5); `feat/lemma-baseline`, PR #9; `feat/slice-baseline`, PR #24 |
 | Paper errata (`docs/research/errata/`) | Done, all four papers | See §2 | `docs/research-design`, PR #4 |
@@ -70,7 +70,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 | K1 | Gram evidence with an exact PSD check removes the 256-bit wall | 21×21 certificates still return UNKNOWN | Done: PROVED in ~12 ms [measured] |
 | K2 | Lean statements generated by code that shares nothing with the Python kernel (independent second check) | A kernel encoding bug passes both checkers | Done, PR #8: under two injected kernel bugs Lean rejects all 4 buggy proofs; the old replay accepted 3 [measured] |
 | K3 | Tamper controls cover statement drift beyond one coefficient: dropped terms, swapped variables, changed degree, flipped inequality | A tamper class passes Lean | Done, PR #8: 128/128 tampers in 6 classes rejected inside Lean, 23/23 honest accepted [measured] |
-| K4 | Ontology log anchored outside the file; THEOREM/REFUTED conflicts raise an alarm | A truncated or reordered log loads silently | Done, PR #10: truncated, reordered and inserted lines raise `Tampered`, and both THEOREM/REFUTED directions raise `Contradiction` [measured]; no caller records an anchor yet |
+| K4 | Ontology log anchored outside the file; THEOREM/REFUTED conflicts raise an alarm | A truncated or reordered log loads silently | Done, PR #10: truncated, reordered and inserted lines raise `Tampered`, and both THEOREM/REFUTED directions raise `Contradiction` [measured]. The standing log is opened at an anchor committed in the code (`rls/standing.py`) |
 | B1 | RLS-Hard has tiers where classical baselines fail at M4 budgets | Baselines solve every tier quickly | Measured, PR #7: fail on A and C.robinson images, B compositions and D traps; too easy on E, near-boundary and planted sparse [measured]. Lemma-free baselines only (B2) |
 | B2 | A lemma-aware classical baseline (factor the leading form, recover the substitution, prove the base form by SDP, apply the lemma) solves A.affine, B.product and C.robinson_affine | It fails on those families | Held, PR #9: A.affine 24/24 and B.product 24/24 citing only the training lemmas; C.robinson_affine 24/24 only with Robinson's lemma, 0/24 without; every attempt under 54 ms [measured] |
 | B3 | Python and Lean agree on every RLS-Hard item | Any item where they disagree | [planned]; first attempt stopped on 2026-12-22: one `lean` process took the machine's memory and disk, so rerun in small batches with `lean --memory` and a free-disk check |
@@ -97,8 +97,9 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
    working them out. Open question: representation, action format or amount of training. The
    [redesign](docs/design/2026-12-27-phase3-redesign.md) answers with small checked steps, each
    driven by an obligation from the ontology, lemmas read from the store, and three rules read at
-   checker budget 8. It drops the comparison with classical baselines. **Nothing trains until the
-   lead approves it.**
+   checker budget 8. It drops the comparison with classical baselines. **Approved by the
+   lead on 2026-12-27.** Order: R0 baseline, R1 rules and store (both train nothing), R2 steps,
+   data and search, R3 the runs.
 
 ## 5. Branches and pull requests
 
@@ -113,6 +114,7 @@ in the history of #11.
 
 | Branch | Base | Worktree | Contents | PR |
 |---|---|---|---|---|
+| `feat/rls-rules` | `feat/slice-baseline` | `ananta-worktrees/rls-rules` | Redesign R1: typed rules, obligations and diagnostics; rules in the store; the committed lemma log, read by SLEB's scoring | #25 |
 | `feat/slice-baseline` | `docs/phase3-redesign` | `ananta-worktrees/slice-baseline` | Redesign R0: enumeration by slices as the registered baselines `slices` and `slices_all`, run on every RLS-Hard family but the kernel's own controls | #24 |
 | `docs/phase3-redesign` | `feat/sleb-s1` | `ananta-worktrees/phase3-redesign` | Phase 3 redesign for approval, with the slice probe it rests on | #23 |
 | `feat/sleb-s1` | `feat/sleb-s0` | `ananta-worktrees/sleb-s1` | Phase 3 S1: training stream, blind control, search, model, training loop, the registered run and its result | #20 |

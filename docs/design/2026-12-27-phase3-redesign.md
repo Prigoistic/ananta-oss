@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-27 |
-| Status | **Proposed. Nothing here trains until the project lead approves it** |
+| Status | **Approved by the project lead on 2026-12-27.** R0 and R1 are built. Nothing has trained |
 | Replaces | §1 (gate), §3–§5 and §11 of the [Phase 3 design](2026-12-22-phase3-sleb-v0-design.md), which stopped at S1 ([result](../../experiments/sleb_v0/README.md)) |
 | Answers | Issue #21 |
 | Evidence | [`slice_probe.py`](../../experiments/rls_hard/slice_probe.py) and its [record](../../experiments/rls_hard/slice_probe.json); [S1 errors](../../experiments/sleb_v0/s1_errors.json) |
@@ -221,7 +221,7 @@ R0 and R1 train nothing. R1 is useful whatever R3 says.
 - **K was looked at.** S1's error analysis read it in aggregate. No item was inspected to design this plan, but only N is untouched.
 - **Cause.** If T beats F, the steps, the shorter outputs and the extra checks all changed together. Only T against H isolates one thing.
 
-## 11. Decisions for the lead
+## 11. Decisions for the lead, all approved on 2026-12-27
 
 1. Drop the claim against classical methods from Phase 3, and move it to a harder benchmark.
 2. The three arms and the rules in §7, with their thresholds.

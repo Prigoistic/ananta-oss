@@ -1,7 +1,8 @@
-"""The verified library: an append-only, content-addressed store of typed records.
+"""The verified library: an append-only, content-addressed store of typed records and rules.
 
 Statuses and their use policy follow docs/design/2026-12-22-ananta-end-to-end-design.md §5.
-A record's id is the SHA-256 of its canonical JSON. Staleness and ablation are derived
+An entry's id is the SHA-256 of its canonical JSON. A rule names a way to act on a goal; it is
+declared by a person and proves nothing. Staleness and ablation are derived
 from the log, never written into earlier records.
 
 Each log line is the canonical JSON of an entry, its id and `head`, the chain head after it:
@@ -12,6 +13,7 @@ fresh heads still loads; to catch those, record `freeze()` outside the file and 
 as `anchor`.
 """
 
+import copy
 import hashlib
 import json
 from collections.abc import Iterable
@@ -22,7 +24,8 @@ from typing import Protocol
 
 from .checker import VERSION, check_request, lemma_id
 from .lean import PROJECT, run_requests
-from .statement import fields
+from .rules import Rule
+from .statement import canonical, digest, fields
 
 
 class Status(Enum):
@@ -90,18 +93,13 @@ class LeanReplay:
 
     def __init__(self, timeout: float = 1800):
         self.timeout = timeout
-        self.version = (PROJECT / "lean-toolchain").read_text(encoding="utf-8").strip()
+
+    @property
+    def version(self) -> str:
+        return (PROJECT / "lean-toolchain").read_text(encoding="utf-8").strip()
 
     def __call__(self, request: dict) -> bool:
         return run_requests({"admit": request}, timeout=self.timeout)["admit"].accepted
-
-
-def _canonical(value) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
-
-
-def _digest(entry: dict) -> str:
-    return hashlib.sha256(_canonical(entry).encode()).hexdigest()
 
 
 def _chain(head: str, identifier: str) -> str:
@@ -148,20 +146,24 @@ class Invalidation:
         return {"type": "stale", "target": self.target, "reason": self.reason}
 
 
-Entry = Record | Invalidation
+Entry = Record | Invalidation | Rule
 
 
 def _parse(entry) -> Entry:
     """Build an entry from JSON; its id is the hash of the canonical form."""
-    entry = json.loads(_canonical(entry))
-    identifier = _digest(entry)
+    entry = json.loads(canonical(entry))
+    identifier = digest(entry)
     if type(entry) is dict and entry.get("type") == "stale":
         fields(entry, ("type", "target", "reason"), "invalidation")
         if type(entry["target"]) is not str or type(entry["reason"]) is not str:
             raise ValueError("invalidation target and reason must be strings")
         return Invalidation(identifier, entry["target"], entry["reason"])
+    if type(entry) is dict and entry.get("type") == "rule":
+        return _rule(entry)
     fields(entry, ("type", "status", "statement", "evidence", "provenance", "dependencies"),
            "record")
+    if entry["type"] != "record":
+        raise ValueError(f"unknown entry type {entry['type']!r}")
     provenance, dependencies = entry["provenance"], entry["dependencies"]
     fields(provenance, ("source", "round", "checkers"), "provenance")
     if type(provenance["round"]) is not int or provenance["round"] < 0:
@@ -174,6 +176,17 @@ def _parse(entry) -> Entry:
                   Provenance(Source(provenance["source"]), provenance["round"],
                              provenance["checkers"]),
                   tuple(dependencies))
+
+
+def _rule(entry: dict) -> Rule:
+    fields(entry, ("type", "source", "name", "version", "conclusion", "obligations", "soundness"),
+           "rule")
+    if entry["source"] != Source.HUMAN.value:
+        raise ValueError("only a person declares a rule")
+    if type(entry["obligations"]) is not list:
+        raise ValueError("a rule's obligations must be a list")
+    return Rule(entry["name"], entry["version"], entry["conclusion"],
+                tuple(entry["obligations"]), entry["soundness"])
 
 
 def _record(status, statement, evidence, source, round, checkers, dependencies) -> Record:
@@ -206,17 +219,20 @@ def _cited(tree) -> set[str]:
 
 
 class View:
-    """An immutable reading of a log prefix, optionally with records ablated."""
+    """An immutable reading of a log prefix, optionally with records or rules ablated."""
 
     def __init__(self, entries: tuple[Entry, ...], hidden: frozenset[str] = frozenset()):
         self._entries, self._seeds = entries, hidden
         records = {e.id: e for e in entries if isinstance(e, Record)}
-        self._stale = _dependents(records, (e.target for e in entries
-                                            if isinstance(e, Invalidation)))
+        invalidated = {e.target for e in entries if isinstance(e, Invalidation)}
+        self._stale = _dependents(records, invalidated)
         removed = _dependents(records, hidden)
         self._records = {i: r for i, r in records.items() if i not in removed}
         self._theorems = self._active(Status.THEOREM)
         self._refutations = self._active(Status.REFUTED)
+        self._declared = {e.id for e in entries if isinstance(e, Rule)} - hidden
+        self._rules = {e.name: e for e in entries if isinstance(e, Rule)
+                       and e.id in self._declared - invalidated}
 
     def _active(self, status: Status) -> dict[str, str]:
         return {lemma_id(r.statement): i for i, r in self._records.items()
@@ -239,21 +255,33 @@ class View:
     def records(self) -> list[Record]:
         return list(self._records.values())
 
+    def rules(self) -> list[Rule]:
+        """The active rules, in log order."""
+        return list(self._rules.values())
+
+    def rule(self, name: str) -> Rule:
+        return self._rules[name]
+
     def without(self, identifiers: Iterable[str]) -> "View":
-        """Hide the given records and everything that depends on them."""
-        return View(self._entries, self._seeds | frozenset(identifiers))
+        """Hide the given records or rules and every record that depends on them. An id that names
+        no entry is a KeyError: a statement id or a rule's name would hide nothing."""
+        identifiers = frozenset(identifiers)
+        if unknown := identifiers - {e.id for e in self._entries}:
+            raise KeyError(f"no such entry: {', '.join(sorted(unknown))}")
+        return View(self._entries, self._seeds | identifiers)
 
     def lemmas(self, cited: Iterable[str] | None = None) -> list[dict]:
         """Active theorems as `check_proof` lemmas, in log (hence dependency) order.
 
-        With `cited` statement ids, only those theorems and their transitive dependencies.
+        With `cited` statement ids, only those theorems and their transitive dependencies. They
+        are copies: an edit to one never reaches the view.
         """
         chosen = set(self._theorems.values())
         if cited is not None:
             direct = {self._theorems[s] for s in cited if s in self._theorems}
             chosen = direct.union(*(self._records[i].dependencies for i in direct))
-        return [{"id": lemma_id(r.statement), "statement": r.statement,
-                 "proof": r.evidence["tree"]}
+        return [{"id": lemma_id(r.statement), "statement": copy.deepcopy(r.statement),
+                 "proof": copy.deepcopy(r.evidence["tree"])}
                 for i, r in self._records.items() if i in chosen]
 
     def admit(self, entry: Entry) -> dict | None:
@@ -263,8 +291,12 @@ class View:
         or refutes one that has an active THEOREM.
         """
         if isinstance(entry, Invalidation):
-            if entry.target not in self:
-                raise Refused(f"cannot invalidate unknown record {entry.target}")
+            if entry.target not in self and entry.target not in self._declared:
+                raise Refused(f"cannot invalidate unknown entry {entry.target}")
+            return None
+        if isinstance(entry, Rule):
+            if entry.name in self._rules:
+                raise Refused(f"rule {entry.name} is already active; invalidate it first")
             return None
         if entry.status is Status.AXIOM and entry.provenance.source is not Source.HUMAN:
             raise Refused("only human review admits an AXIOM")
@@ -346,14 +378,14 @@ class Store:
 
     def _append(self, entry: Entry, *, fresh: bool) -> None:
         if any(existing.id == entry.id for existing in self._entries):
-            raise Refused(f"record {entry.id} is already in the log")
+            raise Refused(f"entry {entry.id} is already in the log")
         request = self.view().admit(entry)
         if fresh and request is not None and not self.replay(request):
             raise Disagreement(f"kernel proved {lemma_id(request['problem'])} but replay "
                                f"{self.replay.version} rejected it")
         head = _chain(self._head, entry.id)
         if fresh and self.path is not None:
-            line = _canonical({"id": entry.id, "entry": entry.entry(), "head": head})
+            line = canonical({"id": entry.id, "entry": entry.entry(), "head": head})
             with self.path.open("a", encoding="utf-8") as log:
                 log.write(line + "\n")
         self._entries.append(entry)
@@ -395,8 +427,17 @@ class Store:
         self._append(record, fresh=True)
         return record
 
+    def declare(self, rule: Rule) -> None:
+        """Log a rule a person wrote. One rule of each name is active at a time."""
+        self._append(rule, fresh=True)
+
     def invalidate(self, identifier: str, reason: str) -> Invalidation:
-        """Mark a record STALE; everything depending on it becomes STALE too."""
+        """Mark a record STALE, and everything depending on it, or retire a rule."""
         entry = _parse({"type": "stale", "target": identifier, "reason": reason})
         self._append(entry, fresh=True)
         return entry
+
+
+def load(path: Path, anchor: str) -> View:
+    """The log at `path` as it stood at `anchor`, re-checked by the kernel but not by Lean."""
+    return Store(path, replay=LeanReplay(), anchor=anchor).at(anchor)

@@ -10,6 +10,15 @@ KIND = "forall_real_nonnegative"
 MAX_VARIABLES = 16
 
 
+def canonical(value) -> str:
+    """The one JSON text of a value, which every content address hashes."""
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def digest(value) -> str:
+    return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+
 def fields(record, names, label):
     if type(record) is not dict or len(record) != len(names) or record.keys() != set(names):
         raise ValueError(f"{label} must contain exactly {', '.join(names)}")
@@ -24,8 +33,7 @@ class Statement:
         return {"kind": KIND, "variables": list(self.variables), "terms": terms_of(self.target)}
 
     def identifier(self) -> str:
-        canonical = json.dumps(self.record(), sort_keys=True, separators=(",", ":"))
-        return hashlib.sha256(canonical.encode()).hexdigest()
+        return digest(self.record())
 
 
 def statement(problem) -> Statement:

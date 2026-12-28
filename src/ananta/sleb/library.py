@@ -4,7 +4,8 @@ from dataclasses import dataclass
 from fractions import Fraction
 from heapq import heapify, heappop, heappush
 
-from ananta.domains import sos
+from ananta.rls import standing
+from ananta.rls.ontology import View
 from ananta.rls.polynomial import (
     MAX_RESULT_TERMS,
     Budget,
@@ -121,6 +122,11 @@ class Library:
         return cls(tuple(entry(lemma.record()) for base in bases
                          for lemma in (base.multiplied, base.affine)))
 
+    @classmethod
+    def from_view(cls, view: View) -> "Library":
+        """The active lemmas of an ontology view, in log order."""
+        return cls(tuple(map(entry, view.lemmas())))
+
     @property
     def claims(self) -> dict[str, Statement]:
         """Each lemma's statement by id, as the kernel's rules take lemmas."""
@@ -142,5 +148,6 @@ class Library:
 
 
 def standard() -> Library:
-    """The evaluation library: Motzkin, Choi-Lam and Robinson, each multiplied then affine."""
-    return Library.from_bases(sos.BASES.values())
+    """The evaluation library: the standing lemmas of the ontology, which are Motzkin, Choi-Lam
+    and Robinson, each multiplied then affine."""
+    return Library.from_view(standing.view())
