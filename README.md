@@ -117,7 +117,8 @@ What the repository measures:
 - [End-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md) and the
   [Phase 3 design](docs/design/2026-12-22-phase3-sleb-v0-design.md), with its approved
   [redesign](docs/design/2026-12-27-phase3-redesign.md) and the
-  [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md).
+  [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md). Proposed next: a
+  [harder benchmark, then a model that chooses what to try](docs/design/2026-12-28-choice-plan.md).
 - [Errata](docs/research/errata/): corrections to each paper, kept current with the code.
 - [Paper digests](docs/research/papers/) and [literature surveys](docs/research/literature/).
   The digests are dated snapshots, and their code references predate the 22 December 2026

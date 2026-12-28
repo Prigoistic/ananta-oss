@@ -639,3 +639,17 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **Independent review.** Its own scorer gave the same marks and the same scores for each lemma, and the checkpoints gave all 3,468 answers again. It corrected the first version of this entry: the evidence that something is read rested on too weak a comparison, now replaced by the swap of lemmas and the policy that sees only the axis; the count of axes included a constant one that training never draws; and one sentence drew a cause from one seed.
 
 **Decision.** The plan stops here, as its §7 says. The next plan is about reading lemmas, and nothing trains before it is approved.
+
+### 28 December 2026 · Harder lemma goals, probed before planning on them
+
+**Question.** The next direction leaves a lemma's maps to the ontology's rule and trains a model only to choose what to try. Is there a kind of goal where that choice is the hard part?
+
+**Result** [measured; [record](experiments/rls_hard/choice_probe.json)]. Not among the eight kinds tried. An extra square stops B5, and the eight registered baselines prove 0 of the 72 goals they were given. But methods we did not have prove most of them. With whole-number maps, an SDP with lemma images as columns and a search that keeps only images below the goal prove 93 of 96 between them within 20 seconds a goal, and all 96 on a quieter machine. Fraction maps times an unknown factor beat those attacks, 0 of 24, and looked hard.
+
+**A mistake caught in review.** I first wrote the plan around that last kind. The independent reviewer then proved all 24 of its goals, each in under 3 seconds. Where the factor is zero, the goal is exactly the extra square, and that gives the rest away. With three extra squares that attack proves 0 of 12, but slices that tolerate a few wrong coefficients prove 8 of 12 (9 on a quieter machine).
+
+**Why.** For a fixed degree, "lemma images times squares, plus squares" is a convex cone, and the dual of the failed SDP scores every listed image at once, for any lemma. And a planted goal leaks its image wherever the extra terms do not touch it.
+
+**What it does not show.** The kinds have 12 to 24 goals each, and "not a sum of squares" is numeric. That these eight fell does not prove that every kind will.
+
+**Next.** The [choice plan](docs/design/2026-12-28-choice-plan.md) is proposed: keep the attacks as baselines, try at most three more kinds of goals, each attacked by someone who did not build it, and train nothing unless one survives.

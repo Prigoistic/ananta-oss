@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-29 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan waits for the lead. It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 were merged on 2026-12-29). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-29 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan is proposed and waits for the lead: a [harder benchmark, then a model that only chooses what to try](docs/design/2026-12-28-choice-plan.md). It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 were merged on 2026-12-29). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -59,7 +59,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 | C2 | The gain comes from the diagnostics' content | Wrong or shuffled diagnostics keep the gain | [planned] Phase 4 |
 | C3 | Verification refines representations, not only inference-time repair | Inference-only repair matches, or ablating the probe subspace changes nothing | [planned] Phase 4 |
 | C4 | A checked, recursive lemma library helps on held-out families | Per-lemma removal at matched budget changes nothing | [planned] Phase 5 |
-| C5 | Learned search beats SDP + exact rounding on the hard tier | Classical baselines match it at equal wall-clock | Not testable on RLS-Hard tiers A–C: enumeration by slices solves them [measured, 2026-12-27]. Waits for a harder benchmark |
+| C5 | Learned search beats SDP + exact rounding on the hard tier | Classical baselines match it at equal wall-clock | Not testable on RLS-Hard tiers A–C: enumeration by slices solves them [measured, 2026-12-27]. Waits for a harder benchmark, which H1 of the [choice plan](docs/design/2026-12-28-choice-plan.md) looks for |
 | D1 | Energy trained by multi-positive InfoNCE on checked siblings, scoring before verification; UNKNOWN never a negative | Pairwise logistic or no energy does as well | [planned] Phase 3 |
 | D2 | Continuous refinement → rational rounding → exact check | Plain descent on the exact residual does as well | [planned] Phase 6 |
 | D3 | Residual and hindsight curriculum keeps expert iteration from plateauing | Solve rate flat after round 2 | [planned] Phase 3 |
@@ -75,7 +75,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 | B2 | A lemma-aware classical baseline (factor the leading form, recover the substitution, prove the base form by SDP, apply the lemma) solves A.affine, B.product and C.robinson_affine | It fails on those families | Held, PR #9: A.affine 24/24 and B.product 24/24 citing only the training lemmas; C.robinson_affine 24/24 only with Robinson's lemma, 0/24 without; every attempt under 54 ms [measured] |
 | B3 | Python and Lean agree on every RLS-Hard item | Any item where they disagree | [planned]; first attempt stopped on 2026-12-22: one `lean` process took the machine's memory and disk, so rerun in small batches with `lean --memory` and a free-disk check |
 | B5 | A classical solver that recovers lemma maps solves the families Phase 3 targets | It fails on them | Held, 2026-12-27, as the registered baselines `slices` and `slices_all` (redesign R0): 96/96 items of four families citing only the training lemmas, and 144/144 of six with Robinson's; 0 wrong verdicts in 768 attempts [measured, [record](experiments/rls_hard/slice_baseline/README.md)] |
-| B4 | Harder variants keep classical baselines failing: refutations needing high-height rational points, near-boundary images, rational-weight planted items, a multiplier-degree holdout | The new variants fall like the old | [planned] |
+| B4 | Harder variants keep classical baselines failing: refutations needing high-height rational points, near-boundary images, rational-weight planted items, a multiplier-degree holdout | The new variants fall like the old | Eight kinds of lemma goals probed on 2026-12-28: none holds up as hard. Extra squares, sums of images, unknown factors and maps with fractions fall to classical attacks that are not baselines yet [measured, [record](experiments/rls_hard/choice_probe.json)]. The rest is [planned] |
 | L1 | Lyapunov certificates reuse the same loop unchanged | Domain-specific changes are needed | [planned] Phase 6 |
 
 ## 4. Next gates
@@ -108,8 +108,11 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
    search is rebuilt. **Stopped the same day:** both arms get 145 of 145 items on the two trained
    lemmas and at most 17 of 144 with a new one ([result](experiments/matching/README.md)). On fresh
    items of their own training stream they write a right slice for about 10% of synthetic lemmas.
-   **Next, not written yet:** a plan for how a model learns to read a lemma, or for leaving the maps
-   to the ontology's rule.
+   **Next, proposed on 2026-12-28 and not approved:** the
+   [choice plan](docs/design/2026-12-28-choice-plan.md) leaves the maps to the ontology's rule. It
+   first looks for a benchmark where choosing what to try is the hard part (H0, H1; nothing trains),
+   in at most three rounds, and stops if there is none. None of the first eight
+   kinds of goals held up as hard.
 
 ## 5. Branches and pull requests
 
