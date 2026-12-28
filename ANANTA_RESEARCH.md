@@ -653,3 +653,13 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **What it does not show.** The kinds have 12 to 24 goals each, and "not a sum of squares" is numeric. That these eight fell does not prove that every kind will.
 
 **Next.** The [choice plan](docs/design/2026-12-28-choice-plan.md) is proposed: keep the attacks as baselines, try at most three more kinds of goals, each attacked by someone who did not build it, and train nothing unless one survives.
+
+### 29 December 2026 · Python and Lean agree on RLS-Hard
+
+**Question.** Does Lean accept exactly the proofs that the kernel accepts, over everything the classical runs recorded?
+
+**Result** [measured; [record](experiments/rls_hard/lean_replay.json)]. Yes. Of 549 distinct requests, the kernel proved 525 and Lean accepts all of them. The other 24 are the benchmark's own broken proofs, and Lean accepts none. Counterexamples have no Lean replay, so the 48 answers with one rest on the kernel alone.
+
+**What went wrong on the way.** The first run seemed to show 48 disagreements. Three requests are too large on purpose, and Lean ran out of memory on them, which failed every request in the same file. Each request of such a file now runs again alone. The first run also solved the items again on another processor, where 78 answers came out slightly different. The requests are now collected once, on the machine that made the runs, and committed.
+
+**What it does not show.** Both checkers could share a wrong idea of the problem. The Lean statements are built without kernel code to make that less likely.

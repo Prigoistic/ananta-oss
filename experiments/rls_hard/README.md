@@ -163,3 +163,16 @@ that nothing matches exactly. Every solve is an exact proof. None of the eight k
 - The machine was shared during the run. On a quieter one those counts were 96 of 96 and 9 of 12.
 - A worker needs up to 2.5 GB of memory, so run a few families at a time on a small machine.
 - The [choice plan](../../docs/design/2026-12-28-choice-plan.md) rests on this.
+
+## Lean replay
+
+**`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every
+recorded answer? The 302 distinct items of seeds 0–2 and the 530 answers that the eight baselines got
+right give 832 answers and 549 distinct requests with a proof or a Gram matrix.
+- Lean accepts all 525 that the kernel proved, and none of the 24 broken ones.
+- Three of those 24 are too large on purpose. The kernel refuses them at its limits, and Lean runs
+  out of memory at 13 GB.
+- All 530 answers reproduce their recorded verdict, size and trace on the machine that made the runs.
+  On an x86 machine 78 do not, because the solvers round differently. So the requests are committed.
+- The replay took 36 minutes on a GitHub runner. The `Lean replay` workflow repeats it when started
+  by hand.
