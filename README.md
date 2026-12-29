@@ -159,7 +159,6 @@ messages and pull request titles follow [Conventional Commits](https://www.conve
 
 ## License
 
-The repository has no `LICENSE` file yet, so default copyright applies: all rights reserved.
-Choosing a license is an open decision.
+Ananta is released under the [Apache License 2.0](LICENSE).
 
 **Project lead:** Priyam Ghosh, [github.com/Prigoistic/ananta-oss](https://github.com/Prigoistic/ananta-oss)

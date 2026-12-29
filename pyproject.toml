@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "Exact verification for small from-scratch mathematical reasoning models"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 dependencies = []
 
 [project.optional-dependencies]
