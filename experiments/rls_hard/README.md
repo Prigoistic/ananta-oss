@@ -151,6 +151,19 @@ seeds 0–2.
 - A policy that never reads the goal solves at most 69 at 64 checks, and at most 2 at 8.
 - One that reads each slice perfectly solves 143 at 8.
 
+**`choice_probe.py` → `choice_probe.json`.** Are there lemma goals that classical search cannot do?
+Each goal is one or more lemma images, some times an unknown factor, plus one or three squares, so
+that nothing matches exactly. Every solve is an exact proof. None of the eight kinds holds up as hard.
+- With whole-number maps, two methods that are not baselines yet prove 93 of 96 goals within 20
+  seconds. The eight registered baselines prove none of the 72 goals they were given, over all
+  kinds.
+- With fraction maps times an unknown factor, three of the new attacks prove 0 of 24. A fourth, found
+  by an independent review, proves all 24. With three extra squares it proves none, and a fifth
+  proves 8 of 12.
+- The machine was shared during the run. On a quieter one those counts were 96 of 96 and 9 of 12.
+- A worker needs up to 2.5 GB of memory, so run a few families at a time on a small machine.
+- The [choice plan](../../docs/design/2026-12-28-choice-plan.md) rests on this.
+
 ## Lean replay
 
 **`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every

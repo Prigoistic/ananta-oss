@@ -1,0 +1,180 @@
+{
+ "machine": "arm64",
+ "workers": 2,
+ "cap_seconds": 20.0,
+ "earlier_cap_seconds": 5.0,
+ "families": {
+  "one image": {
+   "goals": 24,
+   "most_terms": 84,
+   "table": {
+    "solved": 24,
+    "median_seconds": 0.76,
+    "max_seconds": 2.24
+   },
+   "below": {
+    "solved": 24,
+    "median_seconds": 0.04,
+    "max_seconds": 0.06
+   },
+   "earlier": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "told": {
+    "solved": 24,
+    "median_seconds": 0.09,
+    "max_seconds": 0.21
+   }
+  },
+  "dense sum, 4 variables": {
+   "goals": 24,
+   "most_terms": 209,
+   "below": {
+    "solved": 24,
+    "median_seconds": 0.14,
+    "max_seconds": 0.48
+   }
+  },
+  "dense sum, 6 variables": {
+   "goals": 24,
+   "most_terms": 921,
+   "below": {
+    "solved": 21,
+    "median_seconds": 9.72,
+    "max_seconds": 19.71
+   }
+  },
+  "cofactor": {
+   "goals": 24,
+   "most_terms": 161,
+   "table": {
+    "solved": 24,
+    "median_seconds": 3.11,
+    "max_seconds": 6.72
+   },
+   "earlier": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "told": {
+    "solved": 24,
+    "median_seconds": 1.17,
+    "max_seconds": 3.04
+   }
+  },
+  "27 fractions": {
+   "goals": 12,
+   "most_terms": 84,
+   "below": {
+    "solved": 4,
+    "median_seconds": 4.2,
+    "max_seconds": 9.57
+   },
+   "descent": {
+    "solved": 1,
+    "median_seconds": 8.99,
+    "max_seconds": 8.99
+   },
+   "told": {
+    "solved": 12,
+    "median_seconds": 0.05,
+    "max_seconds": 0.13
+   }
+  },
+  "27 fractions, cofactor": {
+   "goals": 12,
+   "most_terms": 165,
+   "table": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "below": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "descent": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "plane": {
+    "solved": 12,
+    "median_seconds": 0.27,
+    "max_seconds": 0.96
+   },
+   "told": {
+    "solved": 12,
+    "median_seconds": 0.45,
+    "max_seconds": 1.87
+   }
+  },
+  "93 fractions, cofactor": {
+   "goals": 12,
+   "most_terms": 165,
+   "table": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "below": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "descent": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "plane": {
+    "solved": 12,
+    "median_seconds": 0.27,
+    "max_seconds": 2.8
+   },
+   "earlier": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "told": {
+    "solved": 12,
+    "median_seconds": 0.64,
+    "max_seconds": 1.82
+   }
+  },
+  "93 fractions, cofactor, 3 squares": {
+   "goals": 12,
+   "most_terms": 165,
+   "descent": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "plane": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "outliers": {
+    "solved": 8,
+    "median_seconds": 1.53,
+    "max_seconds": 10.51
+   },
+   "earlier": {
+    "solved": 0,
+    "median_seconds": null,
+    "max_seconds": null
+   },
+   "told": {
+    "solved": 12,
+    "median_seconds": 0.57,
+    "max_seconds": 1.49
+   }
+  }
+ }
+}
