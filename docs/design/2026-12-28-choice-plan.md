@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-28 |
-| Status | **Proposed. Needs the project lead's approval.** It asks for H0 and H1 only, and neither trains a model |
+| Status | **Approved on 2026-12-29** for H0 and H1. Neither trains a model. H0 is [done](../../experiments/rls_hard/attack_baseline/README.md) |
 | Follows | The [lemma matching plan](2026-12-28-lemma-matching-plan.md), which stopped by its own rule ([result](../../experiments/matching/README.md)) |
 | Evidence | [`choice_probe.py`](../../experiments/rls_hard/choice_probe.py) and its [record](../../experiments/rls_hard/choice_probe.json) |
 
@@ -35,6 +35,8 @@ Every goal is a sum of terms f(m)·q² and one or three more squares, where f �
 | The same, times a factor | 12 | 0 | 0 | 0 | **12** | | | 12 |
 | 93 fractions, times a factor | 12 | 0 | 0 | 0 | **12** | | 0 | 12 |
 | The same, with three extra squares | 12 | | | 0 | 0 | **8** | 0 | 12 |
+
+**Since then:** rewritten as baselines, the attacks solve every goal in this table, including those that Outliers and Below leave here ([record](../../experiments/rls_hard/choice_probe.json)). The table shows the run that this plan was approved on.
 
 An empty cell was not run. Columns lists only whole-number maps, so its zeros on fractions are expected. The reviewer's variant of Plane for goals without a factor also proves all 12 of "one image, 27 fractions" [one-off]. The run shared the machine with other work, and two counts depend on its speed. On a quieter machine Below proved all 24 of the three-image goals and Outliers 9 of the last 12. The four goals that Outliers leaves are too few to call hard. The 6-variable goals exceed the kernel's 256 terms: there the kernel proves the remainder, and the rest is an exact identity.
 

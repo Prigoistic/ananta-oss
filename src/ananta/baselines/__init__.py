@@ -1,6 +1,6 @@
 """Classical RLS-Hard baselines behind one contract; the RLS kernel judges every answer."""
 
-from . import enumeration, lemma, refute, sdp, slices
+from . import below, columns, descent, enumeration, lemma, outliers, plane, refute, sdp, slices
 from .core import Attempt, Budget, OutOfBudget, Solve, attempt
 
 BASELINES: dict[str, Solve] = {
@@ -12,6 +12,11 @@ BASELINES: dict[str, Solve] = {
     "lemma_all": lemma.solve_all,
     "slices": slices.solve,
     "slices_all": slices.solve_all,
+    "columns": columns.solve,
+    "below": below.solve,
+    "descent": descent.solve,
+    "plane": plane.solve,
+    "outliers": outliers.solve,
 }
 
 __all__ = ["BASELINES", "Attempt", "Budget", "OutOfBudget", "Solve", "attempt"]

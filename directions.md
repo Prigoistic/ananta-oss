@@ -3,7 +3,7 @@
 The planner. It says what is fixed in the papers, what we are testing beyond them, and where each
 piece stands today. Update it whenever an experiment starts, finishes or changes its decision.
 
-Last updated: 2026-12-29 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan is proposed and waits for the lead: a [harder benchmark, then a model that only chooses what to try](docs/design/2026-12-28-choice-plan.md). It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 were merged on 2026-12-29). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
+Last updated: 2026-12-30 (the [lemma matching plan](docs/design/2026-12-28-lemma-matching-plan.md) has run and stopped by its own rule: asked for one match alone, both arms get all 145 items of two trained lemmas right and at most 17 of 144 with a new lemma, where 87 were needed ([result](experiments/matching/README.md)). They remember those two lemmas and hardly read any. The next plan is approved: a [harder benchmark, then a model that only chooses what to try](docs/design/2026-12-28-choice-plan.md). Its first step, five new attacks as baselines, is [done](experiments/rls_hard/attack_baseline/README.md). It follows the [redesign](docs/design/2026-12-27-phase3-redesign.md), whose arm T solved 0 of 145 and 0 of 144. PRs #11, #12, #20 and #23 to #30 were merged on 2026-12-29). Design: [end-to-end design](docs/design/2026-12-22-ananta-end-to-end-design.md).
 Journal of record: [ANANTA_RESEARCH.md](ANANTA_RESEARCH.md). Tags: **[measured]** run in this
 repo, **[verified]** checked against a primary source, **[planned]** not started.
 
@@ -75,7 +75,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
 | B2 | A lemma-aware classical baseline (factor the leading form, recover the substitution, prove the base form by SDP, apply the lemma) solves A.affine, B.product and C.robinson_affine | It fails on those families | Held, PR #9: A.affine 24/24 and B.product 24/24 citing only the training lemmas; C.robinson_affine 24/24 only with Robinson's lemma, 0/24 without; every attempt under 54 ms [measured] |
 | B3 | Python and Lean agree on every RLS-Hard item | Any item where they disagree | Held on 2026-12-29: Lean accepts all 525 distinct requests that the kernel proved and none of the 24 broken ones. Three of those are past the limits of both [measured, [record](experiments/rls_hard/lean_replay.json)] |
 | B5 | A classical solver that recovers lemma maps solves the families Phase 3 targets | It fails on them | Held, 2026-12-27, as the registered baselines `slices` and `slices_all` (redesign R0): 96/96 items of four families citing only the training lemmas, and 144/144 of six with Robinson's; 0 wrong verdicts in 768 attempts [measured, [record](experiments/rls_hard/slice_baseline/README.md)] |
-| B4 | Harder variants keep classical baselines failing: refutations needing high-height rational points, near-boundary images, rational-weight planted items, a multiplier-degree holdout | The new variants fall like the old | Eight kinds of lemma goals probed on 2026-12-28: none holds up as hard. Extra squares, sums of images, unknown factors and maps with fractions fall to classical attacks that are not baselines yet [measured, [record](experiments/rls_hard/choice_probe.json)]. The rest is [planned] |
+| B4 | Harder variants keep classical baselines failing: refutations needing high-height rational points, near-boundary images, rational-weight planted items, a multiplier-degree holdout | The new variants fall like the old | Eight kinds of lemma goals probed on 2026-12-28: none holds up as hard. The baselines `columns`, `below`, `descent`, `plane` and `outliers` prove all 120 goals of up to 256 terms between them [measured, [record](experiments/rls_hard/choice_probe.json)]. The rest is [planned] |
 | L1 | Lyapunov certificates reuse the same loop unchanged | Domain-specific changes are needed | [planned] Phase 6 |
 
 ## 4. Next gates
@@ -108,7 +108,7 @@ compute, on held-out families, with ≥3 seeds and curves over checker budgets 1
    search is rebuilt. **Stopped the same day:** both arms get 145 of 145 items on the two trained
    lemmas and at most 17 of 144 with a new one ([result](experiments/matching/README.md)). On fresh
    items of their own training stream they write a right slice for about 10% of synthetic lemmas.
-   **Next, proposed on 2026-12-28 and not approved:** the
+   **Running, approved on 2026-12-29:** the
    [choice plan](docs/design/2026-12-28-choice-plan.md) leaves the maps to the ontology's rule. It
    first looks for a benchmark where choosing what to try is the hard part (H0, H1; nothing trains),
    in at most three rounds, and stops if there is none. None of the first eight
@@ -131,6 +131,10 @@ in the history of #11.
 
 | PR | Branch, deleted | Contents |
 |---|---|---|
+| #34 | `chore/apache-license` | The Apache-2.0 license |
+| #33 | `feat/lean-replay-records` | Lean replay of every recorded RLS-Hard answer |
+| #32 | `docs/choice-plan` | The choice plan, approved, with the probe it rests on |
+| #31 | `fix/review-leftovers` | Small faults left over from the reviews |
 | #30 | `feat/lemma-matching-runs` | Lemma matching L1: the runs of seed 0, their verdict and whether the arms read a lemma |
 | #29 | `feat/lemma-matching` | Lemma matching L0: the question, its stream, its scoring, the runner and the verdict |
 | #28 | `docs/lemma-matching-plan` | The lemma matching plan for approval, with the axis probe it rests on |

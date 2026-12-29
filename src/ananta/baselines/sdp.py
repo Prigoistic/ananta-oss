@@ -144,11 +144,11 @@ def _certificates(arity: int, poly: Poly, k: int, basis, gram):
         yield {"kind": "proof", "lemmas": [], "tree": tree}
 
 
-def _solve(problem: dict, budget: Budget, choose_basis) -> dict | None:
+def _solve(problem: dict, budget: Budget, choose_basis, powers=MULTIPLIER_POWERS) -> dict | None:
     arity, poly = target(problem)
     if not poly or degree(poly) % 2:
         return None
-    for k in MULTIPLIER_POWERS:
+    for k in powers:
         lifted = mul(power(sphere(arity), k, arity), poly)
         basis = choose_basis(lifted)
         budget.tick()
@@ -179,3 +179,7 @@ def solve_full(problem: dict, budget: Budget) -> dict | None:
 def solve_newton(problem: dict, budget: Budget) -> dict | None:
     return _solve(problem, budget, newton_basis)
 
+
+def squares(problem: dict, budget: Budget) -> dict | None:
+    """The same search for squares that add up to the goal itself, without a multiplier."""
+    return _solve(problem, budget, newton_basis, (0,))

@@ -18,6 +18,7 @@ from ananta.domains.algebra import (
     cancel_node,
     const_node,
     degree,
+    evaluate,
     mul,
     mul_node,
     power,
@@ -42,12 +43,15 @@ def grid(arity: int) -> np.ndarray:
 
 
 def nonnegative_on(poly: Poly, points: np.ndarray) -> bool:
+    """Whether no point shows the polynomial below zero. Rounding errors grow with the degree, so
+    each value that looks negative is computed again exactly."""
     if not poly:
         return True
     powers = np.array(list(poly), dtype=float)
     coefficients = np.array([float(c) for c in poly.values()])
     values = np.prod(points[:, None, :] ** powers[None, :, :], axis=2) @ coefficients
-    return bool(values.min() >= -1e-9 * max(1.0, np.abs(coefficients).max()))
+    low = points[values < -1e-9 * max(1.0, np.abs(coefficients).max())]
+    return all(evaluate(poly, tuple(map(Fraction, point))) >= 0 for point in low.tolist())
 
 
 def _choices(partners: list):
@@ -59,7 +63,6 @@ def _choices(partners: list):
 def _peel(residual: Poly, basis, points, budget: Budget):
     if not residual:
         return []
-    budget.tick()
     lead = max(residual)
     if any(e % 2 for e in lead) or residual[lead] < 0:
         return None
@@ -68,6 +71,7 @@ def _peel(residual: Poly, basis, points, budget: Budget):
     partners = [m for m in basis
                 if m < root and tuple(a + b for a, b in zip(root, m, strict=True)) in residual]
     for chosen in _choices(partners):
+        budget.tick()
         square = {root: Fraction(1)}
         for m in chosen:
             square[m] = residual[tuple(a + b for a, b in zip(root, m, strict=True))] / (2 * weight)
@@ -80,14 +84,14 @@ def _peel(residual: Poly, basis, points, budget: Budget):
     return None
 
 
-def solve(problem: dict, budget: Budget) -> dict | None:
+def _solve(problem: dict, budget: Budget, powers: tuple[int, ...]) -> dict | None:
     arity, poly = target(problem)
     if not poly or degree(poly) % 2:
         return None
     points = grid(arity)
     if not nonnegative_on(poly, points):
         return None
-    for k in MULTIPLIER_POWERS:
+    for k in powers:
         lifted = mul(power(sphere(arity), k, arity), poly)
         squares = _peel(lifted, newton_basis(lifted), points, budget)
         if squares is None:
@@ -100,3 +104,12 @@ def solve(problem: dict, budget: Budget) -> dict | None:
         if budget.check(problem, evidence)["verdict"] == "PROVED":
             return evidence
     return None
+
+
+def solve(problem: dict, budget: Budget) -> dict | None:
+    return _solve(problem, budget, MULTIPLIER_POWERS)
+
+
+def squares(problem: dict, budget: Budget) -> dict | None:
+    """The same search for squares that add up to the goal itself, without a multiplier."""
+    return _solve(problem, budget, (0,))

@@ -663,3 +663,13 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **What went wrong on the way.** The first run seemed to show 48 disagreements. Three requests are too large on purpose, and Lean ran out of memory on them, which failed every request in the same file. Each request of such a file now runs again alone. The first run also solved the items again on another processor, where 78 answers came out slightly different. The requests are now collected once, on the machine that made the runs, and committed.
 
 **What it does not show.** Both checkers could share a wrong idea of the problem. The Lean statements are built without kernel code to make that less likely.
+
+### 30 December 2026 · Five more classical baselines
+
+**Question.** Do the attacks that broke the choice probe's goals still work when they see only the goal, and do they reach anything new on RLS-Hard?
+
+**Result** [measured; [write-up](experiments/rls_hard/attack_baseline/README.md)]. They work, and they do not. As baselines they prove all 120 of the probe's goals that fit the kernel's 256 terms, where the earlier eight prove none of the 72 they were given. On RLS-Hard they prove 97 of 288 items, all of which the earlier eight had solved. 29 items stay open to all 13.
+
+**What the review caught.** On small goals of high degree, `below` ran far past its budget and took over 3 GB. Its tests had not looked there. It now declines what is too large, and a test holds it to that.
+
+**What it does not show.** The attacks are tuned to our own generators. One changed constant can hide a goal from them, so a new kind of goal counts as hard only after they have been retuned to it.
