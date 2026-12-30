@@ -1,0 +1,4712 @@
+{
+ "machine": "arm64",
+ "summary": {
+  "needed": 144,
+  "polynomials": 24,
+  "families": 17,
+  "goals": 72,
+  "separated": 72,
+  "proved": 61,
+  "degree 2": {
+   "tried": 72,
+   "proved": 0
+  },
+  "degree 4": {
+   "tried": 72,
+   "proved": 0
+  },
+  "zeros": {
+   "tried": 72,
+   "proved": 0
+  },
+  "faces": {
+   "tried": 72,
+   "proved": 60
+  },
+  "baselines": {
+   "tried": 12,
+   "proved": 1
+  },
+  "always_proved": [
+   "choi-lam Q",
+   "choi-lam S",
+   "choi-lam-reznick F",
+   "even sextic 4, 2",
+   "even sextic 4, 3",
+   "even sextic 5, 2",
+   "even sextic 5, 4",
+   "gap quartic",
+   "gap sextic",
+   "horn",
+   "kunert-scheiderer",
+   "lax 5",
+   "lax 5 at squares",
+   "motzkin",
+   "reznick M",
+   "reznick T",
+   "reznick U",
+   "reznick octic",
+   "robinson",
+   "stengle"
+  ],
+  "never_proved": [
+   "even sextic 5, 3",
+   "hypercube 6",
+   "lax 7"
+  ]
+ },
+ "sources": {
+  "reznick 2007": "B. Reznick, On Hilbert's construction of positive polynomials, 2007, arxiv.org/abs/0707.2156",
+  "reznick 2005": "B. Reznick, On the absence of uniform denominators in Hilbert's 17th problem, 2003, arxiv.org/abs/math/0306163",
+  "kunert": "A. Kunert, C. Scheiderer, Extreme positive ternary sextics, 2015, arxiv.org/abs/1508.03816",
+  "guo": "F. Guo, E. Kaltofen, L. Zhi, Certificates of impossibility of Hilbert-Artin representations of a given degree for definite polynomials and functions, 2012, arxiv.org/abs/1203.0253",
+  "goel": "C. Goel, S. Kuhlmann, B. Reznick, On the Choi-Lam analogue of Hilbert's 1888 theorem for symmetric forms, 2015, arxiv.org/abs/1505.08145",
+  "goel even": "C. Goel, S. Kuhlmann, B. Reznick, The analogue of Hilbert's 1888 theorem for even symmetric forms, 2015, arxiv.org/abs/1509.07482",
+  "blekherman": "G. Blekherman, J. Hauenstein, J. C. Ottem, K. Ranestad, B. Sturmfels, Algebraic boundaries of Hilbert's SOS cones, 2011, arxiv.org/abs/1107.1846",
+  "hypercube": "G. Blekherman, J. Gouveia, J. Pfeiffer, Sums of squares on the hypercube, 2014, arxiv.org/abs/1402.4199",
+  "faces of cones": "G. Blekherman, S. Iliman, M. Kubitzke, Dimensional differences between faces of the cones of nonnegative polynomials and sums of squares, 2013, arxiv.org/abs/1305.0642",
+  "laurent": "M. Laurent, L. F. Vargas, Exactness of Parrilo's conic approximations for copositive matrices and associated low order bounds for the stability number of a graph, 2021, arxiv.org/abs/2109.12876",
+  "buckley": "A. Buckley, K. Sivic, New examples of extremal positive linear maps, 2016, arxiv.org/abs/1611.09513"
+ },
+ "goals": {
+  "motzkin": {
+   "family": "motzkin",
+   "source": "reznick 2007",
+   "reason": "arithmetic and geometric means",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "c2cfc3566faa9bc2",
+     "variables": 2,
+     "degree": 6,
+     "terms": 4,
+     "squares": {
+      "margin": -17.51138822742634,
+      "bound": -17.511388219768847,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.997520332100085e-07,
+      "bound": 1.4259604552702143e-07
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 1.4127206153794827e-08,
+      "bound": 2.9548796476319694e-07
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -3.004535664267744e-09,
+      "bound": 1.0453170551372182e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.6009034193865398,
+      "bound": 0.6009034193865398
+     }
+    },
+    {
+     "index": 1,
+     "digest": "3a06a649208c58cf",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -9.625982838004,
+      "bound": -9.625371487642859,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.4979976671427775e-08,
+      "bound": 2.97246405267515e-08
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 8.770872915268169e-10,
+      "bound": 5.547551618079183e-08
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": 7.953585768327527e-09,
+      "bound": 1.3355568206918633e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.28345873869166943,
+      "bound": 0.2834587387218934
+     }
+    },
+    {
+     "index": 2,
+     "digest": "e6b66fcd734362c5",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -11.074526730849069,
+      "bound": -11.073914156536107,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.5010810985880163e-08,
+      "bound": 3.2187415399675956e-08
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 7.1553585693979995e-09,
+      "bound": 5.502220723485607e-08
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.2438261624804932e-08,
+      "bound": 6.899502302815108e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.28345873869166943,
+      "bound": 0.2834587387218934
+     }
+    }
+   ]
+  },
+  "choi-lam S": {
+   "family": "choi-lam S",
+   "source": "reznick 2007",
+   "reason": "arithmetic and geometric means",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "579a966802c4036e",
+     "variables": 2,
+     "degree": 6,
+     "terms": 4,
+     "squares": {
+      "margin": -17.662849938052133,
+      "bound": -17.660123635507485,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.2604598831407673e-10,
+      "bound": 2.103693746979829e-10
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.3287376436445236e-09,
+      "bound": 1.9913929394377305e-09
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -4.278772453398962e-11,
+      "bound": 4.183300927884659e-10
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.4249716737282285,
+      "bound": 0.4249716737291388
+     }
+    },
+    {
+     "index": 1,
+     "digest": "5426890cebbaaff0",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -13.834036076154273,
+      "bound": -13.83338522127929,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.0028847053698244e-10,
+      "bound": 2.3901403078951944e-10
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.3092153694165375e-10,
+      "bound": 3.784065838452477e-10
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -7.494347993019955e-10,
+      "bound": 2.240999510960684e-09
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.369625705502942,
+      "bound": 0.3696257055100863
+     }
+    },
+    {
+     "index": 2,
+     "digest": "dee554ebb8762d43",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -9.101950394454283,
+      "bound": -9.10128899256807,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": 6.368949902830842e-11,
+      "bound": 6.368949902830842e-11
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.959025498438914e-11,
+      "bound": 8.454809075075786e-11
+     },
+     "zero_search_seconds": 1.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.4328170881842135e-11,
+      "bound": 3.5279795751463894e-10
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.369625705502942,
+      "bound": 0.3696257055100863
+     }
+    }
+   ]
+  },
+  "robinson": {
+   "family": "even sextics",
+   "source": "reznick 2007",
+   "reason": "an identity with the multiplier x^2 + y^2",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "93a7c4570d21dd93",
+     "variables": 2,
+     "degree": 6,
+     "terms": 10,
+     "squares": {
+      "margin": -18.35798372343129,
+      "bound": -18.35785647630887,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6220504491969183e-12,
+      "bound": 1.0066183997459177e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.6262261032278013e-12,
+      "bound": 2.3676755001034167e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.837322807664017e-12,
+      "bound": 2.3829549444798204e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.27386202730203696,
+      "bound": 0.27386202730333675
+     }
+    },
+    {
+     "index": 1,
+     "digest": "bec04d5b6931f99f",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -19.72128878774021,
+      "bound": -19.718135138735082,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6252632279500717e-12,
+      "bound": 8.907319326567631e-13
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.624437047411259e-12,
+      "bound": 2.3901158829886526e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.835422265414484e-12,
+      "bound": 2.5361379663024763e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.5,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.27386202730124165,
+      "bound": 0.27386202730268794
+     }
+    },
+    {
+     "index": 2,
+     "digest": "33a2d1ce606dc5f4",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -17.570621940646838,
+      "bound": -17.570621938123523,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6165934442415117e-12,
+      "bound": 1.2987388942065081e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.6168146080491377e-12,
+      "bound": 3.0874608425435213e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.833049333340763e-12,
+      "bound": 3.055555808373356e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.2134258090359462,
+      "bound": 0.21342580903731068
+     }
+    }
+   ]
+  },
+  "reznick T": {
+   "family": "reznick T",
+   "source": "reznick 2007",
+   "reason": "an identity with a quadratic multiplier",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "5dabb96285a8b258",
+     "variables": 2,
+     "degree": 6,
+     "terms": 19,
+     "squares": {
+      "margin": -9.921008945556776,
+      "bound": -9.920352832204014,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.9650540555861547e-10,
+      "bound": 2.569665036311619e-10
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.8405959303504353e-10,
+      "bound": 4.2554959556184713e-10
+     },
+     "zero_search_seconds": 1.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -7.347895163289702e-11,
+      "bound": 4.547444643066001e-10
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.3556117367150561,
+      "bound": 0.35561173671616475
+     }
+    },
+    {
+     "index": 1,
+     "digest": "2baeef1f4609c180",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -9.313038727194455,
+      "bound": -9.31239621571631,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": 5.867301874689927e-11,
+      "bound": 5.867301874689927e-11
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 66,
+      "margin": -2.3022203054049672e-10,
+      "bound": 4.890139543300975e-10
+     },
+     "zero_search_seconds": 1.3,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.0254247890794254e-10,
+      "bound": 1.82626491707083e-09
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.353172831891204,
+      "bound": 0.35317283189358456
+     }
+    },
+    {
+     "index": 2,
+     "digest": "a3a3faf00833ff71",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -14.71103710177548,
+      "bound": -14.710415878780525,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.2876643559072563e-10,
+      "bound": 2.3173735153037e-10
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -8.80006962747369e-11,
+      "bound": 4.0903347375831345e-10
+     },
+     "zero_search_seconds": 1.3,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -9.88356500237811e-10,
+      "bound": 2.5706584083629025e-09
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.3556117367913263,
+      "bound": 0.35561173679269653
+     }
+    }
+   ]
+  },
+  "reznick U": {
+   "family": "reznick U",
+   "source": "reznick 2007",
+   "reason": "calculus",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "386e0486eb44f985",
+     "variables": 2,
+     "degree": 6,
+     "terms": 15,
+     "squares": {
+      "margin": -1.2930474170390227,
+      "bound": -1.2929265614476813,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8350336905700136e-12,
+      "bound": 1.8787332800584977e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -5.7343999687694415e-09,
+      "bound": 1.25530367073301e-08
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.044744733059678e-12,
+      "bound": 3.746558618900053e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.07855887284139398,
+      "bound": 0.07855969743619488
+     }
+    },
+    {
+     "index": 1,
+     "digest": "f46309cb3c3ed71f",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.9005071371806216,
+      "bound": -0.900384842164786,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8351716190791117e-12,
+      "bound": 1.7381929229287607e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.834934595380996e-12,
+      "bound": 3.9756323233497426e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -5.242593081299759e-12,
+      "bound": 1.872502153332789e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.06649155015351906,
+      "bound": 0.06649237478026773
+     }
+    },
+    {
+     "index": 2,
+     "digest": "4a627f306f0b4e0f",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.9502495582561857,
+      "bound": -0.950225196836163,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8359684488319174e-12,
+      "bound": 1.8449408667464695e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.835403484913039e-12,
+      "bound": 3.830807199234343e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.058739485541676e-12,
+      "bound": 3.35231842285566e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.078558872841405,
+      "bound": 0.0785596974347615
+     }
+    }
+   ]
+  },
+  "reznick M": {
+   "family": "reznick M",
+   "source": "reznick 2007",
+   "reason": "an identity with the multiplier x^2 + y^2",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "7045da969449a1ee",
+     "variables": 2,
+     "degree": 6,
+     "terms": 8,
+     "squares": {
+      "margin": -21.740239638645672,
+      "bound": -21.73724950345256,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6062578888460937e-12,
+      "bound": 1.4664935932273693e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.6366688522318327e-12,
+      "bound": 2.3970270213169442e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.8307274856272845e-12,
+      "bound": 3.2505664826487646e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 6,
+      "other_zeros": 4,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.20573046375306825,
+      "bound": 0.2057304637539703
+     }
+    },
+    {
+     "index": 1,
+     "digest": "9e71d9c23a4477e4",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -21.27140019054659,
+      "bound": -21.271376255731823,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6179530035032806e-12,
+      "bound": 1.3395951015127139e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.618976943073982e-12,
+      "bound": 2.9896640718618528e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.8375066794862952e-12,
+      "bound": 2.3911150837108153e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 6,
+      "other_zeros": 4,
+      "frame_terms": 17,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.17299062665205645,
+      "bound": 0.17299062680527622
+     }
+    },
+    {
+     "index": 2,
+     "digest": "3c16158de14ae187",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -10.699088935247596,
+      "bound": -10.69906251009883,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.619074280053142e-12,
+      "bound": 1.349975686792959e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.6230540100901124e-12,
+      "bound": 2.734680537574974e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.833650478288257e-12,
+      "bound": 3.1215446893995136e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 6,
+      "other_zeros": 4,
+      "frame_terms": 17,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.19428536614279143,
+      "bound": 0.19428547025617582
+     }
+    }
+   ]
+  },
+  "reznick octic": {
+   "family": "reznick octic",
+   "source": "reznick 2007",
+   "reason": "arithmetic and geometric means",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "2af6b672d58d48f4",
+     "variables": 2,
+     "degree": 8,
+     "terms": 4,
+     "squares": {
+      "margin": -2.1760968963255474,
+      "bound": -2.175895002491794,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 0.0004384971926795221,
+      "bound": 0.0004384971926795221
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 91,
+      "margin": -0.00013254622660016128,
+      "bound": 0.0001781104292604141
+     },
+     "zero_search_seconds": 3.3,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 82,
+      "margin": -3.540230035908506e-09,
+      "bound": 1.832149443270481e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 21,
+      "face": 6,
+      "margin": 0.1644226864287072,
+      "bound": 0.1644228521062132
+     }
+    },
+    {
+     "index": 1,
+     "digest": "c728ecdd84ff2140",
+     "variables": 2,
+     "degree": 8,
+     "terms": 45,
+     "squares": {
+      "margin": -3.605516073444294,
+      "bound": -3.6053182290099888,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -6.201917402447524e-07,
+      "bound": 7.667866952942859e-06
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 91,
+      "margin": -5.385465250589006e-06,
+      "bound": 5.983987875879393e-06
+     },
+     "zero_search_seconds": 3.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 82,
+      "margin": 1.9615042588923467e-09,
+      "bound": 2.034926405158899e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.7,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 21,
+      "face": 6,
+      "margin": 0.16442269084691613,
+      "bound": 0.16442277405326422
+     }
+    },
+    {
+     "index": 2,
+     "digest": "26f6d07a17a18950",
+     "variables": 2,
+     "degree": 8,
+     "terms": 45,
+     "squares": {
+      "margin": -3.0109520164085546,
+      "bound": -3.010751186347658,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 66,
+      "margin": 2.1672650643812833e-06,
+      "bound": 2.1672650643812833e-06
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 91,
+      "margin": -8.355607279818115e-07,
+      "bound": 1.3095199733470508e-06
+     },
+     "zero_search_seconds": 3.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 82,
+      "margin": 1.195163872188805e-09,
+      "bound": 3.752328836537089e-09
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.7,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 4,
+      "degree": 2,
+      "squares": 21,
+      "face": 6,
+      "margin": 0.16442269084691613,
+      "bound": 0.16442277405326422
+     }
+    }
+   ]
+  },
+  "stengle": {
+   "family": "stengle",
+   "source": "reznick 2005",
+   "reason": "x z < 0 bounds the square from below",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "ab1401aadcafc6b2",
+     "variables": 2,
+     "degree": 6,
+     "terms": 7,
+     "squares": {
+      "margin": -0.3962048473059429,
+      "bound": -0.39618139889013504,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": 7.592045308529768e-07,
+      "bound": 7.592045308529768e-07
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 3.392055755589189e-07,
+      "bound": 3.392055755589189e-07
+     },
+     "zero_search_seconds": 74.8,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 2,
+      "degree": 4,
+      "equations": 60,
+      "margin": 7.445037106271508e-08,
+      "bound": 7.445037106271508e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 2,
+      "other_zeros": 0,
+      "frame_terms": 7,
+      "degree": 2,
+      "squares": 15,
+      "face": 6,
+      "margin": 0.012504219914952604,
+      "bound": 0.012504242930720277
+     }
+    },
+    {
+     "index": 1,
+     "digest": "ad5db8c3684346af",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.6849031504584683,
+      "bound": -0.6848780280963709,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": 3.820031417866771e-06,
+      "bound": 3.820031417866771e-06
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 1.5593253991603484e-06,
+      "bound": 1.5593253991603484e-06
+     },
+     "zero_search_seconds": 75.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 2,
+      "degree": 4,
+      "equations": 60,
+      "margin": 4.4219884633156034e-08,
+      "bound": 4.4219884633156034e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 2,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 15,
+      "face": 6,
+      "margin": 0.027496695565541733,
+      "bound": 0.027496713244972604
+     }
+    },
+    {
+     "index": 2,
+     "digest": "fa56478ba34b56c0",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.42284976180124956,
+      "bound": -0.42282604932541246,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": 3.394693080560036e-07,
+      "bound": 3.394693080560036e-07
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": 7.998474388367537e-08,
+      "bound": 3.5687172683651625e-07
+     },
+     "zero_search_seconds": 52.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 2,
+      "degree": 4,
+      "equations": 60,
+      "margin": 7.535103090198839e-09,
+      "bound": 7.058993523045842e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 2,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 15,
+      "face": 6,
+      "margin": 0.017344118848707315,
+      "bound": 0.017344120150930564
+     }
+    }
+   ]
+  },
+  "kunert-scheiderer": {
+   "family": "kunert-scheiderer",
+   "source": "kunert",
+   "reason": "its ten zeros",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "abcfb928ba564199",
+     "variables": 2,
+     "degree": 6,
+     "terms": 19,
+     "squares": {
+      "margin": -11.618858977781825,
+      "bound": -11.615640961869893,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6243283735459e-12,
+      "bound": 9.993672556163347e-13
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.6257690888682936e-12,
+      "bound": 2.478184324417043e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.83154234129867e-12,
+      "bound": 3.0298402675654756e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.2730322545697329,
+      "bound": 0.2730322545710617
+     }
+    },
+    {
+     "index": 1,
+     "digest": "c23c2a38e453da33",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -17.794876460613487,
+      "bound": -17.791825099404434,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.616789953963141e-12,
+      "bound": 1.1905476604567866e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.617812037937429e-12,
+      "bound": 3.1030733538273125e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.833863801579121e-12,
+      "bound": 3.1947777756613505e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.25206357153482706,
+      "bound": 0.2520635715359347
+     }
+    },
+    {
+     "index": 2,
+     "digest": "054d8c35189f1863",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -12.101806921512201,
+      "bound": -12.10178299800317,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -2.6148285605787988e-12,
+      "bound": 1.1441958491786863e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -2.616413735144086e-12,
+      "bound": 3.3053143555505926e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.8361349073259463e-12,
+      "bound": 2.3754748168514084e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 11,
+      "degree": 2,
+      "squares": 15,
+      "face": 5,
+      "margin": 0.22906801747178887,
+      "bound": 0.22906801747314187
+     }
+    }
+   ]
+  },
+  "choi-lam Q": {
+   "family": "choi-lam Q",
+   "source": "reznick 2007",
+   "reason": "arithmetic and geometric means",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "3c398dc95233a277",
+     "variables": 3,
+     "degree": 4,
+     "terms": 5,
+     "squares": {
+      "margin": -5.310746172218516,
+      "bound": -5.310623089759387,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -1.1630206101046715e-10,
+      "bound": 4.40025182957271e-10
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -3.8521491729531535e-11,
+      "bound": 9.662779465458016e-10
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -2.402280673673112e-09,
+      "bound": 1.9404152784563422e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.1,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 13,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.3183975749103352,
+      "bound": 0.3184248007593504
+     }
+    },
+    {
+     "index": 1,
+     "digest": "e3edd0bf036ae879",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -5.255765786636091,
+      "bound": -5.255636500034528,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -1.0778125764893162e-09,
+      "bound": 1.8827134018462033e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.8163385884066848e-10,
+      "bound": 9.145873502980351e-10
+     },
+     "zero_search_seconds": 1.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": 8.965829615229281e-10,
+      "bound": 2.220230810312529e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 13,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.19938799822795997,
+      "bound": 0.19939269918906877
+     }
+    },
+    {
+     "index": 2,
+     "digest": "d08136fd111fa28e",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -6.714090677117215,
+      "bound": -6.713451284912943,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": 1.5831509122306455e-09,
+      "bound": 9.934345734929906e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -5.230900025194826e-09,
+      "bound": 2.746444049961383e-08
+     },
+     "zero_search_seconds": 1.4,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -2.1503278694907737e-09,
+      "bound": 2.31473289424855e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 13,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.3183975749106006,
+      "bound": 0.3184248007711985
+     }
+    }
+   ]
+  },
+  "choi-lam-reznick F": {
+   "family": "choi-lam-reznick F",
+   "source": "blekherman",
+   "reason": "its ten nodes",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "de055caebaef756d",
+     "variables": 3,
+     "degree": 4,
+     "terms": 19,
+     "squares": {
+      "margin": -6.4505522597488865,
+      "bound": -6.449934252804711,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.6206704488723665e-12,
+      "bound": 2.489203287936448e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.6202238573766167e-12,
+      "bound": 6.596334589659136e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.4197391803662398e-12,
+      "bound": 7.876144181295786e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 4,
+      "other_zeros": 6,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.211126880191047,
+      "bound": 0.21113099362498833
+     }
+    },
+    {
+     "index": 1,
+     "digest": "06b84d20374413f7",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -6.494926894045869,
+      "bound": -6.494292530878518,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.619012711053483e-12,
+      "bound": 2.655320407995987e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.6075664815966793e-12,
+      "bound": 7.109979272001965e-12
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -7.35068284622544e-12,
+      "bound": 2.971001222817904e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 4,
+      "other_zeros": 6,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.2988989906888269,
+      "bound": 0.29890465999424787
+     }
+    },
+    {
+     "index": 2,
+     "digest": "524cbb2fa4914155",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -7.243502696855585,
+      "bound": -7.242882116873922,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.6208575322604078e-12,
+      "bound": 2.55306886742801e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.5914797454447277e-12,
+      "bound": 7.889022768381437e-12
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.4339461545636233e-12,
+      "bound": 5.819678072782608e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 4,
+      "other_zeros": 6,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.17339663172478983,
+      "bound": 0.17340161606014295
+     }
+    }
+   ]
+  },
+  "gap quartic": {
+   "family": "cone gap",
+   "source": "faces of cones",
+   "reason": "its double zeros",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "284e5f5e436e3da7",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -0.021619323672411903,
+      "bound": -0.021614414708282237,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.45760019940237e-08,
+      "bound": 5.536131841843428e-08
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.5478063655754601e-12,
+      "bound": 9.369172104811696e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -3.5124066652688416e-13,
+      "bound": 6.640243910283061e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 14,
+      "margin": 0.1343815080015895,
+      "bound": 0.13438303723773198
+     }
+    },
+    {
+     "index": 1,
+     "digest": "9b76e54370bae26a",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -0.009659746815680041,
+      "bound": -0.009658772282016712,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -1.5717657968644088e-12,
+      "bound": 3.732042452853079e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -3.932112412599062e-11,
+      "bound": 1.983088138146627e-10
+     },
+     "zero_search_seconds": 1.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.2713170438813675e-11,
+      "bound": 2.2173729519181506e-10
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 14,
+      "margin": 0.10644181176325175,
+      "bound": 0.10644334064766622
+     }
+    },
+    {
+     "index": 2,
+     "digest": "fae22417caa8e8ed",
+     "variables": 3,
+     "degree": 4,
+     "terms": 33,
+     "squares": {
+      "margin": -0.01787440822644507,
+      "bound": -0.017869388594474206,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -1.5745618049155894e-12,
+      "bound": 3.2454872123111045e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.5711491029853709e-12,
+      "bound": 8.293532527403613e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": 7.240100838151128e-13,
+      "bound": 8.778311411106188e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 6,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 14,
+      "margin": 0.10644181176325175,
+      "bound": 0.10644334064766622
+     }
+    }
+   ]
+  },
+  "gap sextic": {
+   "family": "cone gap",
+   "source": "faces of cones",
+   "reason": "its double zeros",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "2c4052502114ea6d",
+     "variables": 2,
+     "degree": 6,
+     "terms": 19,
+     "squares": {
+      "margin": -0.3002846603922849,
+      "bound": -0.3002585223576563,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8352186602439594e-12,
+      "bound": 2.197270143611263e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.835817819045528e-12,
+      "bound": 3.4980768282011354e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.0469656264916054e-12,
+      "bound": 4.550582133333592e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.2,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.02276703803846611,
+      "bound": 0.02276788587165597
+     }
+    },
+    {
+     "index": 1,
+     "digest": "36ecf0fcb0b18f73",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.650064948257809,
+      "bound": -0.6500600411286133,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8363697237864877e-12,
+      "bound": 1.7496282200823998e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.8307284831859653e-12,
+      "bound": 4.550498866606745e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.0499041529649243e-12,
+      "bound": 3.637978807091713e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.01990348637691784,
+      "bound": 0.0199036425030856
+     }
+    },
+    {
+     "index": 2,
+     "digest": "ba8e3d1cf3584961",
+     "variables": 2,
+     "degree": 6,
+     "terms": 28,
+     "squares": {
+      "margin": -0.6200797210649444,
+      "bound": -0.6200577079055403,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 45,
+      "margin": -1.8340451397146843e-12,
+      "bound": 2.3587711645012277e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 66,
+      "margin": -1.840852272720869e-12,
+      "bound": 3.971684092718419e-12
+     },
+     "zero_search_seconds": 0.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 3,
+      "degree": 4,
+      "equations": 57,
+      "margin": -1.0496270990858961e-12,
+      "bound": 3.24881788138498e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 7,
+      "other_zeros": 0,
+      "frame_terms": 18,
+      "degree": 2,
+      "squares": 15,
+      "face": 8,
+      "margin": 0.016800009860567604,
+      "bound": 0.01680018154447646
+     }
+    }
+   ]
+  },
+  "lax 5": {
+   "family": "lax",
+   "source": "goel",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "6092ba31c9c206d2",
+     "variables": 3,
+     "degree": 4,
+     "terms": 29,
+     "squares": {
+      "margin": -5.910377347133926,
+      "bound": -5.909757470664593,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.6210878058966992e-12,
+      "bound": 2.7256391588181828e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.619670776831485e-12,
+      "bound": 7.351036446223702e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.0984355769222966e-12,
+      "bound": 6.763700710621379e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.3,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.5339602423276194,
+      "bound": 0.533987364574989
+     }
+    },
+    {
+     "index": 1,
+     "digest": "f3b5b9ce6824dfd8",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -7.091121600428512,
+      "bound": -7.090492701334423,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.6213746685245455e-12,
+      "bound": 2.7924607071128094e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.6078084340311913e-12,
+      "bound": 7.523814904430992e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.4393652212074003e-12,
+      "bound": 6.67282895605581e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.5,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.409376962753699,
+      "bound": 0.40938202654073125
+     }
+    },
+    {
+     "index": 2,
+     "digest": "62a37fd5e2350f2e",
+     "variables": 3,
+     "degree": 4,
+     "terms": 35,
+     "squares": {
+      "margin": -7.8137613376627835,
+      "bound": -7.813103628323207,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "equations": 84,
+      "margin": -2.621204773253573e-12,
+      "bound": 2.6789681584205027e-12
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -2.6215234653535618e-12,
+      "bound": 6.605493929612294e-12
+     },
+     "zero_search_seconds": 1.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 149,
+      "margin": -1.5350936857984872e-12,
+      "bound": 7.672307233974607e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.5,
+      "zeros": 10,
+      "other_zeros": 0,
+      "frame_terms": 19,
+      "degree": 2,
+      "squares": 20,
+      "face": 10,
+      "margin": 0.5339602423233631,
+      "bound": 0.5339873645621847
+     }
+    }
+   ]
+  },
+  "lax 7": {
+   "family": "lax",
+   "source": "goel",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "89064f84560d781a",
+     "variables": 5,
+     "degree": 4,
+     "terms": 126,
+     "squares": {
+      "margin": -0.7879941266536672,
+      "bound": -0.7879388108440021,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 462,
+      "margin": -0.006908775686416814,
+      "bound": -0.006902846163947415
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.2,
+      "equations": 1287,
+      "margin": -9.17510799651221e-12,
+      "bound": 2.3595611575721875e-11
+     },
+     "zero_search_seconds": 3.7,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.4,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 1251,
+      "margin": -7.454982010030944e-12,
+      "bound": 2.3218760247800674e-11
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 120.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "killed at cap",
+       "seconds": 10.1
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "killed at cap",
+       "seconds": 10.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.2
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.1
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.1
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 1,
+     "digest": "6d23bcb97e7da44d",
+     "variables": 5,
+     "degree": 4,
+     "terms": 126,
+     "squares": {
+      "margin": -0.44404567213837015,
+      "bound": -0.4439844118234728,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 462,
+      "margin": -0.006239927993350164,
+      "bound": -0.006233454353907569
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.3,
+      "equations": 1287,
+      "margin": -9.174874116458988e-12,
+      "bound": 2.3340749472078315e-11
+     },
+     "zero_search_seconds": 4.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.6,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 1251,
+      "margin": -7.419942136700904e-12,
+      "bound": 2.148592415096573e-11
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 120.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.6
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 2,
+     "digest": "62ec1c46baec2867",
+     "variables": 5,
+     "degree": 4,
+     "terms": 126,
+     "squares": {
+      "margin": -0.5201849638090225,
+      "bound": -0.5201249877504914,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 462,
+      "margin": -0.00669520518616035,
+      "bound": -0.006688578588048458
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.2,
+      "equations": 1287,
+      "margin": -9.178331707304666e-12,
+      "bound": 2.3634736528999056e-11
+     },
+     "zero_search_seconds": 4.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 4.0,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 1251,
+      "margin": -7.613571450286846e-12,
+      "bound": 2.1572077457676642e-11
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 120.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.6
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "lax 5 at squares": {
+   "family": "lax at squares",
+   "source": "goel even",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "b10d5188ce500673",
+     "variables": 3,
+     "degree": 8,
+     "terms": 29,
+     "squares": {
+      "margin": -5.019379824040063,
+      "bound": -5.018936542444729,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -0.0002689919434253601,
+      "bound": -0.0002678179847520959
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "equations": 455,
+      "margin": -1.9400923198670107e-07,
+      "bound": 1.5173779974175794e-07
+     },
+     "zero_search_seconds": 9.4,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.7,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 439,
+      "margin": 1.2655388917811777e-09,
+      "bound": 1.2655388917811777e-09
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 1.0,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 29,
+      "degree": 4,
+      "squares": 84,
+      "face": 16,
+      "margin": 0.0037580572774099483,
+      "bound": 0.0037580572774099483
+     }
+    },
+    {
+     "index": 1,
+     "digest": "660bb1c721ab9b4e",
+     "variables": 3,
+     "degree": 8,
+     "terms": 165,
+     "squares": {
+      "margin": -4.498424341359816,
+      "bound": -4.497988746623335,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 286,
+      "margin": -0.0002460674289643819,
+      "bound": -0.00024490717579946086
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.6,
+      "equations": 455,
+      "margin": -1.936305578685787e-07,
+      "bound": 1.5232743343085442e-07
+     },
+     "zero_search_seconds": 13.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.5,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 439,
+      "margin": -3.784041132744773e-08,
+      "bound": 2.8030552545743603e-08
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 8.8,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 29,
+      "degree": 4,
+      "squares": 84,
+      "face": 16,
+      "margin": 0.0037580566756012347,
+      "bound": 0.0037580594559601943
+     }
+    },
+    {
+     "index": 2,
+     "digest": "09e8f7d6b3922e22",
+     "variables": 3,
+     "degree": 8,
+     "terms": 165,
+     "squares": {
+      "margin": -5.439963799102016,
+      "bound": -5.4395129467012,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -0.0002802997153175092,
+      "bound": -0.00027909927457005906
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 455,
+      "margin": -9.630794396149427e-07,
+      "bound": 7.677098318309428e-07
+     },
+     "zero_search_seconds": 11.8,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.3,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 439,
+      "margin": 6.611563473892279e-10,
+      "bound": 6.611563473892279e-10
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 8.4,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 29,
+      "degree": 4,
+      "squares": 84,
+      "face": 16,
+      "margin": 0.0037580566756012347,
+      "bound": 0.0037580594559601943
+     }
+    }
+   ]
+  },
+  "horn": {
+   "family": "horn",
+   "source": "laurent",
+   "reason": "two identities, one on each side of a case",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "55e15fb9691cab16",
+     "variables": 4,
+     "degree": 4,
+     "terms": 15,
+     "squares": {
+      "margin": -14.225579420182333,
+      "bound": -14.224672684534497,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 210,
+      "margin": -1.023999956989754e-07,
+      "bound": 3.668853396088245e-08
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "equations": 495,
+      "margin": -5.734393628505608e-09,
+      "bound": 6.392981588554392e-09
+     },
+     "zero_search_seconds": 2.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.4,
+      "zeros": 0,
+      "other_zeros": 150,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 35,
+      "face": 10,
+      "margin": 0.24817829822770443,
+      "bound": 0.2481837859593119
+     }
+    },
+    {
+     "index": 1,
+     "digest": "e308ed44d63e44ae",
+     "variables": 4,
+     "degree": 4,
+     "terms": 70,
+     "squares": {
+      "margin": -16.528180709482303,
+      "bound": -16.527184787653376,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 210,
+      "margin": -5.11999868324357e-07,
+      "bound": 1.9891151481488123e-07
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -2.867195651710835e-08,
+      "bound": 3.238513396341958e-08
+     },
+     "zero_search_seconds": 3.4,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.8,
+      "zeros": 0,
+      "other_zeros": 150,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 35,
+      "face": 10,
+      "margin": 0.006126557143282147,
+      "bound": 0.006126563032097909
+     }
+    },
+    {
+     "index": 2,
+     "digest": "016d88481dbe666f",
+     "variables": 4,
+     "degree": 4,
+     "terms": 70,
+     "squares": {
+      "margin": -19.15881861022423,
+      "bound": -19.157834200762462,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 210,
+      "margin": -2.047999920554164e-08,
+      "bound": 7.2524055094724815e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.6,
+      "equations": 495,
+      "margin": -2.867199333086451e-08,
+      "bound": 3.220808375559159e-08
+     },
+     "zero_search_seconds": 4.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.9,
+      "zeros": 0,
+      "other_zeros": 150,
+      "frame_terms": 15,
+      "degree": 2,
+      "squares": 35,
+      "face": 10,
+      "margin": 0.30271482351736156,
+      "bound": 0.3027202171536396
+     }
+    }
+   ]
+  },
+  "choi-lam biform": {
+   "family": "choi-lam biform",
+   "source": "buckley",
+   "reason": "minors",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "84eb229aca374b02",
+     "variables": 5,
+     "degree": 4,
+     "terms": 9,
+     "squares": {
+      "margin": -4.954909194707922,
+      "bound": -4.954636300160066,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 462,
+      "margin": -3.713598332679169e-06,
+      "bound": 2.2811337249684094e-06
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.4,
+      "equations": 1287,
+      "margin": -5.606041090828814e-06,
+      "bound": 8.62693228720346e-06
+     },
+     "zero_search_seconds": 78.6,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 6.9,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 133,
+      "margin": 0.9576542065879864,
+      "bound": 0.9576566613496208
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.6,
+      "zeros": 17,
+      "other_zeros": 0,
+      "frame_terms": 23,
+      "degree": 4,
+      "squares": 126,
+      "face": 77,
+      "margin": -1.7586968349728479e-12,
+      "bound": 1.9553469954303182e-11
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": true,
+       "note": "",
+       "seconds": 0.8
+      },
+      "sdp_newton": {
+       "proved": true,
+       "note": "",
+       "seconds": 0.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.4
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.1
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 1,
+     "digest": "cc841008459b6b4c",
+     "variables": 5,
+     "degree": 4,
+     "terms": 126,
+     "squares": {
+      "margin": -2.061664628987339,
+      "bound": -2.061374593467122,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 462,
+      "margin": -7.445969640426852e-07,
+      "bound": 4.7011931433860177e-07
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.4,
+      "equations": 1287,
+      "margin": -1.118799881700868e-06,
+      "bound": 1.7181807911992308e-06
+     },
+     "zero_search_seconds": 36.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 7.9,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 621,
+      "margin": 0.18083934597247017,
+      "bound": 0.18084182280227393
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.2,
+      "zeros": 10,
+      "other_zeros": 15,
+      "frame_terms": 20
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "killed at cap",
+       "seconds": 10.1
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.5
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 2,
+     "digest": "6b6fa2ca680b0f51",
+     "variables": 5,
+     "degree": 4,
+     "terms": 126,
+     "squares": {
+      "margin": -4.81759028884155,
+      "bound": -4.817313198209984,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 462,
+      "margin": -1.4868521012508507e-07,
+      "bound": 9.165090822382815e-08
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.3,
+      "equations": 1287,
+      "margin": -2.2485764426255445e-07,
+      "bound": 4.1508256418132383e-07
+     },
+     "zero_search_seconds": 27.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 6.5,
+      "zeros": 6,
+      "degree": 4,
+      "equations": 387,
+      "margin": 0.42977010567394,
+      "bound": 0.4297825025855623
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.4,
+      "zeros": 12,
+      "other_zeros": 30,
+      "frame_terms": 23,
+      "degree": 4,
+      "squares": 126,
+      "face": 75,
+      "margin": -9.427433146059342e-13,
+      "bound": 1.9163781672659752e-11
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.1
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.3
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "hypercube 6": {
+   "family": "hypercube",
+   "source": "hypercube",
+   "reason": "compactness",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "de09ac6c80821c8f",
+     "variables": 6,
+     "degree": 4,
+     "terms": 40,
+     "squares": {
+      "margin": -0.0424022102538758,
+      "bound": -0.04238643666740077,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.7,
+      "equations": 924,
+      "margin": -1.9650439552311683e-05,
+      "bound": -1.9341231584979468e-05
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 33.5,
+      "equations": 3003,
+      "margin": 0.0002601359171834371,
+      "bound": 0.00026029013643844023
+     },
+     "zero_search_seconds": 6.3,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.9,
+      "zeros": 0,
+      "other_zeros": 0,
+      "frame_terms": 40,
+      "degree": 2,
+      "squares": 84,
+      "face": 84,
+      "margin": -1.9660411802278145e-05,
+      "bound": -1.928243348494653e-05
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "killed at cap",
+       "seconds": 10.6
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.2
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.1
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 1,
+     "digest": "d679364c8bf844cb",
+     "variables": 6,
+     "degree": 4,
+     "terms": 210,
+     "squares": {
+      "margin": -0.041389422658613326,
+      "bound": -0.041374092455276484,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.0,
+      "equations": 924,
+      "margin": -1.8741539051601644e-05,
+      "bound": -1.702472332920299e-05
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 33.3,
+      "equations": 3003,
+      "margin": 0.00024391665334359656,
+      "bound": 0.0002447091645049245
+     },
+     "zero_search_seconds": 4.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 4.2,
+      "zeros": 0,
+      "other_zeros": 0,
+      "frame_terms": 210,
+      "degree": 2,
+      "squares": 84,
+      "face": 84,
+      "margin": -1.7994314220062832e-05,
+      "bound": -1.767747453898516e-05
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.6
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.8
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.6
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    },
+    {
+     "index": 2,
+     "digest": "f1fed03b58c8344b",
+     "variables": 6,
+     "degree": 4,
+     "terms": 210,
+     "squares": {
+      "margin": -0.036771399164570215,
+      "bound": -0.03675655518907628,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.1,
+      "equations": 924,
+      "margin": -1.7000642637842236e-05,
+      "bound": -1.664546178587606e-05
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 36.4,
+      "equations": 3003,
+      "margin": 0.00022686743588626326,
+      "bound": 0.00022765398414091587
+     },
+     "zero_search_seconds": 4.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.0,
+      "zeros": 0
+     },
+     "faces": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 4.1,
+      "zeros": 0,
+      "other_zeros": 0,
+      "frame_terms": 210,
+      "degree": 2,
+      "squares": 84,
+      "face": 84,
+      "margin": -1.744130933475761e-05,
+      "bound": -1.7075657334487265e-05
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.7
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.8
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.5
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      }
+     }
+    }
+   ]
+  },
+  "even sextic 4, 2": {
+   "family": "even sextics",
+   "source": "guo",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "34f93b6064df72dd",
+     "variables": 3,
+     "degree": 6,
+     "terms": 20,
+     "squares": {
+      "margin": -2.7535128225955376,
+      "bound": -2.753249430446828,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -0.0025529139642788464,
+      "bound": -0.0025522183181951666
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -2.2937615011381284e-08,
+      "bound": 2.2029562195269303e-08
+     },
+     "zero_search_seconds": 2.3,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -6.292148351302396e-12,
+      "bound": 6.8928474039609e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.5,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 20,
+      "degree": 4,
+      "squares": 56,
+      "face": 28,
+      "margin": 0.018298617746053642,
+      "bound": 0.01829925505227084
+     }
+    },
+    {
+     "index": 1,
+     "digest": "4794c61063582521",
+     "variables": 3,
+     "degree": 6,
+     "terms": 84,
+     "squares": {
+      "margin": -2.514648866509322,
+      "bound": -2.5143918262302822,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -0.0025041138672904223,
+      "bound": -0.002503375185897924
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -2.293761690136338e-08,
+      "bound": 2.284680260256078e-08
+     },
+     "zero_search_seconds": 2.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -6.293520670521658e-12,
+      "bound": 6.334266444696368e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 1.9,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 20,
+      "degree": 4,
+      "squares": 56,
+      "face": 28,
+      "margin": 0.018298617746584023,
+      "bound": 0.01829925505099933
+     }
+    },
+    {
+     "index": 2,
+     "digest": "4895035b690768db",
+     "variables": 3,
+     "degree": 6,
+     "terms": 84,
+     "squares": {
+      "margin": -2.803136105985714,
+      "bound": -2.80287855669393,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -0.0025171604404626504,
+      "bound": -0.002516446413138397
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -2.293761144877837e-08,
+      "bound": 2.7488628734362308e-08
+     },
+     "zero_search_seconds": 2.8,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -6.293096304011019e-12,
+      "bound": 6.055600465515454e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 1.9,
+      "zeros": 28,
+      "other_zeros": 0,
+      "frame_terms": 20,
+      "degree": 4,
+      "squares": 56,
+      "face": 28,
+      "margin": 0.018298617746584023,
+      "bound": 0.01829925505099933
+     }
+    }
+   ]
+  },
+  "even sextic 4, 3": {
+   "family": "even sextics",
+   "source": "guo",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "a388b8d2c1f8abd5",
+     "variables": 3,
+     "degree": 6,
+     "terms": 20,
+     "squares": {
+      "margin": -0.844763717103222,
+      "bound": -0.8446928811409756,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.5728630105846612e-10,
+      "bound": 6.494931675815607e-11
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -3.932156004077418e-09,
+      "bound": 6.563339509033095e-09
+     },
+     "zero_search_seconds": 2.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -5.24015494504056e-12,
+      "bound": 9.487521879236738e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 0.8,
+      "zeros": 24,
+      "other_zeros": 0,
+      "frame_terms": 52,
+      "degree": 2,
+      "squares": 35,
+      "face": 11,
+      "margin": 0.054041991461476854,
+      "bound": 0.05404870019256924
+     }
+    },
+    {
+     "index": 1,
+     "digest": "36f29de39de30660",
+     "variables": 3,
+     "degree": 6,
+     "terms": 84,
+     "squares": {
+      "margin": -0.9651984034133628,
+      "bound": -0.9651464727325593,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.5728646947170122e-10,
+      "bound": 6.714370379135026e-11
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -6.288670519317959e-12,
+      "bound": 1.013651662606918e-11
+     },
+     "zero_search_seconds": 2.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -5.241091144506822e-12,
+      "bound": 8.725409283982799e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 2.3,
+      "zeros": 24,
+      "other_zeros": 0,
+      "frame_terms": 52,
+      "degree": 2,
+      "squares": 35,
+      "face": 11,
+      "margin": 0.06254644004783641,
+      "bound": 0.06254748353505568
+     }
+    },
+    {
+     "index": 2,
+     "digest": "7fad0ee9a991f02f",
+     "variables": 3,
+     "degree": 6,
+     "terms": 84,
+     "squares": {
+      "margin": -0.5965581068161191,
+      "bound": -0.596547571493827,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.1,
+      "equations": 165,
+      "margin": -1.5728634835009028e-10,
+      "bound": 7.413565594749372e-11
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.2,
+      "equations": 286,
+      "margin": -3.932159563816286e-09,
+      "bound": 4.681936234540718e-09
+     },
+     "zero_search_seconds": 2.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "zeros": 4,
+      "degree": 4,
+      "equations": 270,
+      "margin": -5.2399466681589055e-12,
+      "bound": 8.777645277291413e-12
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 2.2,
+      "zeros": 24,
+      "other_zeros": 0,
+      "frame_terms": 56,
+      "degree": 2,
+      "squares": 35,
+      "face": 11,
+      "margin": 0.05179675420574042,
+      "bound": 0.05179793066229469
+     }
+    }
+   ]
+  },
+  "even sextic 5, 2": {
+   "family": "even sextics",
+   "source": "guo",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "df11ad7de3e1d200",
+     "variables": 4,
+     "degree": 6,
+     "terms": 35,
+     "squares": {
+      "margin": -0.9170414472201928,
+      "bound": -0.9169499863876679,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 495,
+      "margin": -0.0009809849280083395,
+      "bound": -0.0009806861892764727
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.5,
+      "equations": 1001,
+      "margin": -4.915220873029279e-08,
+      "bound": 6.573709818505358e-08
+     },
+     "zero_search_seconds": 7.0,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.1,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.4416761202025274e-11,
+      "bound": 1.7573387189884215e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 2.1,
+      "zeros": 60,
+      "other_zeros": 0,
+      "frame_terms": 35,
+      "degree": 4,
+      "squares": 126,
+      "face": 66,
+      "margin": 0.0072173119622390225,
+      "bound": 0.007217592728117304
+     }
+    },
+    {
+     "index": 1,
+     "digest": "4e2d5e83eac31ac9",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.9087760805289978,
+      "bound": -0.9086808146669053,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -0.00102070436525239,
+      "bound": -0.0010204167943409217
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.0,
+      "equations": 1001,
+      "margin": -4.9152220500954416e-08,
+      "bound": 4.549699218758807e-08
+     },
+     "zero_search_seconds": 13.6,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.1,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.4415230848136408e-11,
+      "bound": 1.690858564273867e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 7.3,
+      "zeros": 60,
+      "other_zeros": 0,
+      "frame_terms": 35,
+      "degree": 4,
+      "squares": 126,
+      "face": 66,
+      "margin": 0.007217311962321418,
+      "bound": 0.007217592727570374
+     }
+    },
+    {
+     "index": 2,
+     "digest": "a59bf7cf7f4c8b20",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.9234767015688741,
+      "bound": -0.9233839345008311,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -0.0009739021695054649,
+      "bound": -0.0009736103559355638
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.0,
+      "equations": 1001,
+      "margin": -4.915223369843258e-08,
+      "bound": 5.121267211520564e-08
+     },
+     "zero_search_seconds": 8.7,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.5,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.4418800889607613e-11,
+      "bound": 1.588246201222887e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 7.7,
+      "zeros": 60,
+      "other_zeros": 0,
+      "frame_terms": 35,
+      "degree": 4,
+      "squares": 126,
+      "face": 66,
+      "margin": 0.007217311962321418,
+      "bound": 0.007217592727570374
+     }
+    }
+   ]
+  },
+  "even sextic 5, 3": {
+   "family": "even sextics",
+   "source": "guo",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "cdbec7c1f911ad23",
+     "variables": 4,
+     "degree": 6,
+     "terms": 35,
+     "squares": {
+      "margin": -0.509884924455203,
+      "bound": -0.5098663365093357,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "equations": 495,
+      "margin": -0.0016841515667147592,
+      "bound": -0.0016826593454148248
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.0,
+      "equations": 1001,
+      "margin": -0.000533355574757486,
+      "bound": -0.0005327806570589212
+     },
+     "zero_search_seconds": 19.2,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 4.6,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -0.1490624802417304,
+      "bound": -0.14899788997705188
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 120.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 9.3
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 7.6
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.6
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.4
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.1
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.3
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 1.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 2.1
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 3.0
+      }
+     }
+    },
+    {
+     "index": 1,
+     "digest": "806aa2989bb209f7",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.4557137120891346,
+      "bound": -0.45569530463733005,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -0.0015621102923375739,
+      "bound": -0.0015606146941232043
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.1,
+      "equations": 1001,
+      "margin": -0.0004945566730997574,
+      "bound": -0.0004939645854574112
+     },
+     "zero_search_seconds": 12.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.3,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -0.0657542257742157,
+      "bound": -0.06574144505887158
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 121.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.3
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.3
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 2.6
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.4
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 1.1
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 2.2
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 2.9
+      }
+     }
+    },
+    {
+     "index": 2,
+     "digest": "7e8fdd55b85c96aa",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.38143921245088414,
+      "bound": -0.3814202260514642,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.4,
+      "equations": 495,
+      "margin": -0.0014833864869383377,
+      "bound": -0.0014818794566889143
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.9,
+      "equations": 1001,
+      "margin": -0.00047439509208333533,
+      "bound": -0.00047202515284580637
+     },
+     "zero_search_seconds": 13.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.2,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -0.1309273070250999,
+      "bound": -0.13086332158730002
+     },
+     "faces": {
+      "verdict": "out of time",
+      "proved": false,
+      "seconds": 120.1
+     },
+     "baselines": {
+      "sdp_full": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.3
+      },
+      "sdp_newton": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.2
+      },
+      "enumerate": {
+       "proved": false,
+       "note": "budget",
+       "seconds": 5.0
+      },
+      "refute": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 3.0
+      },
+      "lemma": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "lemma_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "slices_all": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "columns": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.5
+      },
+      "below": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 1.0
+      },
+      "descent": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 2.5
+      },
+      "plane": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 0.0
+      },
+      "outliers": {
+       "proved": false,
+       "note": "gave up",
+       "seconds": 3.3
+      }
+     }
+    }
+   ]
+  },
+  "even sextic 5, 4": {
+   "family": "even sextics",
+   "source": "guo",
+   "reason": "nonnegative on a finite test set",
+   "rows": [
+    {
+     "index": 0,
+     "digest": "bc3166f82577b119",
+     "variables": 4,
+     "degree": 6,
+     "terms": 35,
+     "squares": {
+      "margin": -0.17290631674974843,
+      "bound": -0.1728889075714617,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.3,
+      "equations": 495,
+      "margin": -8.35583236227486e-09,
+      "bound": 4.11683150070008e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.6,
+      "equations": 1001,
+      "margin": -9.175036170507346e-09,
+      "bound": 1.3437812404482052e-08
+     },
+     "zero_search_seconds": 9.5,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 2.2,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.3377531114963839e-11,
+      "bound": 1.7764900661632055e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 3.9,
+      "zeros": 56,
+      "other_zeros": 0,
+      "frame_terms": 174,
+      "degree": 2,
+      "squares": 70,
+      "face": 19,
+      "margin": 0.021264113833420674,
+      "bound": 0.021264532321604517
+     }
+    },
+    {
+     "index": 1,
+     "digest": "110f1b384a4f6970",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.13752690038348253,
+      "bound": -0.13750907267885815,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -8.355832615803694e-09,
+      "bound": 2.9697279496643247e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.9,
+      "equations": 1001,
+      "margin": -9.175036011068664e-09,
+      "bound": 1.155127816402507e-08
+     },
+     "zero_search_seconds": 14.1,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.5,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.3367547096447447e-11,
+      "bound": 1.754485445815135e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 13.5,
+      "zeros": 56,
+      "other_zeros": 0,
+      "frame_terms": 173,
+      "degree": 2,
+      "squares": 70,
+      "face": 19,
+      "margin": 0.023143726143741786,
+      "bound": 0.02314417734214689
+     }
+    },
+    {
+     "index": 2,
+     "digest": "bd488b31b7cd245d",
+     "variables": 4,
+     "degree": 6,
+     "terms": 210,
+     "squares": {
+      "margin": -0.2182301436566572,
+      "bound": -0.2182125108925944,
+      "separated": true
+     },
+     "degree 2": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 0.5,
+      "equations": 495,
+      "margin": -8.355833867924456e-09,
+      "bound": 3.984392690781213e-09
+     },
+     "degree 4": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 1.9,
+      "equations": 1001,
+      "margin": -9.175035905337094e-09,
+      "bound": 1.0804207192099957e-08
+     },
+     "zero_search_seconds": 8.9,
+     "zeros": {
+      "verdict": "no proof found",
+      "proved": false,
+      "seconds": 3.2,
+      "zeros": 5,
+      "degree": 4,
+      "equations": 976,
+      "margin": -1.3319763116699739e-11,
+      "bound": 1.8558043990424267e-11
+     },
+     "faces": {
+      "verdict": "PROVED",
+      "proved": true,
+      "seconds": 12.4,
+      "zeros": 56,
+      "other_zeros": 0,
+      "frame_terms": 176,
+      "degree": 2,
+      "squares": 70,
+      "face": 19,
+      "margin": 0.024759031524428213,
+      "bound": 0.024761202914763455
+     }
+    }
+   ]
+  }
+ }
+}

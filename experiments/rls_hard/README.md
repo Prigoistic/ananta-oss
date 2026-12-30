@@ -217,6 +217,29 @@ dense squares, with 8 tuning goals each. No design holds up, and no attack's pro
   440 MB at most, on a shared machine. So no dense goal is out of reach for its size. Sparse goals
   in 7 or more variables are not covered.
 
+**`faces.py`, `published.py` → `published.json`.** Try 3 of the choice plan: are there hard goals that
+nobody here planted? The collection has 24 published polynomials that are nonnegative but no sums of
+squares, from 17 families. Each gave a goal as published and two in randomly changed variables. The
+answer is no: they are too few, and nearly all fall.
+- The rules need 144 goals. More changes of variables would fill that number without more evidence.
+  Coordinates on a goal's zeros undo the change: 26 of 40 proved images became as short as the
+  published form.
+- An exact functional proves that none of the 72 goals is a sum of squares. The multiplier SDP of
+  try 2 proves none of them, mostly because zeros hold its margin at 0.
+- `faces.py` allows only squares that meet every condition the zeros set, at irrational, flat and
+  curved zeros too. It proves 60 goals, which are 20 polynomials in all three forms. The multiplier
+  is quadratic for 17 of them and has degree 4 for 3. The slowest goal took 75 seconds.
+- The biquadratic form of Choi and Lam falls to the older SDP baseline as published. Its two changed
+  forms stay open, but as a gap in `faces.py`: their zeros fill planes, and no bound rules out a
+  quadratic multiplier.
+- Three polynomials resist every attack: an even symmetric sextic in 5 variables, a quartic from Lax
+  and Lax in 6, and a quartic on the hypercube in 6. The SDP's numeric bound rules out a quadratic
+  multiplier for each. The source of the last one names no constants. Ours make it nonnegative by a
+  numeric check only.
+- These three do not pass the rules either. Their published reasons are a finite test set and
+  compactness, not certificates, so there is nothing to tell the solver. No choice on a list of lemma
+  images can prove them, because 1 + a² + b² would then be a quadratic multiplier.
+
 ## Lean replay
 
 **`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every
