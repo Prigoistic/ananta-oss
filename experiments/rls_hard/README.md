@@ -236,6 +236,8 @@ answer is no: they are too few, and nearly all fall.
   and Lax in 6, and a quartic on the hypercube in 6. The SDP's numeric bound rules out a quadratic
   multiplier for each. The source of the last one names no constants. Ours make it nonnegative by a
   numeric check only.
+- The margins recorded under `zeros` for the biquadratic form are false: that attack's sampler repeats
+  points when zeros fill planes. No verdict rests on them.
 - These three do not pass the rules either. Their published reasons are a finite test set and
   compactness, not certificates, so there is nothing to tell the solver. No choice on a list of lemma
   images can prove them, because 1 + a² + b² would then be a quadratic multiplier.
