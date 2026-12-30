@@ -193,6 +193,30 @@ proves that no goal is a sum of squares, and every solve is an exact proof. No s
 - The squares' sizes come from numeric solvers, so another machine may draw slightly different goals.
   The record keeps a digest of each.
 
+**`multiplier_sdp.py`, `two_steps.py` → `two_steps.json`.** Try 2 of the choice plan: is a goal hard
+if it needs a lemma that must first be proved from one in the library? 8 designs at 2 sizes of the
+dense squares, with 8 tuning goals each. No design holds up, and no attack's proof cites a lemma.
+- Without zeros there were 96 goals: sums, factors, products, quadratic maps and AM–GM of two lemma
+  images. One SDP finds a multiplier and proves all 96, each in 1.3 seconds or less. A quadratic
+  does it for 95, and degree 4 for the last. An exact functional proves that no goal is a sum of
+  squares itself.
+- With zeros, no multiplier of degree 2 or 4 is enough on 31 of 32 goals. The repair is to allow
+  only squares that vanish at the zeros. It proves all 16 sums, whose zeros are rational.
+- The zeros of AM–GM are irrational or multiple, so that repair fails on 15 of 16 goals. They give
+  both images away instead: few maps make an image that is 1 at all of them. Trying every map of the
+  family proves those 15, in 30 seconds at most. The last goal had no real zeros.
+- Told the core with its proof, the solver proves all 128, in 0.9 seconds at most.
+- The 13 registered baselines prove 4 of the 128, or 3%, at the same times and on the same CPUs as
+  for try 1. All 4 are sums, and only `sdp_full` and `sdp_newton` prove them.
+- So by the registered baselines alone, this try would have passed rule A1 as well. What breaks it
+  is the multiplier SDP, which is not registered yet. The limits are the same, but only 1 of the 16
+  settings is above 25%.
+- The table has the cost for every shape of dense goal that fits the kernel's 256 terms. With a
+  quadratic multiplier there are at most 84 squares, and the whole proof takes 2 seconds and 250 MB.
+  The kernel's 2²⁰ products stop a proof beyond 171 squares, and up to there it takes 26 seconds and
+  440 MB at most, on a shared machine. So no dense goal is out of reach for its size. Sparse goals
+  in 7 or more variables are not covered.
+
 ## Lean replay
 
 **`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every
