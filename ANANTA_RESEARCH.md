@@ -673,3 +673,17 @@ The plan had quoted the depth-first figure for K. The real search starts over af
 **What the review caught.** On small goals of high degree, `below` ran far past its budget and took over 3 GB. Its tests had not looked there. It now declines what is too large, and a test holds it to that.
 
 **What it does not show.** The attacks are tuned to our own generators. One changed constant can hide a goal from them, so a new kind of goal counts as hard only after they have been retuned to it.
+
+### 30 December 2026 · Three rounds, no benchmark where choosing is hard
+
+**Question.** Is there a kind of goal that classical solvers leave open, and where picking the right lemma image is what is missing?
+
+**Result** [measured; [outcome](docs/design/2026-12-28-choice-plan.md#10-outcome-of-h1), [write-up](experiments/rls_hard/README.md)]. Not in three rounds. Lemma images under dense squares fall 104 of 104, goals that need a lemma proved first 128 of 128, and published polynomials 61 of 72. By the plan's own rule this direction stops, and C5 is withdrawn for polynomial certificates.
+
+**Why.** Both training lemmas become sums of squares once multiplied by 1 + a² + b². So a goal built from their images has a multiplier too, and one SDP finds it without any lemma. Zeros block that SDP, but they also say which squares are allowed.
+
+**What nearly misled us.** The 13 registered baselines prove 21 of 104 and 4 of 128. By them alone, both kinds would have looked hard. Only the attack built during the round showed otherwise.
+
+**A fault found on the way.** The sampler in `multiplier_sdp.py` can draw the same points again and again when a goal's zeros fill planes. On one goal of round 3 it gave 363 of 462 equations and a false margin. The margins of the attack `zeros` on the biquadratic form of Choi and Lam are false for that reason. Proofs are not affected, because the kernel checks each one. `faces.py` has its own sampler.
+
+**What it does not show.** The rounds used tuning goals only, and three published polynomials resist everything here. That a small checker has no such benchmark says nothing about richer domains.

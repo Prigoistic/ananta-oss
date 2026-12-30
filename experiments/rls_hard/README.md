@@ -169,6 +169,79 @@ that nothing matches exactly. Every solve is an exact proof. None of the eight k
   ([more](attack_baseline/README.md)).
 - The [choice plan](../../docs/design/2026-12-28-choice-plan.md) rests on this.
 
+**`dense_squares.py`, `dense_look.py` → `dense_look.json`.** Try 1 of the choice plan: is a lemma
+image under dense squares a hard goal, if their size stops short of making it a sum of squares? 13
+settings, from close to that point to far from it, with 8 tuning goals each. An exact functional
+proves that no goal is a sum of squares, and every solve is an exact proof. No setting holds up.
+- No lemma is needed. One SDP proves that a quadratic times the goal is a sum of squares. It finds
+  the quadratic itself on 102 of the 104 goals. 1 + |x|² does it for the other 2, and for 95 in all.
+- Such a quadratic exists for every goal of this kind: 1 + a² + b² makes both training lemmas sums of
+  squares. Bare images have zeros, so the multiplier probe found no margin for one. The dense squares
+  lift the goal off its zeros.
+- Told the lemma and the maps, the solver proves all 104, in 2.4 seconds at most.
+- The list that the ontology's rule makes holds a choice that works on 8 goals, all with whole-number
+  maps and no factor. On the other 96 it has up to about 3·10¹⁴ choices, and none works among 4,096
+  drawn from it, or among all if there are fewer.
+- A list that does hold the planted choice gives it away. Hidden among 4,096, it is priced lowest by
+  the SDP's dual on 99 goals and fifth at worst, and one round proves the goal.
+- The 13 registered baselines prove 21 of the 104, or 20%. The eight older ones prove 16, at 5
+  seconds each. At 20 seconds each, `descent` proves 15 and `columns` 11, but `below`, `plane` and
+  `outliers` none. They ran on x86_64 cloud CPUs, one core each, and all else on an arm64 Mac.
+- So by the registered baselines alone, this try would have passed rule A1 of the plan, which allows
+  25%. What breaks it is the multiplier SDP, which is not registered yet. Two limits: the rule gives
+  each method 60 seconds, not 5 or 20, and 3 of the 13 settings are above 25%.
+- The squares' sizes come from numeric solvers, so another machine may draw slightly different goals.
+  The record keeps a digest of each.
+
+**`multiplier_sdp.py`, `two_steps.py` → `two_steps.json`.** Try 2 of the choice plan: is a goal hard
+if it needs a lemma that must first be proved from one in the library? 8 designs at 2 sizes of the
+dense squares, with 8 tuning goals each. No design holds up, and no attack's proof cites a lemma.
+- Without zeros there were 96 goals: sums, factors, products, quadratic maps and AM–GM of two lemma
+  images. One SDP finds a multiplier and proves all 96, each in 1.3 seconds or less. A quadratic
+  does it for 95, and degree 4 for the last. An exact functional proves that no goal is a sum of
+  squares itself.
+- With zeros, no multiplier of degree 2 or 4 is enough on 31 of 32 goals. The repair is to allow
+  only squares that vanish at the zeros. It proves all 16 sums, whose zeros are rational.
+- The zeros of AM–GM are irrational or multiple, so that repair fails on 15 of 16 goals. They give
+  both images away instead: few maps make an image that is 1 at all of them. Trying every map of the
+  family proves those 15, in 30 seconds at most. The last goal had no real zeros.
+- Told the core with its proof, the solver proves all 128, in 0.9 seconds at most.
+- The 13 registered baselines prove 4 of the 128, or 3%, at the same times and on the same CPUs as
+  for try 1. All 4 are sums, and only `sdp_full` and `sdp_newton` prove them.
+- So by the registered baselines alone, this try would have passed rule A1 as well. What breaks it
+  is the multiplier SDP, which is not registered yet. The limits are the same, but only 1 of the 16
+  settings is above 25%.
+- The table has the cost for every shape of dense goal that fits the kernel's 256 terms. With a
+  quadratic multiplier there are at most 84 squares, and the whole proof takes 2 seconds and 250 MB.
+  The kernel's 2²⁰ products stop a proof beyond 171 squares, and up to there it takes 26 seconds and
+  440 MB at most, on a shared machine. So no dense goal is out of reach for its size. Sparse goals
+  in 7 or more variables are not covered.
+
+**`faces.py`, `published.py` → `published.json`.** Try 3 of the choice plan: are there hard goals that
+nobody here planted? The collection has 24 published polynomials that are nonnegative but no sums of
+squares, from 17 families. Each gave a goal as published and two in randomly changed variables. The
+answer is no: they are too few, and nearly all fall.
+- The rules need 144 goals. More changes of variables would fill that number without more evidence.
+  Coordinates on a goal's zeros undo the change: 26 of 40 proved images became as short as the
+  published form.
+- An exact functional proves that none of the 72 goals is a sum of squares. The multiplier SDP of
+  try 2 proves none of them, mostly because zeros hold its margin at 0.
+- `faces.py` allows only squares that meet every condition the zeros set, at irrational, flat and
+  curved zeros too. It proves 60 goals, which are 20 polynomials in all three forms. The multiplier
+  is quadratic for 17 of them and has degree 4 for 3. The slowest goal took 75 seconds.
+- The biquadratic form of Choi and Lam falls to the older SDP baseline as published. Its two changed
+  forms stay open, but as a gap in `faces.py`: their zeros fill planes, and no bound rules out a
+  quadratic multiplier.
+- Three polynomials resist every attack: an even symmetric sextic in 5 variables, a quartic from Lax
+  and Lax in 6, and a quartic on the hypercube in 6. The SDP's numeric bound rules out a quadratic
+  multiplier for each. The source of the last one names no constants. Ours make it nonnegative by a
+  numeric check only.
+- The margins recorded under `zeros` for the biquadratic form are false: that attack's sampler repeats
+  points when zeros fill planes. No verdict rests on them.
+- These three do not pass the rules either. Their published reasons are a finite test set and
+  compactness, not certificates, so there is nothing to tell the solver. No choice on a list of lemma
+  images can prove them, because 1 + a² + b² would then be a quadratic multiplier.
+
 ## Lean replay
 
 **`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every

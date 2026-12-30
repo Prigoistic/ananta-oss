@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-28 |
-| Status | **Approved on 2026-12-29** for H0 and H1. Neither trains a model. H0 is [done](../../experiments/rls_hard/attack_baseline/README.md) |
+| Status | **Stopped on 2026-12-30** by its own rule (§7): H1's three rounds ended without a survivor ([outcome](#10-outcome-of-h1)). Approved on 2026-12-29 for H0 and H1. No model was trained. H0 is [done](../../experiments/rls_hard/attack_baseline/README.md) |
 | Follows | The [lemma matching plan](2026-12-28-lemma-matching-plan.md), which stopped by its own rule ([result](../../experiments/matching/README.md)) |
 | Evidence | [`choice_probe.py`](../../experiments/rls_hard/choice_probe.py) and its [record](../../experiments/rls_hard/choice_probe.json) |
 
@@ -142,3 +142,19 @@ After a stop the lead chooses again. Two questions stay open and need no harder 
 
 1. Build H0, and give H1 at most three rounds. No model trains.
 2. The three rules in §4 and what each outcome means in §7.
+
+## 10. Outcome of H1
+
+All three rounds ended without a survivor, on their tuning goals. No confirmation goals were drawn, because no kind got that far. The details are in the [write-up](../../experiments/rls_hard/README.md) [measured].
+
+| Round | Goals | The 13 registered baselines | With the attack built for the round | Why it falls |
+|---|---|---|---|---|
+| 1. Dense squares over a lemma image | 104 | 21 | 104 | A quadratic multiplier makes the goal a sum of squares |
+| 2. Goals that need a lemma proved first | 128 | 4 | 128 | The same, or squares and maps read off the goal's zeros |
+| 3. Published polynomials | 72, from 24 polynomials | Run on only 12 goals, proved 1 | 61 | Squares that vanish at the goal's zeros. There are also too few: the rules ask for 144 |
+
+- **The registered baselines would have let rounds 1 and 2 pass A1**, at 5 or 20 seconds each and not the 60 that the rule allows. The solver that breaks them, a multiplier found by one SDP, was built during the round.
+- **11 goals of round 3 stay open.** Nine come from three polynomials whose published reasons are not certificates. The numeric bound rules out a quadratic multiplier for them, so no image of the two training lemmas can prove them either. The other two are a gap in our solver.
+- **What this does not show.** Goals in 7 or more variables with few terms were not tried, nor were claims outside this kernel. Within it, a small size limit helps the classical solvers too.
+
+By §7, C5 is withdrawn for polynomial certificates.
