@@ -169,6 +169,30 @@ that nothing matches exactly. Every solve is an exact proof. None of the eight k
   ([more](attack_baseline/README.md)).
 - The [choice plan](../../docs/design/2026-12-28-choice-plan.md) rests on this.
 
+**`dense_squares.py`, `dense_look.py` → `dense_look.json`.** Try 1 of the choice plan: is a lemma
+image under dense squares a hard goal, if their size stops short of making it a sum of squares? 13
+settings, from close to that point to far from it, with 8 tuning goals each. An exact functional
+proves that no goal is a sum of squares, and every solve is an exact proof. No setting holds up.
+- No lemma is needed. One SDP proves that a quadratic times the goal is a sum of squares. It finds
+  the quadratic itself on 102 of the 104 goals. 1 + |x|² does it for the other 2, and for 95 in all.
+- Such a quadratic exists for every goal of this kind: 1 + a² + b² makes both training lemmas sums of
+  squares. Bare images have zeros, so the multiplier probe found no margin for one. The dense squares
+  lift the goal off its zeros.
+- Told the lemma and the maps, the solver proves all 104, in 2.4 seconds at most.
+- The list that the ontology's rule makes holds a choice that works on 8 goals, all with whole-number
+  maps and no factor. On the other 96 it has up to about 3·10¹⁴ choices, and none works among 4,096
+  drawn from it, or among all if there are fewer.
+- A list that does hold the planted choice gives it away. Hidden among 4,096, it is priced lowest by
+  the SDP's dual on 99 goals and fifth at worst, and one round proves the goal.
+- The 13 registered baselines prove 21 of the 104, or 20%. The eight older ones prove 16, at 5
+  seconds each. At 20 seconds each, `descent` proves 15 and `columns` 11, but `below`, `plane` and
+  `outliers` none. They ran on x86_64 cloud CPUs, one core each, and all else on an arm64 Mac.
+- So by the registered baselines alone, this try would have passed rule A1 of the plan, which allows
+  25%. What breaks it is the multiplier SDP, which is not registered yet. Two limits: the rule gives
+  each method 60 seconds, not 5 or 20, and 3 of the 13 settings are above 25%.
+- The squares' sizes come from numeric solvers, so another machine may draw slightly different goals.
+  The record keeps a digest of each.
+
 ## Lean replay
 
 **`lean_replay.py` → `lean_requests.json.gz`, `lean_replay.json`.** Do Python and Lean agree on every
