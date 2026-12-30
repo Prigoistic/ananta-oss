@@ -1,5 +1,6 @@
 """The baseline contract: `solve(problem, budget) -> evidence | None`, judged only by RLS."""
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -70,3 +71,15 @@ def attempt(solve: Solve, problem: dict, budget: Budget) -> Attempt:
     result = check_request({"version": VERSION, "problem": problem, "evidence": evidence})
     return Attempt(result["verdict"], result["status"], result["rule"], seconds,
                    budget.calls + 1, evidence, note, tuple(budget.trace))
+
+
+def attempt_part(solve: Solve, problem: dict, budget: Budget, seconds: float = math.inf
+                 ) -> Attempt:
+    """Another baseline's attempt at a part of the goal, inside `budget` and on its account. The
+    part may use up its own seconds, but the calls it runs out of are the whole budget's."""
+    part = Budget(min(seconds, budget.left()), budget.checker_calls - budget.calls)
+    found = attempt(solve, problem, part)
+    budget.calls += found.checker_calls
+    if found.note == "checker calls":
+        raise OutOfBudget(found.note)
+    return found

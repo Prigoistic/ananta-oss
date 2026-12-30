@@ -5,6 +5,7 @@ import unittest
 from fractions import Fraction
 
 from ananta.baselines import BASELINES, Budget, OutOfBudget, attempt
+from ananta.baselines.core import attempt_part
 from ananta.baselines.sdp import newton_basis
 from ananta.domains import sos
 from ananta.domains.algebra import (
@@ -90,6 +91,13 @@ class Enumeration(unittest.TestCase):
         false = add(MOTZKIN, const(Fraction(-1, 1000), 2))
         result = attempt(BASELINES["enumerate"], problem(["x", "y"], false), Budget(5))
         self.assertEqual(result.verdict, "UNKNOWN")
+
+    def test_looks_at_the_clock_between_guesses_at_one_square(self):
+        """This benchmark item has so many of them that it once ran 98 s on a budget of 3."""
+        [item] = [i for i in sos.generate(0, 8) if i.id.startswith("3e2741ee1478d5c81cc6")]
+        result = attempt(BASELINES["enumerate"], item.problem, Budget(1))
+        self.assertEqual(result.note, "budget")
+        self.assertLess(result.seconds, 2)
 
 
 class Refutation(unittest.TestCase):
@@ -354,6 +362,10 @@ class KernelGate(unittest.TestCase):
         result = attempt(stalling, goal, Budget(0.2))
         self.assertEqual((result.verdict, result.note), ("UNKNOWN", "budget"))
         self.assertGreaterEqual(result.seconds, 0.2)
+        for whole, own in ((0.2, 30), (30, 0.2)):
+            part = attempt_part(stalling, goal, Budget(whole), own)
+            self.assertEqual(part.note, "budget")
+            self.assertLess(part.seconds, 5)
 
     def test_checker_call_cap_is_enforced(self):
         budget = Budget(5, checker_calls=1)

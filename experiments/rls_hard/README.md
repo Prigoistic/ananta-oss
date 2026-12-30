@@ -8,7 +8,8 @@ judged every answer.
 
 Python 3.12 with the pinned solver stack: `pip install -e '.[baselines]'`. The runs name their four
 baselines, because `run` defaults to every registered baseline, which now includes B2's `lemma`
-and `lemma_all` and B5's `slices` and `slices_all`.
+and `lemma_all`, B5's `slices` and `slices_all`, and the choice probe's `columns`, `below`,
+`descent`, `plane` and `outliers`.
 
 ```bash
 OMP_NUM_THREADS=1 python -m ananta.evaluation.sos_bench run --seed 0 --per-family 8 --cap 20 \
@@ -154,14 +155,18 @@ seeds 0–2.
 **`choice_probe.py` → `choice_probe.json`.** Are there lemma goals that classical search cannot do?
 Each goal is one or more lemma images, some times an unknown factor, plus one or three squares, so
 that nothing matches exactly. Every solve is an exact proof. None of the eight kinds holds up as hard.
-- With whole-number maps, two methods that are not baselines yet prove 93 of 96 goals within 20
-  seconds. The eight registered baselines prove none of the 72 goals they were given, over all
-  kinds.
-- With fraction maps times an unknown factor, three of the new attacks prove 0 of 24. A fourth, found
-  by an independent review, proves all 24. With three extra squares it proves none, and a fifth
-  proves 8 of 12.
-- The machine was shared during the run. On a quieter one those counts were 96 of 96 and 9 of 12.
-- A worker needs up to 2.5 GB of memory, so run a few families at a time on a small machine.
+- The five attacks are the registered baselines `columns` (`table` in the record), `below`,
+  `descent`, `plane` and `outliers`. Between them they prove all 120 goals of up to 256 terms, the
+  kernel's limit, within 20 seconds each. The eight earlier baselines prove none of the 72 goals
+  they were given.
+- Whole-number maps fall to `columns` and `below`, and fraction maps to `below`. A factor falls to
+  `columns` or `plane`, and three extra squares to `outliers`.
+- No baseline takes the 24 6-variable goals, which are larger. The probe solves all of them with
+  `below`'s images and an exact identity, and the kernel checks what the images leave.
+- An earlier version of the attacks proved 21 of the 24 6-variable goals, 4 of 12 with 27 fractions
+  and 8 of 12 with three squares. The plan quotes that run.
+- The attacks share their limits with the generators, so a goal with other constants can escape them
+  ([more](attack_baseline/README.md)).
 - The [choice plan](../../docs/design/2026-12-28-choice-plan.md) rests on this.
 
 ## Lean replay
